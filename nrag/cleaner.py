@@ -62,11 +62,10 @@ class Cleaner:
         out = rules.strip_filler(rules.strip_markup(rules.normalize(turn)))
         if not _HAS_WORD.search(out) or rules.is_ack(out):
             return ""
-        out = self._expand(out)
         if len(out) > _CARRY_CHARS:  # a long earlier turn would bury the follow-up: keep its start
             cut = out.rfind(" ", 0, _CARRY_CHARS + 1)
             out = out[:cut] if cut > 0 else out[:_CARRY_CHARS]
-        return out
+        return self._expand(out)  # after the cut: the limit counts the user's own words
 
 
 _DEFAULT = Cleaner()

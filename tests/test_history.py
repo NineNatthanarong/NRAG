@@ -173,3 +173,12 @@ def test_a_long_previous_turn_is_cut_to_its_start():
     assert out.startswith("I have been trying to verify my business account")
     assert out.endswith(" opening hours on Sunday?")
     assert len(out) <= 200 + len(" opening hours on Sunday?")
+
+
+def test_the_carry_limit_counts_the_users_words_not_glossary_expansions():
+    g = {"SLA": "service level agreement", "RPO": "recovery point objective", "RTO": "recovery time objective",
+         "DR": "disaster recovery", "MFA": "multi-factor authentication", "SSO": "single sign-on"}
+    prev = "What are the SLA, RPO, RTO and DR terms with MFA and SSO for the Enterprise Gold plan in Singapore?"
+    out = Cleaner(g)("and for Bangkok?", history=[prev])
+    assert out.endswith("for the Enterprise Gold plan in Singapore? and for Bangkok?")
+    assert "SSO (single sign-on)" in out
