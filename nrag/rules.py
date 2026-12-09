@@ -369,6 +369,19 @@ _THAI_CHAR = re.compile("[฀-๿]")
 
 
 _MAX_KEY = 200  # keeps the prefix-tree regex well inside Python's recursion limit
+# A character that continues a Latin token: anything but whitespace and Thai (ใช้API ends at ้).
+_GLUE = re.compile("[^\\s\u0e00-\u0e7f]")
+_CLOSERS = re.compile("[)\\]\"'.,;:!?]*")
+
+
+def _in_longer_token(s: str, a: int, b: int) -> bool:
+    """The Latin hit s[a:b] is part of a URL, path, e-mail, file name or hyphenated ID.
+
+    A whole token may sit inside one ( [ " ' and be followed by closing punctuation.
+    """
+    if a and _GLUE.match(s, a - 1) and (s[a - 1] not in "([\"'" or (a > 1 and _GLUE.match(s, a - 2))):
+        return True
+    return bool(_GLUE.match(s, _CLOSERS.match(s, b).end()))
 
 
 def _trie(words: list[str]) -> str:
@@ -396,7 +409,8 @@ def make_glossary(glossary) -> Callable[[str], str]:
     """Rule 4: return a function that appends " (<full form>)" after each abbreviation.
 
     Keys and full forms go through rule 1 like the text, so a key typed with an en dash, ™ or
-    Thai digits still matches. Latin keys match whole tokens, case-insensitively; Thai keys
+    Thai digits still matches. Latin keys match whole tokens, case-insensitively: not inside a
+    URL, path, e-mail, file name or hyphenated ID (api.example.com, COVID-19). Thai keys
     match as substrings (Thai has no spaces). Longest key wins. A match is left alone when its
     full form is already in the message. The abbreviation itself is kept: documents may use either form.
     """
@@ -433,6 +447,8 @@ def make_glossary(glossary) -> Callable[[str], str]:
             hit = m.group(0)
             full = table.get(hit) or table.get(hit.casefold())
             if full is None:  # (?i) matches Turkish dotted/dotless I to i, casefold() does not: leave it
+                return hit
+            if not _THAI_CHAR.search(hit) and _in_longer_token(m.string, *m.span()):
                 return hit
             if full not in present:
                 present[full] = full.casefold() in folded

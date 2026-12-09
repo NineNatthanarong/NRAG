@@ -26,6 +26,38 @@ def test_latin_whole_token():
     assert c("ISLAND resort") == "ISLAND resort"
 
 
+IDS = {"API": "application programming interface", "COVID": "coronavirus disease", "ERR": "error",
+       "CI": "continuous integration", "ID": "identifier", **SLA}
+
+
+@pytest.mark.parametrize("text", [
+    "https://api.example.com/v2/users returns 500",
+    "ERR-0001 on login",
+    "is COVID-19 vaccine free",
+    "how do I mock `api.get()` in pytest",
+    "email support@sla.example.com",
+    "bug in ./api/v2/handler.py",
+    "open sla.pdf",
+    "ci.yml fails on main",
+    "ID-1234 not found",
+])
+def test_latin_key_inside_a_longer_token_is_left_alone(text):
+    """URLs, paths, e-mails, file names and hyphenated IDs stay contiguous (spec: whole tokens)."""
+    assert Cleaner(IDS)(text) == clean(text)
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("(SLA) terms", "(SLA (service level agreement)) terms"),
+    ('"SLA" meaning', '"SLA (service level agreement)" meaning'),
+    ("SLA, OLA", "SLA (service level agreement), OLA"),
+    ("API: how do I get a key", "API (application programming interface): how do I get a key"),
+    ("ข้อตกลง(SLA)คืออะไร", "ข้อตกลง(SLA (service level agreement))คืออะไร"),
+    ("ใช้API ยังไง", "ใช้API (application programming interface) ยังไง"),
+])
+def test_latin_key_between_brackets_or_before_punctuation(text, expected):
+    assert Cleaner(IDS)(text) == expected
+
+
 def test_longest_first():
     g = {"สปส": "สำนักงานประกันสังคม", "สปสช": "สำนักงานหลักประกันสุขภาพแห่งชาติ"}
     assert Cleaner(g)("สปสช คุ้มครองอะไร") == "สปสช (สำนักงานหลักประกันสุขภาพแห่งชาติ) คุ้มครองอะไร"
