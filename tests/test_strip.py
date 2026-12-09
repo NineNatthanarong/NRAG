@@ -340,3 +340,17 @@ def test_fuzz_batch_4(text, expected):
 )
 def test_language_questions_still_lose_their_closing_filler(text, expected):
     assert clean(text) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("How do I reset my password? Thanks in advance. Cheers!", "How do I reset my password?"),
+        ("Where is my order? Thanks! Best regards", "Where is my order?"),
+        ("ลืมรหัสผ่านต้องทำยังไงคะ ขอบคุณค่ะ ขอบคุณมากค่ะ", "ลืมรหัสผ่านต้องทำยังไง"),
+        ("Who sang Thank You? Thanks!", "Who sang Thank You?"),  # the title is not after punctuation
+    ],
+)
+def test_stacked_closing_thanks_go_in_one_call(raw, expected):
+    assert clean(raw) == expected
+    assert clean(clean(raw)) == clean(raw)

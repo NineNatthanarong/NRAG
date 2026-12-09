@@ -361,8 +361,11 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
         if new == s:
             break
         s = new[_LEAD_PUNCT.match(new).end():] if _LEAD_PUNCT.match(new) else new
-    s = _EN_THANKS.sub(r"\1", s)
-    s = _TH_THANKS.sub("", s)
+    for _ in range(3):  # "Thanks in advance. Cheers!" closes in layers: peel each
+        new = _TH_THANKS.sub("", _EN_THANKS.sub(r"\1", s))
+        if new == s:
+            break
+        s = new
     s = _CODE_TICKS.sub(r"\1", _sub_unmentioned(_TH_PARTICLE_END, s, _drop_particle))
     return _SPACES.sub(" ", s).strip()
 
