@@ -219,3 +219,59 @@ def test_a_smoke_runs_corpus_vectors_are_reused_by_the_full_run(bench, monkeypat
     bench(*run)
     docs = {clean_bench.doc_text(d) for d in CORPUS.values()}
     assert len([t for b in Fake.sent[before:] for t in b if t in docs]) == len(CORPUS) - 25
+
+
+def test_doc_variants_are_recorded_on_every_row_and_reported(bench, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    turns = {q: (t, []) for q, t in QUERIES.items()}
+    monkeypatch.setattr(clean_bench, "load_topiocqa", lambda *a: (CORPUS, turns, QRELS))
+    monkeypatch.setattr(clean_bench, "DATASETS", ("scifact",))
+    run = ("--phase", "2", "--datasets", "scifact", "--models", "bm25", "--levels", "medium",
+           "--conv")
+    bench(*run)
+    bench(*run, "--doc-noise", "heavy", "--doc-proc", "normalize_markup")
+    rows = bench.rows()
+    assert {(r["doc_proc"], r["doc_noise"]) for r in rows} == {
+        ("none", "none"), ("normalize_markup", "heavy")}
+    assert all(r["dataset"] in ("scifact", "topiocqa") for r in rows)
+    md = clean_bench.RESULTS_MD.read_text(encoding="utf-8")
+    assert "doc_proc=normalize_markup, doc_noise=heavy" in md
+    assert md.count("verdict:**") == 3          # phase 0, phase 2, rule 5: once, plain corpus
+    bench(*run, "--doc-noise", "heavy", "--doc-proc", "normalize_markup", "--judge-doc-variant")
+    md = clean_bench.RESULTS_MD.read_text(encoding="utf-8")
+    assert "doc_proc=normalize_markup, doc_noise=heavy (judged)" in md
+    assert md.count("verdict:**") == 3
+
+
+def _cell(arm, v, doc=("none", "none"), level=None):
+    return {"dataset": "scifact", "embedder": "bm25", "lang": "en", "arm": arm,
+            "level": level, "metrics": {"ndcg@10": v}, "doc_proc": doc[0], "doc_noise": doc[1]}
+
+
+def test_the_verdict_judges_the_plain_corpus_unless_asked(monkeypatch):
+    monkeypatch.setattr(clean_bench, "DATASETS", ("scifact",))
+    heavy = ("none", "heavy")
+    rows = [_cell("raw", 0.5), _cell("noisy", 0.3, level="medium"),     # noise hurts: continue
+            _cell("raw", 0.5, heavy), _cell("noisy", 0.5, heavy, "medium")]   # later: pivot
+    md = clean_bench.render_md(rows, ["bm25"])
+    assert "**Phase 0 verdict:** `continue`" in md and "`pivot`" not in md
+    md = clean_bench.render_md(rows, ["bm25"], doc=heavy)
+    assert "**Phase 0 verdict:** `pivot`" in md and "`continue`" not in md
+    old = [{k: v for k, v in r.items() if not k.startswith("doc_")} for r in rows[:2]]
+    assert "`continue`" in clean_bench.render_md(old, ["bm25"])
+
+
+def test_a_doc_variant_embeds_only_the_documents_it_changes(bench, monkeypatch):
+    from nrag import clean_document
+
+    messy = {d: ({"title": c["title"], "text": c["text"].replace(" ", "  ")}
+                 if int(d[1:]) % 10 == 3 else c) for d, c in CORPUS.items()}
+    monkeypatch.setattr(clean_bench, "load", lambda *a: (messy, QUERIES, QRELS))
+    run = ("--phase", "0", "--datasets", "scifact", "--models", TE3, "--levels", "medium")
+    bench(*run)
+    before = len(Fake.sent)
+    bench(*run, "--doc-proc", "clean_document")
+    texts = [clean_bench.doc_text(d) for d in messy.values()]
+    changed = {clean_document(t) for t in texts if clean_document(t) != t}
+    assert len(changed) == 4
+    assert [t for b in Fake.sent[before:] for t in b] == sorted(changed)
