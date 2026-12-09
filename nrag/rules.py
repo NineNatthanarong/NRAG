@@ -408,11 +408,15 @@ def _trie(words: list[str]) -> str:
 def make_glossary(glossary) -> Callable[[str], str]:
     """Rule 4: return a function that appends " (<full form>)" after each abbreviation.
 
-    Keys and full forms go through rule 1 like the text, so a key typed with an en dash, ™ or
-    Thai digits still matches. Latin keys match whole tokens, case-insensitively: not inside a
-    URL, path, e-mail, file name or hyphenated ID (api.example.com, COVID-19). Thai keys
-    match as substrings (Thai has no spaces). Longest key wins. A match is left alone when its
-    full form is already in the message. The abbreviation itself is kept: documents may use either form.
+    Keys and full forms go through rule 1 like the text, so a key typed with an en dash, ™
+    or Thai digits still matches. Latin keys match whole tokens, case-insensitively: not
+    inside a URL, path, e-mail, file name or hyphenated ID (api.example.com, COVID-19).
+    Thai keys of 3+ Thai characters match as substrings (Thai has no spaces: กยศกู้ได้);
+    shorter ones (ทร, อย.) only when no Thai character touches them, or ทราบ and อร่อย
+    would be split. A 3+ character key still fires inside a longer abbreviation it starts
+    (สปส in สปสช) unless that one is a key too: longest key wins. A match is left alone
+    when its full form is already in the message. The abbreviation itself is kept:
+    documents may use either form.
     """
     table: dict[str, str] = {}
     thai: list[str] = []
@@ -434,6 +438,9 @@ def make_glossary(glossary) -> Callable[[str], str]:
             latin.append(key.casefold())
     if not table:
         return lambda text: text
+    # 1-2 Thai characters (ทร, อย., ม.6) occur inside many words (ทราบ, อร่อย, หน่อย.): such a
+    # key must touch no Thai character on either side.
+    short = {k for k in thai if len(_THAI_CHAR.findall(k)) <= 2}
     # Thai first: a key holding a Thai letter is never shorter than a Latin key it starts with.
     parts = ([_trie(thai)] if thai else []) + \
             ([rf"(?<!\w)(?i:{_trie(latin)})(?!\w)"] if latin else [])
@@ -448,7 +455,11 @@ def make_glossary(glossary) -> Callable[[str], str]:
             full = table.get(hit) or table.get(hit.casefold())
             if full is None:  # (?i) matches Turkish dotted/dotless I to i, casefold() does not: leave it
                 return hit
-            if not _THAI_CHAR.search(hit) and _in_longer_token(m.string, *m.span()):
+            s, a, b = m.string, m.start(), m.end()
+            if hit in short:
+                if (a and _THAI_CHAR.match(s, a - 1)) or _THAI_CHAR.match(s, b):
+                    return hit
+            elif not _THAI_CHAR.search(hit) and _in_longer_token(s, a, b):
                 return hit
             if full not in present:
                 present[full] = full.casefold() in folded

@@ -58,6 +58,37 @@ def test_latin_key_between_brackets_or_before_punctuation(text, expected):
     assert Cleaner(IDS)(text) == expected
 
 
+NAVY = {"ทร": "กองทัพเรือ"}
+POLICE = {"ตร": "สำนักงานตำรวจแห่งชาติ"}
+FDA = {"อย": "สำนักงานคณะกรรมการอาหารและยา", "อย.": "สำนักงานคณะกรรมการอาหารและยา"}
+
+
+@pytest.mark.parametrize("glossary,text", [
+    (NAVY, "ไม่ทราบรหัสผ่าน"),
+    (POLICE, "บัตรประชาชนหาย"),
+    (FDA, "อาหารเสริมตัวไหนอร่อย ขอแบบน้อยน้ำตาลหน่อย"),
+    (FDA, "ที่อยู่จัดส่งเปลี่ยนได้ไหม"),
+    (FDA, "ขอดูหน่อย. ได้ไหม"),
+    ({"ม.": "มหาวิทยาลัย"}, "ม.ค. ปีหน้า"),  # inside another dotted abbreviation
+    ({"ม.6": "มัธยมศึกษาปีที่ 6"}, "ม.6เรียนกี่วิชา"),  # glued: a miss, not a split
+])
+def test_short_thai_key_never_splits_a_word(glossary, text):
+    """A key of 1-2 Thai characters is everywhere inside longer words: it must stand alone."""
+    assert Cleaner(glossary)(text) == clean(text)
+
+
+@pytest.mark.parametrize("glossary,text,expected", [
+    (POLICE, "บัตรหาย ต้องไปแจ้ง ตร ไหม", "บัตรหาย ต้องไปแจ้ง ตร (สำนักงานตำรวจแห่งชาติ) ไหม"),
+    (FDA, "มี อย. ไหม", "มี อย. (สำนักงานคณะกรรมการอาหารและยา) ไหม"),
+    ({"ม.6": "มัธยมศึกษาปีที่ 6"}, "ม.6 เรียนกี่วิชา", "ม.6 (มัธยมศึกษาปีที่ 6) เรียนกี่วิชา"),
+    ({"สป": "สำนักงานปลัด", "สปส": "สำนักงานประกันสังคม"}, "สปส กับ สป ต่างกันไหม ไปสปาได้ไหม",
+     "สปส (สำนักงานประกันสังคม) กับ สป (สำนักงานปลัด) ต่างกันไหม ไปสปาได้ไหม"),
+    (KYS, "สมัครกยศได้ถึงวันไหน", "สมัครกยศ (กองทุนเงินให้กู้ยืมเพื่อการศึกษา)ได้ถึงวันไหน"),  # 3+ letters: glued is fine
+])
+def test_short_thai_key_standing_alone_expands(glossary, text, expected):
+    assert Cleaner(glossary)(text) == expected
+
+
 def test_longest_first():
     g = {"สปส": "สำนักงานประกันสังคม", "สปสช": "สำนักงานหลักประกันสุขภาพแห่งชาติ"}
     assert Cleaner(g)("สปสช คุ้มครองอะไร") == "สปสช (สำนักงานหลักประกันสุขภาพแห่งชาติ) คุ้มครองอะไร"
