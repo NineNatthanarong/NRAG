@@ -62,6 +62,8 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
               batch: int = BATCH) -> tuple[np.ndarray, dict]:
     """Embed ``texts`` (batched, retried, disk-cached). Returns (matrix, meta).
 
+    ``meta["fresh_cost"]`` is what this call spent (0.0 on a cache hit).
+
     Cache is written per batch (``shard_{kind}_NNN.npy`` + ``meta_{kind}.json``), so a
     crash or a cost-cap abort resumes from where it stopped instead of re-paying for
     work. ``kind`` separates the corpus and each query arm in the same model/dataset dir.
@@ -79,7 +81,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
         if m.get("n") == len(texts) and m.get("texts_sha") == sha:
             print(f"  [cache] {model} / {dataset} [{kind}]: {len(texts)} vectors, "
                   f"${m['cost']:.4f} spent previously", file=sys.stderr)
-            return np.load(npy), m
+            return np.load(npy), {**m, "fresh_cost": 0.0}
 
     cdir.mkdir(parents=True, exist_ok=True)
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
@@ -107,6 +109,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
             for p in cdir.glob(f"shard_{kind}_*.npy"):
                 p.unlink()
 
+    prior_cost = cost  # spent by earlier, interrupted runs of this same matrix
     client = httpx.Client(timeout=120.0)
     last: object = None
     try:
@@ -179,7 +182,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
     for p in cdir.glob(f"shard_{kind}_*.npy"):
         p.unlink()
     meta.write_text(json.dumps(m, indent=2))
-    return mat, m
+    return mat, {**m, "fresh_cost": cost - prior_cost}
 
 
 def dense_run(emb_corpus: np.ndarray, emb_queries: np.ndarray,
