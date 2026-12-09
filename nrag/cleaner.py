@@ -24,6 +24,9 @@ class Cleaner:
     """A reusable cleaner. Build one per glossary and call it per message."""
 
     def __init__(self, glossary: Mapping[str, str] | None = None) -> None:
+        if glossary is not None and not isinstance(glossary, Mapping):
+            raise TypeError("glossary must be a mapping of abbreviation to full form, "
+                            f"got {type(glossary).__name__}")
         self._expand = rules.make_glossary(glossary or {})
 
     def __call__(self, text: str, history: Sequence[str] | None = None) -> str:
@@ -77,7 +80,7 @@ def clean(text: str, *, history: Sequence[str] | None = None,
     abbreviation to its full form; for many calls with the same glossary, build a
     :class:`Cleaner` once instead.
     """
-    cleaner = Cleaner(glossary) if glossary else _DEFAULT
+    cleaner = _DEFAULT if glossary is None else Cleaner(glossary)
     return cleaner(text, history=history)
 
 

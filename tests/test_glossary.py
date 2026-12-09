@@ -58,6 +58,23 @@ def test_bad_glossary_rejected(bad):
         Cleaner(bad)
 
 
+@pytest.mark.parametrize("bad", [[("SLA", "service level agreement")], "SLA", 0, ""])
+def test_non_mapping_glossary_rejected(bad):
+    with pytest.raises(TypeError, match="glossary must be a mapping"):
+        Cleaner(bad)
+    with pytest.raises(TypeError, match="glossary must be a mapping"):
+        clean("what is our sla?", glossary=bad)
+
+
+def test_any_mapping_is_a_glossary():
+    from collections import OrderedDict
+    from types import MappingProxyType
+
+    for g in (OrderedDict(SLA), MappingProxyType(SLA)):
+        assert Cleaner(g)("what is our sla?") == "what is our sla (service level agreement)?"
+    assert clean("what is our sla?", glossary={}) == "what is our sla?"
+
+
 def test_noiser_overlap_under_half():
     """At most half of the benchmark's noise templates may be ones clean() removes entirely.
 
