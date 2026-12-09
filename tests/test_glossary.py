@@ -71,6 +71,8 @@ FDA = {"อย": "สำนักงานคณะกรรมการอา�
     (FDA, "ขอดูหน่อย. ได้ไหม"),
     ({"ม.": "มหาวิทยาลัย"}, "ม.ค. ปีหน้า"),  # inside another dotted abbreviation
     ({"ม.6": "มัธยมศึกษาปีที่ 6"}, "ม.6เรียนกี่วิชา"),  # glued: a miss, not a split
+    ({"ต.": "ตำบล"}, "ต.ค. นี้ส่งของได้ไหม"),
+    ({"อ.": "อำเภอ"}, "ผอ.โรงเรียนชื่ออะไร"),
 ])
 def test_short_thai_key_never_splits_a_word(glossary, text):
     """A key of 1-2 Thai characters is everywhere inside longer words: it must stand alone."""
@@ -84,6 +86,11 @@ def test_short_thai_key_never_splits_a_word(glossary, text):
     ({"สป": "สำนักงานปลัด", "สปส": "สำนักงานประกันสังคม"}, "สปส กับ สป ต่างกันไหม ไปสปาได้ไหม",
      "สปส (สำนักงานประกันสังคม) กับ สป (สำนักงานปลัด) ต่างกันไหม ไปสปาได้ไหม"),
     (KYS, "สมัครกยศได้ถึงวันไหน", "สมัครกยศ (กองทุนเงินให้กู้ยืมเพื่อการศึกษา)ได้ถึงวันไหน"),  # 3+ letters: glued is fine
+    # a dotted key may touch the name after it (จ.เชียงใหม่), just not another dotted letter (ม.ค.)
+    ({"จ.": "จังหวัด"}, "จ.เชียงใหม่ ส่งกี่วัน", "จ. (จังหวัด)เชียงใหม่ ส่งกี่วัน"),
+    ({"รพ.": "โรงพยาบาล"}, "รพ.ศิริราช เปิดกี่โมง", "รพ. (โรงพยาบาล)ศิริราช เปิดกี่โมง"),
+    ({"ชม.": "ชั่วโมง"}, "จอดรถชม.ละเท่าไหร่", "จอดรถชม.ละเท่าไหร่"),  # glued on the left: left alone
+    ({"ชม.": "ชั่วโมง"}, "จอดรถ ชม.ละเท่าไหร่", "จอดรถ ชม. (ชั่วโมง)ละเท่าไหร่"),
 ])
 def test_short_thai_key_standing_alone_expands(glossary, text, expected):
     assert Cleaner(glossary)(text) == expected

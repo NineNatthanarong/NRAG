@@ -536,7 +536,8 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
     inside a URL, path, e-mail, file name or hyphenated ID (api.example.com, COVID-19).
     Thai keys of 3+ Thai characters match as substrings (Thai has no spaces: กยศกู้ได้);
     shorter ones (ทร, อย.) only when no Thai character touches them, or ทราบ and อร่อย
-    would be split. A 3+ character key still fires inside a longer abbreviation it starts
+    would be split; a dotted one may touch the name after it (จ.เชียงใหม่) but not another
+    dotted letter (ม.ค.). A 3+ character key still fires inside a longer abbreviation it starts
     (สปส in สปสช) unless that one is a key too: longest key wins. A match is left alone
     when its full form is already in the message. The abbreviation itself is kept:
     documents may use either form.
@@ -580,7 +581,9 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
                 return hit
             s, a, b = m.string, m.start(), m.end()
             if hit in short:
-                if (a and _THAI_CHAR.match(s, a - 1)) or _THAI_CHAR.match(s, b):
+                # a dotted key may touch a Thai name after it (จ.เชียงใหม่), not another dotted letter (ม.ค.)
+                glued = _THAI_CHAR.match(s, b) and not (hit[-1] == "." and s[b + 1:b + 2] != ".")
+                if (a and _THAI_CHAR.match(s, a - 1)) or glued:
                     return hit
             elif not _THAI_CHAR.search(hit) and _in_longer_token(s, a, b):
                 return hit
