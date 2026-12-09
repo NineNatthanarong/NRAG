@@ -563,6 +563,14 @@ def test_language_questions_still_lose_their_closing_filler(text, expected):
         ("Who sang Thank You? Thanks!", "Who sang Thank You?"),  # the title is not after punctuation
         ("Please cancel my subscription. Thank you for your time.", "Please cancel my subscription."),
         ("Please send my records for Jan-Jun 2026. Sincerely,", "Please send my records for Jan-Jun 2026."),
+        # a thanks word the question is about stays under the closing thanks after it
+        ("เนื้อเพลง ขอบคุณ ขอบคุณครับ", "เนื้อเพลง ขอบคุณ"),
+        ("ภาษาเกาหลี ขอบคุณ ขอบคุณค่ะ", "ภาษาเกาหลี ขอบคุณ"),
+        ("คำว่า ขอบใจ ขอบคุณครับ", "คำว่า ขอบใจ"),
+        ("สติกเกอร์ ขอบคุณ ขอบคุณค่ะ", "สติกเกอร์ ขอบคุณ"),
+        ("ทำไมคนไทยชอบพูด ขอบคุณ ขอบคุณค่ะ", "ทำไมคนไทยชอบพูด ขอบคุณ"),
+        ("เพลง ขอบใจ ขอบคุณครับ", "เพลง ขอบใจ"),
+        ("ภาษาจีน ขอบใจ. Thanks ขอบคุณครับ", "ภาษาจีน ขอบใจ."),
     ],
 )
 def test_stacked_closing_thanks_go_in_one_call(raw, expected):
