@@ -175,3 +175,28 @@ def make_glossary(glossary) -> Callable[[str], str]:
         return pattern.sub(repl, text)
 
     return expand
+
+
+# ---------------------------------------------------------------- rule 5: history carry-over
+
+_TH_REF = re.compile(_alt(lex.TH_REF_MARKERS))
+_TH_THEN_WHAT = re.compile(r"^แล้ว.*(?:ล่ะ|หละ)[\s?!.]*$")
+_EN_REF = re.compile(rf"(?i)(?:\b(?:{_alt(lex.EN_REF_MARKERS)})\b|^and\s)")
+_SHORT_THAI_CHARS = 15
+_SHORT_TOKENS = 4
+
+
+def needs_history(text: str) -> bool:
+    """Rule 5 trigger: the cleaned message is too short or points back at an earlier turn.
+
+    shortcut: length and marker heuristics only; a topic change after a short message still
+    pulls in the previous turn. Upgrade: measure per corpus (TopiOCQA arm of clean_bench).
+    """
+    if _THAI_CHAR.search(text):
+        if len(_SPACES.sub("", text)) <= _SHORT_THAI_CHARS:
+            return True
+        if _TH_REF.search(text) or _TH_THEN_WHAT.search(text):
+            return True
+    elif len(text.split()) <= _SHORT_TOKENS:
+        return True
+    return bool(_EN_REF.search(text))

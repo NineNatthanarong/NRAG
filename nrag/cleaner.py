@@ -27,13 +27,21 @@ class Cleaner:
 
     def __call__(self, text: str, history: Sequence[str] | None = None) -> str:
         _require_str(text, "clean")
+        if history is not None and (isinstance(history, (str, bytes))
+                                    or not isinstance(history, Sequence)):
+            raise TypeError("history must be a list of previous user messages, oldest first")
         base = rules.normalize(text)
         if not base:
             return ""
         out = rules.strip_filler(rules.strip_markup(base))
         if not _HAS_WORD.search(out):  # all filler: keep the message rather than return nothing
             out = base
-        return self._expand(out)
+        current = self._expand(out)
+        if history and rules.needs_history(out):
+            previous = self(history[-1])  # cleaned on its own, without further history
+            if previous:
+                return f"{previous} {current}"
+        return current
 
 
 _DEFAULT = Cleaner()

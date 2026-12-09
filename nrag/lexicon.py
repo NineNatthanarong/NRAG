@@ -57,3 +57,8 @@ TH_SOFTENERS = ("หน่อย", "นิดนึง", "นิดหน่อ�
 
 # Removed only at the very end and only after whitespace (not คำขอบคุณ).
 TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบคุณมากๆ", "ขอบคุณล่วงหน้า", "ขอบใจ")
+
+# --- History carry-over (rule 5) ----------------------------------------------------------
+# A message containing one of these points back at an earlier turn.
+TH_REF_MARKERS = ("อันนั้น", "อันนี้", "ตัวนั้น", "ตัวนี้", "อันเดิม")
+EN_REF_MARKERS = ("what about", "how about", "that one", "this one", "the other one")
