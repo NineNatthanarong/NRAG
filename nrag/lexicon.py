@@ -56,7 +56,8 @@ EN_THANKS = (
     "thanks so much", "thank u", "thanks for your help", "thank you for your help",
     "thanks for the help", "ok thanks", "okay thanks", "ok thank you",
     "regards", "best regards", "kind regards", "warm regards", "thanks & regards",
-    "thanks and regards",
+    "thanks and regards", "thank you for your time", "thanks for your time",
+    "sincerely", "yours sincerely",
 )
 # "Thanks for <these>," at the start is filler, and so is a single lowercase word ("thanks for
 # everything!"). Any other "for" clause may name the subject and stays: "Thanks for the update on

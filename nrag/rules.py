@@ -262,11 +262,11 @@ _TH_PREAMBLE = re.compile(
     rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))")
 # Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
 # one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word. Not "Thank U, Next"
-# (a song), and not regards: a message that opens with "Kind regards," asks about it. A "for"
+# (a song), and not regards or sincerely: a message that opens with "Kind regards," asks about it. A "for"
 # clause goes only when generic (EN_THANKS_FOR, or one lowercase word); any other one matches
 # as "stay": rule 3 keeps it (ticket #4821, Delta Air Lines), is_ack still reads it as thanks.
 _EN_THANKS_LEAD = re.compile(
-    rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u' and 'regards' not in t)})"
+    rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u' and 'regards' not in t and 'sincerely' not in t)})"
     rf"(?:\s+for\s+(?:{_alt(lex.EN_THANKS_FOR)}|(?-i:[a-z'-]+)|[^.!?,]{{1,60}}(?P<stay>)))?"
     rf"\s*[,.!]+(?=\s|$)", re.IGNORECASE)
 _TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:(?:นะ)?{_TH_PART_LOOSE}|น้า)(?=\s)")

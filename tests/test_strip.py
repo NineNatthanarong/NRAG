@@ -441,6 +441,8 @@ def test_language_questions_still_lose_their_closing_filler(text, expected):
         ("Where is my order? Thanks! Best regards", "Where is my order?"),
         ("ลืมรหัสผ่านต้องทำยังไงคะ ขอบคุณค่ะ ขอบคุณมากค่ะ", "ลืมรหัสผ่านต้องทำยังไง"),
         ("Who sang Thank You? Thanks!", "Who sang Thank You?"),  # the title is not after punctuation
+        ("Please cancel my subscription. Thank you for your time.", "Please cancel my subscription."),
+        ("Please send my records for Jan-Jun 2026. Sincerely,", "Please send my records for Jan-Jun 2026."),
     ],
 )
 def test_stacked_closing_thanks_go_in_one_call(raw, expected):
