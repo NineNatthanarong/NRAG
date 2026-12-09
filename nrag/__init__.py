@@ -23,6 +23,7 @@ from ._types import (
     attach_context,
     content_hash,
 )
+from .cleaner import Cleaner, clean, clean_document
 from .config import Config
 from .results import AddReport, Answer, Citation, CostEstimate, CostGuardError, QueryResult
 
@@ -33,6 +34,7 @@ __all__ = [
     "Answer",
     "Chunk",
     "Citation",
+    "Cleaner",
     "Config",
     "CostEstimate",
     "CostGuardError",
@@ -45,6 +47,8 @@ __all__ = [
     "QueryResult",
     "__version__",
     "attach_context",
+    "clean",
+    "clean_document",
     "content_hash",
 ]
 
