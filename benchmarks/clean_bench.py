@@ -34,11 +34,14 @@ from bench_common import (
     PREFIXES,
     _sha,
     dense_run,
+    doc_store,
     embed_docs,
     embed_texts,
+    estimate_tokens,
     load_beir_stdlib,
     load_miracl_th,
     load_topiocqa,
+    price_per_token,
     supports,
 )
 from doc_noiser import LEVELS as DOC_NOISE_LEVELS
@@ -187,6 +190,32 @@ def _render_variant(rows: list[dict], judged, judge: bool) -> list[str]:
     return out
 
 
+def cost_estimate(plan, cache: Path) -> tuple[list[str], float]:
+    """Per (model, dataset): texts, texts still to embed, and their estimated tokens and USD.
+
+    No network. Corpus texts already in the per-document cache are free; every unique query
+    text is counted (queries are a sliver of the cost). Lexical models cost nothing.
+    """
+    lines = [f"{'model':<40} {'dataset':<10} {'texts':>8} {'to_embed':>9} {'est_tokens':>12} "
+             f"{'est_usd':>11}"]
+    total = 0.0
+    for job, model in plan:
+        q_pre, d_pre = PREFIXES.get(model, ("", ""))
+        docs = [d_pre + t for t in job["doc_texts"]]
+        queries = {q_pre + t for _, _, texts, _ in job["arms"] for t in texts}
+        new: list[str] = []
+        if model not in LEXICAL:
+            stored = doc_store(cache, model, job["dataset"])
+            new = [t for t in set(docs) if _sha([t]) not in stored] + sorted(queries)
+        tokens = sum(map(estimate_tokens, new))
+        usd = tokens * price_per_token(model) if new else 0.0
+        total += usd
+        lines.append(f"{model:<40} {job['dataset']:<10} {len(docs) + len(queries):>8} "
+                     f"{len(new):>9} {tokens:>12,.0f} {f'${usd:.6f}':>11}")
+    lines.append(f"{'total':<40} {'':<10} {'':>8} {'':>9} {'':>12} {f'${total:.6f}':>11}")
+    return lines, total
+
+
 def read_rows() -> list[dict]:
     if not RESULTS_JSONL.exists():
         return []
@@ -216,11 +245,18 @@ def main() -> int:
                          "(default: the plain corpus)")
     ap.add_argument("--data-dir", default=str(HERE.parent / "datasets"))
     ap.add_argument("--cache", default=str(HERE.parent / ".bench_cache"))
-    ap.add_argument("--cost-cap", type=float, default=COST_CAP_USD)
+    ap.add_argument("--cost-cap", type=float, default=COST_CAP_USD,
+                    help="USD for this run: checked against the estimate before any call, "
+                         "then against the spend after every batch")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="print texts, est. tokens and USD per (model, dataset), then exit: "
+                         "no key, no network")
     args = ap.parse_args()
+    if args.dry_run:
+        os.environ["HF_HUB_OFFLINE"] = "1"  # the MIRACL/TopiOCQA loaders read local files only
 
     key = os.environ.get("OPENROUTER_API_KEY", "").strip()  # a pasted key may carry \r or a space
-    if not key and any(m not in LEXICAL for m in args.models):
+    if not key and not args.dry_run and any(m not in LEXICAL for m in args.models):
         print("error: OPENROUTER_API_KEY not set — refusing to run (no embedding calls made).",
               file=sys.stderr)
         return 2
@@ -243,7 +279,6 @@ def main() -> int:
     today = time.strftime("%Y-%m-%d")
     spent = 0.0
     new_rows: list[dict] = []
-    noise_fp: dict = {}  # level -> sha of this dataset's noisy queries, set per dataset below
 
     def scorer(model, dataset, doc_texts, doc_ids, qids, qrels):
         """``score(texts, known, kind) -> metrics`` against this corpus, lexical or dense."""
@@ -265,7 +300,7 @@ def main() -> int:
             return dense_run(emb_c, emb_q, doc_ids, qids, qrels)
         return score
 
-    def emit(row: dict) -> None:
+    def emit(row: dict, noise_fp: dict) -> None:
         if row["arm"] in CLEAN_ARMS:
             row["cleaner"] = fingerprint
         if row["level"]:  # noisy and clean(noisy): which noise they measured (gates.build_cells)
@@ -278,11 +313,11 @@ def main() -> int:
         print(f"  {row['dataset']:<10} {row['embedder']:<10} {lvl:<7} {row['arm']:<12} "
               f"nDCG@10={row['metrics']['ndcg@10']:.4f}", file=sys.stderr)
 
+    jobs: list[dict] = []  # every text to index or embed, built before anything is spent
     for dataset in args.datasets:
         lang = lang_of(dataset)
         corpus, queries, qrels = load(dataset, args.data_dir, args.limit_docs, args.limit_queries)
         doc_ids = list(corpus)
-        doc_texts = corpus_texts(corpus, doc_ids, dataset, args.doc_noise, proc)
         qids = list(queries)
         # Order matters for the text-keyed reuse in embed_texts: raw and noisy arms first, so
         # their cached matrices are identical in Phase 0 and Phase 2.
@@ -296,44 +331,57 @@ def main() -> int:
             arms += [("clean_noisy", level, [cleaner(t) for t in texts])
                      for arm, level, texts in list(arms) if arm == "noisy"]
             arms.append(("clean_raw", None, [cleaner(queries[q]) for q in qids]))
-
-        for model in args.models:
-            if not supports(model, lang):
-                print(f"  skip {model} on {dataset}: not trained for {lang}", file=sys.stderr)
-                continue
-            score = scorer(model, dataset, doc_texts, doc_ids, qids, qrels)
-            # text -> vector per level, each seeded with the raw arm's: identical strings share a
-            # vector within a level, and a level's cache never depends on which others ran
-            by_level: dict = {}
-            for arm, level, texts in arms:
-                known = by_level.setdefault(level, dict(by_level.get(None, {})))
-                metrics = score(texts, known, f"q_{arm}{'_' + level if level else ''}{limit_tag}")
-                emit({"phase": args.phase, "dataset": dataset, "lang": lang,
-                      "embedder": names.get(model, model), "model": model, "level": level,
-                      "arm": arm, "n_queries": len(qids), "n_docs": len(doc_ids),
-                      "limited": bool(limit_tag), "metrics": metrics, "date": today})
+        jobs.append({"dataset": dataset, "lang": lang, "doc_ids": doc_ids,
+                     "doc_texts": corpus_texts(corpus, doc_ids, dataset, args.doc_noise, proc),
+                     "qids": qids, "qrels": qrels, "limited": bool(limit_tag),
+                     "noise_fp": noise_fp,
+                     "arms": [(arm, level, texts, f"q_{arm}{'_' + level if level else ''}"
+                                                  f"{limit_tag}") for arm, level, texts in arms]})
 
     if args.conv:
         corpus, turns, qrels = load_topiocqa(args.data_dir)
         doc_ids = list(corpus)
-        qids = list(turns)
-        if args.limit_queries:
-            qids = qids[: args.limit_queries]
+        qids = list(turns)[: args.limit_queries or None]
         conv_arms = [("raw", [turns[q][0] for q in qids]),
                      ("clean_nohist", [cleaner(turns[q][0]) for q in qids]),
                      ("clean_hist", [cleaner(turns[q][0], history=turns[q][1]) for q in qids])]
-        sub_qrels = {q: qrels[q] for q in qids}
+        jobs.append({"dataset": "topiocqa", "lang": "en", "doc_ids": doc_ids,
+                     "doc_texts": corpus_texts(corpus, doc_ids, "topiocqa", args.doc_noise, proc),
+                     "qids": qids, "qrels": {q: qrels[q] for q in qids},
+                     "limited": bool(args.limit_queries), "noise_fp": {},
+                     "arms": [(arm, None, texts, f"q_{arm}_n{len(qids)}")
+                              for arm, texts in conv_arms]})
+
+    plan = []
+    for job in jobs:
         for model in args.models:
-            score = scorer(model, "topiocqa",
-                           corpus_texts(corpus, doc_ids, "topiocqa", args.doc_noise, proc),
-                           doc_ids, qids, sub_qrels)
-            known = {}
-            for arm, texts in conv_arms:
-                metrics = score(texts, known, f"q_{arm}_n{len(qids)}")
-                emit({"phase": 2, "dataset": "topiocqa", "lang": "en",
-                      "embedder": names.get(model, model), "model": model, "level": None,
-                      "arm": arm, "n_queries": len(qids), "n_docs": len(doc_ids),
-                      "limited": bool(args.limit_queries), "metrics": metrics, "date": today})
+            if supports(model, job["lang"]):
+                plan.append((job, model))
+            else:
+                print(f"  skip {model} on {job['dataset']}: not trained for {job['lang']}",
+                      file=sys.stderr)
+    lines, estimate = cost_estimate(plan, cache)
+    print("\n".join(lines))
+    if args.dry_run:
+        return 0
+    if estimate > args.cost_cap:
+        print(f"error: estimated ${estimate:.4f} exceeds --cost-cap ${args.cost_cap:.2f}; "
+              "nothing embedded.", file=sys.stderr)
+        return 2
+
+    for job, model in plan:
+        score = scorer(model, job["dataset"], job["doc_texts"], job["doc_ids"], job["qids"],
+                       job["qrels"])
+        # text -> vector per level, each seeded with the raw arm's: identical strings share a
+        # vector within a level, and a level's cache never depends on which others ran
+        by_level: dict = {}
+        for arm, level, texts, kind in job["arms"]:
+            known = by_level.setdefault(level, dict(by_level.get(None, {})))
+            emit({"phase": args.phase, "dataset": job["dataset"], "lang": job["lang"],
+                  "embedder": names.get(model, model), "model": model, "level": level,
+                  "arm": arm, "n_queries": len(job["qids"]), "n_docs": len(job["doc_ids"]),
+                  "limited": job["limited"], "metrics": score(texts, known, kind),
+                  "date": today}, job["noise_fp"])
 
     # limited smoke runs never feed the report or the gates
     rows = [r for r in read_rows() if not r.get("limited")]

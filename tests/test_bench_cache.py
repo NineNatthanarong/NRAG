@@ -240,3 +240,11 @@ def test_an_interrupted_corpus_pass_resumes_without_paying_twice(tmp_path, fake)
     mat, fresh = docs(tmp_path, texts)
     assert fake.calls == calls + 1 and fresh == pytest.approx(0.01)
     assert mat.tolist() == [vec(t) for t in texts]
+
+
+def test_token_estimate_counts_thai_denser_than_latin():
+    assert bench_common.estimate_tokens("abcd" * 10) == 10
+    assert bench_common.estimate_tokens("กขค") == pytest.approx(2.0)
+    assert bench_common.estimate_tokens("ab กข") == pytest.approx(3 / 4 + 2 / 1.5)
+    assert bench_common.estimate_tokens("x" * 10 * bench_common.MAX_DOC_CHARS) == \
+        bench_common.MAX_DOC_CHARS / 4                      # what embed_all would send

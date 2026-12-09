@@ -87,6 +87,21 @@ def cache_dir(base: Path, model_id: str, dataset: str) -> Path:
     return base / slug(model_id) / dataset
 
 
+def price_per_token(model: str) -> float:
+    # shortcut: a model missing from the table is priced as the dearest one; add it to the table
+    return PRICES_PER_M.get(model, max(PRICES_PER_M.values())) / 1e6
+
+
+_THAI_CHAR = re.compile("[\u0e00-\u0e7f]")
+
+
+def estimate_tokens(text: str) -> float:
+    """Tokens a text will cost, before sending it: Latin chars/4, Thai chars/1.5."""
+    text = text[:MAX_DOC_CHARS]  # what embed_all sends
+    thai = len(_THAI_CHAR.findall(text))
+    return (len(text) - thai) / 4 + thai / 1.5
+
+
 def supports(model: str, lang: str) -> bool:
     return lang in LANGS.get(model, ("en", "th"))
 
@@ -180,8 +195,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 p.unlink()
 
     prior_cost = cost  # spent by earlier, interrupted runs of this same matrix
-    # shortcut: a model missing from the table is priced as the dearest one; add it to the table
-    price = PRICES_PER_M.get(model, max(PRICES_PER_M.values())) / 1e6
+    price = price_per_token(model)
     client = httpx.Client(timeout=120.0)
     last: object = None
     try:
@@ -281,6 +295,17 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
     return mat, {**m, "fresh_cost": cost - prior_cost}
 
 
+def doc_store(cache: Path, model: str, dataset: str) -> dict[str, np.ndarray]:
+    """Cached corpus vectors of ``embed_docs``: sha of the exact text -> vector (memory-mapped)."""
+    cdir = cache_dir(cache, model, dataset)
+    store: dict[str, np.ndarray] = {}
+    for keys in sorted(cdir.glob("keys_docs_*.json")):
+        npy = cdir / f"matrix_{keys.stem[len('keys_'):]}.npy"
+        if npy.exists():
+            store.update(zip(json.loads(keys.read_text()), np.load(npy, mmap_mode="r")))
+    return store
+
+
 def embed_docs(model: str, texts: list[str], *, key: str, cache: Path, dataset: str,
                cost_cap: float, batch: int = BATCH) -> tuple[np.ndarray, float]:
     """Corpus vectors cached per document: the sha of the exact text -> its vector.
@@ -290,11 +315,7 @@ def embed_docs(model: str, texts: list[str], *, key: str, cache: Path, dataset: 
     variant that changes a few texts thus embeds only those. Returns (matrix, fresh cost).
     """
     cdir = cache_dir(cache, model, dataset)
-    store: dict[str, np.ndarray] = {}
-    for keys in sorted(cdir.glob("keys_docs_*.json")):
-        npy = cdir / f"matrix_{keys.stem[len('keys_'):]}.npy"
-        if npy.exists():
-            store.update(zip(json.loads(keys.read_text()), np.load(npy, mmap_mode="r")))
+    store = doc_store(cache, model, dataset)
     shas = [_sha([t]) for t in texts]
     missing = sorted({t for t, s in zip(texts, shas) if s not in store})
     fresh = 0.0

@@ -275,3 +275,42 @@ def test_a_doc_variant_embeds_only_the_documents_it_changes(bench, monkeypatch):
     changed = {clean_document(t) for t in texts if clean_document(t) != t}
     assert len(changed) == 4
     assert [t for b in Fake.sent[before:] for t in b] == sorted(changed)
+
+
+def _estimate(out):
+    """{(model, dataset): (texts, to_embed, tokens, usd)} and the total USD from a printout."""
+    rows, total = {}, None
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) == 6 and f[2].isdigit():
+            rows[f[0], f[1]] = (int(f[2]), int(f[3]), float(f[4].replace(",", "")),
+                                float(f[5].lstrip("$")))
+        elif f[:1] == ["total"]:
+            total = float(f[-1].lstrip("$"))
+    return rows, total
+
+
+def test_dry_run_prices_the_plan_with_no_key_and_no_calls(bench, monkeypatch, capsys):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    run = ("--phase", "0", "--datasets", "scifact", "--models", TE3, "bm25", "--levels", "medium")
+    bench(*run, "--dry-run")
+    rows, total = _estimate(capsys.readouterr().out)
+    texts, new, tokens, usd = rows[TE3, "scifact"]
+    assert texts == new > len(CORPUS) and tokens > 0 and usd > 0
+    assert rows["bm25", "scifact"][1:] == (0, 0.0, 0.0) and total == pytest.approx(usd, abs=1e-4)
+    assert Fake.sent == [] and not clean_bench.RESULTS_JSONL.exists()
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test")
+    bench(*run)                                         # embeds; the estimate is printed first
+    assert _estimate(capsys.readouterr().out)[0][TE3, "scifact"] == rows[TE3, "scifact"]
+    bench(*run, "--dry-run")                            # the corpus is cached now
+    after = _estimate(capsys.readouterr().out)[0][TE3, "scifact"]
+    assert after[1] == new - len(CORPUS) and after[3] < usd
+
+
+def test_a_run_over_the_cap_estimate_sends_nothing(bench, monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(sys, "argv", ["clean_bench.py", "--phase", "0", "--datasets", "scifact",
+                                      "--models", TE3, "--cost-cap", "0.000001",
+                                      "--cache", str(tmp_path / "cache")])
+    assert clean_bench.main() == 2
+    assert Fake.sent == [] and "exceeds --cost-cap" in capsys.readouterr().err
