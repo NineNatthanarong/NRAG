@@ -68,3 +68,65 @@ def test_normalize_leaves_alone(text):
 )
 def test_normalize_more(raw, expected):
     assert normalize(raw) == expected
+
+
+# --- research pitfalls (normalization_pitfalls.json): legit repeats must survive ---------
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ร้านอาหารแถวถนนนิมมานเหมินท์",   # ถนน + นิมมาน: three น across a word boundary
+        "ถนนนนทรี",                       # ถนน + นนทรี: four น, a real road
+        "คอนโดในนนทบุรี",                  # ใน + นนทบุรี
+        "ยังงงอยู่เลย",                    # ยัง + งง
+        "ถนนนี้ไปไหน",
+        "สสส. รับสมัครงานไหม",
+        "https://example.com/wiki/มากกกก",  # nothing inside a URL is touched
+        "Schifffahrt",
+        "louis xviii",
+        "สี #ffffff",
+        "เพลงของ xxxtentacion",
+        "zzzquil ใช้ยังไง",
+        "ซื้อถ่านaaa 4 ก้อน",
+        "ขอไซส์ xxxl, xxl ค่ะ",
+        "aaa-battery ราคา",
+        "ㅋㅋㅠㅠ",          # Korean jamo laughter: NFKC would turn it into conjoining jamo
+    ],
+)
+def test_normalize_keeps_legit_repeats(text):
+    assert normalize(text) == text
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("ป่​ู", "ปู่"),   # zero-width removed before NFKC: canonical order
+        ("เเมวน่ารัก", "แมวน่ารัก"),                 # เเ typed for แ
+        ("ท่ีไหน", "ที่ไหน"),   # tone mark typed before the upper vowel
+        ("นำ้", "น้ำ"),          # tone mark typed after sara am
+        ("ขอบคุณค่าา", "ขอบคุณค่า"),                           # a doubled vowel is never Thai
+        ("ดีๆๆ", "ดีๆ"),
+        ("ดีมากกกกก", "ดีมาก"),
+        ("ข้อ①②ต่างกันยังไง", "ข้อ 1 2 ต่างกันยังไง"),   # circled numbers must not merge into 12
+        ("ใช้แป้ง 1½ ถ้วย", "ใช้แป้ง 1 1/2 ถ้วย"),           # 1½ must not become 11\u20442
+        ("iPhone™ 15 Pro", "iPhone 15 Pro"),                 # ™ would glue TM onto the name
+        ("ERR\u20100001 ล็อกอินไม่ได้", "ERR-0001 ล็อกอินไม่ได้"),  # unicode hyphen folded
+        ("สวัสดีㅤ", "สวัสดี"),                                # Hangul filler is invisible
+        ("so\u00a0goooood", "so good"),
+    ],
+)
+def test_normalize_pitfalls(raw, expected):
+    assert normalize(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("refund\x85policy", "refund policy"),            # NEL is a line break: never glue words
+        ("refund—how long?", "refund—how long?"),  # em dash is punctuation, not a hyphen
+        ("2019\u20132020", "2019-2020"),                  # en dash in a range
+        ("\u22125 °C", "-5 °C"),                # minus sign
+    ],
+)
+def test_normalize_dashes_and_line_breaks(raw, expected):
+    assert normalize(raw) == expected

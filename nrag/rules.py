@@ -14,53 +14,88 @@ from . import lexicon as lex
 
 # ---------------------------------------------------------------- rule 1: normalize
 
-# Zero-width, bidi, BOM, soft hyphen, tag and other invisible format/control characters.
-# Whitespace controls (\t \n \r \x0b \x0c \x1c-\x1f) are kept here and collapsed later.
+# Zero-width, bidi, BOM, soft hyphen, tag characters, Hangul fillers, the braille blank and
+# other invisible format/control characters. Removed BEFORE NFKC, so a zero-width space typed
+# between a Thai consonant and its marks cannot block canonical reordering.
+# Whitespace controls (\t \n \r \x0b \x0c \x1c-\x1f \x85) are kept here and collapsed later.
 _INVISIBLE = re.compile(
-    "[\x00-\x08\x0e-\x1b\x7f-\x9f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e"
-    "\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000e0000-\U000e007f]"
+    "[\x00-\x08\x0e-\x1b\x7f-\x84\x86-\x9f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e"
+    "\u2060-\u2064\u2066-\u206f\u2800\u3164\ufeff\uffa0\ufff9-\ufffb\U000e0000-\U000e007f]"
 )
-_THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+# NFKC would change these into something else: 10⁶ into 106, ㅋㅋ into conjoining jamo.
+_NFKC_KEEP = re.compile("([\u00b2\u00b3\u00b9\u2070-\u209f\u3131-\u318e]+)")
+# NFKC would glue these onto their neighbours (circled 1 2 -> 12, 1½ -> 1 + 1/2 glued): give them spaces.
+_SPACED = re.compile("[\u00bc-\u00be\u2150-\u215f\u2189\u2460-\u24ff\u2776-\u2793"
+                     "\u3251-\u325f\u32b1-\u32bf]")
+# One translate pass (only when needed: translate is slow on non-ASCII text), before NFKC:
+# drop ™ ℠ (NFKC would glue TM onto the name), fold unicode hyphens/en dash/minus to "-"
+# (not the em dash: it is punctuation), Thai digits to ASCII.
+_FOLD = str.maketrans({"\u2122": None, "\u2120": None,
+                       **dict.fromkeys("\u2010\u2011\u2012\u2013\u2212", "-"),
+                       **{chr(0x0E50 + d): str(d) for d in range(10)}})
+_FOLD_ANY = re.compile("[\u2120\u2122\u2010-\u2013\u2212\u0e50-\u0e59]")
 # An identical Thai above/below vowel or tone mark typed twice in a row.
 _DUP_THAI_MARK = re.compile("([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e])\\1+")
 # NFKC splits sara am (ำ) into nikhahit + sara aa; put it back, tone mark first.
 _SPLIT_SARA_AM = re.compile("\u0e4d([\u0e48-\u0e4b]?)\u0e32")
-# Thai consonants, following/leading vowels and mai yamok, repeated 3+ times.
-_THAI_RUN = re.compile("([\u0e01-\u0e2e\u0e30\u0e32\u0e33\u0e40-\u0e46])\\1{2,}")
-_LATIN_RUN = re.compile(r"([a-z])\1{2,}")
-_ANY_RUN = re.compile("([a-z\u0e01-\u0e2e\u0e30\u0e32\u0e33\u0e40-\u0e46])\\1\\1")
-# A token with any of these is an ID, URL, path, email, time or identifier: no Latin collapse.
-_PROTECTED_TOKEN = re.compile(r"[0-9./@_:]")
+_AM_TONE = re.compile("\u0e33([\u0e48-\u0e4b])")                # นำ้ -> น้ำ
+_TONE_FIRST = re.compile("([\u0e48-\u0e4b])([\u0e31\u0e34-\u0e37])")  # ท่ี -> ที่
+# Elongation. Thai vowels and ๆ are never doubled in real words: collapse 2+ to one.
+_THAI_VOWEL_RUN = re.compile("([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\1+")
+# Thai consonants: 4+ only. A run of 3 is usually two words meeting (ถนน+นี้, ใน+นนทบุรี, ยัง+งง).
+_THAI_CONS_RUN = re.compile("([\u0e01-\u0e2e])\\1{3,}")
+# Latin: 4+ only (Schifffahrt, xviii, xxxl, zzzquil keep their triples), collapsed to two.
+_LATIN_RUN = re.compile(r"([a-z])\1{3,}")
+_ANY_RUN = re.compile("([a-z\u0e01-\u0e2e])\\1\\1\\1|([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\2")
+# A token with any of these is an ID, URL, path, email, time, hex colour or identifier:
+# no Latin collapse. URL-ish tokens get no collapse at all.
+_PROTECTED_TOKEN = re.compile(r"[0-9./@_:#]")
+_URLISH = re.compile(r"://|www\.|@")
 _TOKEN = re.compile(r"\S+")
 _SPACES = re.compile(r"\s+")
 
 
+def _thai_run(r: re.Match) -> str:
+    s, ch = r.string, r.group(1)
+    if ch == "\u0e19" and (s[r.start() - 1:r.start()] == "\u0e16" or s[r.end():r.end() + 1] == "\u0e17"):
+        return r.group(0)  # ถนน + น... road names and ...นนท... place names (ถนนนนทรี)
+    return ch
+
+
 def _collapse_token(m: re.Match) -> str:
-    tok = _THAI_RUN.sub(r"\1", m.group(0))
-    # Short tokens (xxxl, aaa, www, iii) are kept: their triples are usually real.
+    tok = m.group(0)
+    if _URLISH.search(tok):
+        return tok
+    tok = _THAI_VOWEL_RUN.sub(r"\1", tok)
+    tok = _THAI_CONS_RUN.sub(_thai_run, tok)
+    # Short tokens (hmmm, aaaa) are kept: their runs are usually real.
     if len(tok) > 4 and not _PROTECTED_TOKEN.search(tok):
         tok = _LATIN_RUN.sub(r"\1\1", tok)
     return tok
 
 
-# Superscripts and subscripts keep their form: NFKC would turn 10⁶ into 106 and 2³ into 23.
-_SUPSUB = re.compile("([\u00b2\u00b3\u00b9\u2070-\u209f]+)")
+def _spaced(m: re.Match) -> str:
+    return " " + unicodedata.normalize("NFKC", m.group()).replace("\u2044", "/") + " "
 
 
 def _nfkc(text: str) -> str:
-    if not _SUPSUB.search(text):
+    if not _NFKC_KEEP.search(text):
         return unicodedata.normalize("NFKC", text)
-    parts = _SUPSUB.split(text)  # odd indices are the protected runs
+    parts = _NFKC_KEEP.split(text)  # odd indices are the protected runs
     return "".join(p if i % 2 else unicodedata.normalize("NFKC", p) for i, p in enumerate(parts))
 
 
 def normalize(text: str) -> str:
     """Rule 1: Unicode/Thai normalization, elongation collapse and whitespace cleanup."""
-    s = _nfkc(text)
-    s = _INVISIBLE.sub("", s)
-    s = s.translate(_THAI_DIGITS)
+    s = _INVISIBLE.sub("", text)
+    if _FOLD_ANY.search(s):
+        s = s.translate(_FOLD)
+    s = _nfkc(_SPACED.sub(_spaced, s))
+    s = s.replace("\u0e40\u0e40", "\u0e41")  # เเ typed for แ
     s = _DUP_THAI_MARK.sub(r"\1", s)
     s = _SPLIT_SARA_AM.sub("\\1\u0e33", s)
+    s = _AM_TONE.sub("\\1\u0e33", s)
+    s = _TONE_FIRST.sub(r"\2\1", s)
     if _ANY_RUN.search(s):
         s = _TOKEN.sub(_collapse_token, s)
     return _SPACES.sub(" ", s).strip()
