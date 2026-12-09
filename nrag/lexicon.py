@@ -18,8 +18,12 @@ EN_GREETINGS = (
 EN_GREETING_TAILS = ("there", "team", "all", "everyone", "folks", "support")
 # A bare greeting with no punctuation is still a greeting when one of these comes next
 # ("hi how do I ..."); "Hey Jude" is not.
-EN_GREETING_NEXT = ("how", "what", "why", "when", "where", "which", "who", "can", "could", "would",
-                    "will", "do", "does", "did", "is", "are", "i", "i'm", "my", "please")
+EN_GREETING_NEXT = ("how", "what", "why", "when", "where", "which", "who", "i", "i'm", "my", "please")
+# ... or one of these with a subject after it ("hi is it possible"). Without one the greeting
+# word may be the subject itself ("Hiya does not show caller names", "hello is not defined").
+EN_GREETING_AUX = ("can", "could", "would", "will", "do", "does", "did", "is", "are")
+EN_GREETING_SUBJ = ("i", "u", "you", "we", "they", "he", "she", "it", "there", "anyone", "anybody",
+                    "someone", "somebody", "the", "my", "your", "our", "this", "that")
 
 # Removed at the start. Entries ending in ":" go with whatever follows; the others only
 # when the next word starts a question or a noun phrase (see rules._EN_PREAMBLE).

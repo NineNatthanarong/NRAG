@@ -147,6 +147,7 @@ def test_is_not_ack(text):
         ("Hi! What's the refund policy? Thanks!", ["Do you ship to Canada?"], "What's the refund policy?"),
         ("สวัสดีค่ะ ขอสอบถามค่าส่งค่ะ", ["วิธีเปลี่ยนรหัสผ่านแอป"], "ค่าส่ง"),
         ("Dear support team, any update?", ["How do I change my delivery address?"], "any update?"),
+        ("hey are refunds possible", ["my order 123 never arrived"], "hey are refunds possible"),  # kept, still opens
         ("And another question: how do I update my billing address?",
          ["Can I get a refund on a sale item?"], "how do I update my billing address?"),
         # ... unless it points back explicitly

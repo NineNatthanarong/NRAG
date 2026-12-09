@@ -256,6 +256,40 @@ def test_addressee_needs_punctuation_after_it(text):
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        # a bare greeting word before a verb with no subject is the subject: an app, an identifier,
+        # the word itself, or a phrase to translate
+        "Hiya does not show caller names anymore",
+        "Hiya is blocking my calls",
+        "HEY can't add my custom domain",
+        "hello is not defined in my script",
+        "hello does not print anything in my python function",
+        "Greetings are different in Japan, how do I bow?",
+        "hello how are you in spanish",
+    ],
+)
+def test_greeting_word_as_subject_is_kept(text):
+    assert clean(text) == text
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("hi is it possible to change my delivery address", "is it possible to change my delivery address"),
+        ("hello does anyone know the store hours", "does anyone know the store hours"),
+        ("hiii is the Hello Kitty plush 30cm back in stock?", "is the Hello Kitty plush 30cm back in stock?"),
+        ("heyyy do you have the oversized hoodie in xxxl?", "do you have the oversized hoodie in xxxl?"),
+        ("hii can i get my covid booster", "can i get my covid booster"),
+        ("hey will my order ship today", "will my order ship today"),
+        ("hi how are you, can you help me", "how are you, can you help me"),
+    ],
+)
+def test_greeting_before_a_question_still_goes(text, expected):
+    assert clean(text) == expected
+
+
+@pytest.mark.parametrize(
     "text,expected",
     [
         # Thai: calling the agent ("admin", "พี่") is filler with a polite particle after it

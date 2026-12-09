@@ -233,11 +233,14 @@ def _alt_stretch(words) -> str:
     return "|".join(re.escape(w) + "+" for w in sorted(words, key=len, reverse=True))
 
 
+_GREETING_AUX = _alt(lex.EN_GREETING_AUX)
 _EN_GREETING = re.compile(
     rf"^(?:{_alt_stretch(lex.EN_GREETINGS)})(?!\s*,?\s*world\b)"   # "Hello, World!" is a program
     rf"(?:(?:\s+(?:{_alt(lex.EN_GREETING_TAILS)}))?"                  # "hi there," not "hi there is"
     rf"(?:\s*[,!.:;]+(?=\s|$)|\s*$|\s+{_TH_PART_LOOSE}(?=\s|$))"     # not hello.py
-    rf"|(?=\s+(?:{_alt(lex.EN_GREETING_NEXT)})\b))",
+    rf"|(?!\s+how\s+are\s+you\s+in\b)(?=\s+(?:{_alt(lex.EN_GREETING_NEXT)})\b)"  # "hello how are you in spanish"
+    rf"|(?=\s+(?:{_GREETING_AUX})\s+(?:{_alt(lex.EN_GREETING_SUBJ)})\b)"
+    rf"|(?=\s+(?:{_GREETING_AUX})\b)(?P<stay>))",  # "Hiya does not ...": an opener, but rule 3 keeps it
     re.IGNORECASE,
 )
 _EN_PREAMBLE = re.compile(
@@ -376,7 +379,8 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
         new = s
         for rx in _LEADING:
             m = rx.match(new)  # anchored: match() never scans past position 0
-            if m and not (keep and (k := keep.match(new)) and k.end() > m.end()):
+            # "stay": a greeting word that may be the subject ("Hiya does not ...") opens, not goes
+            if m and m.lastgroup != "stay" and not (keep and (k := keep.match(new)) and k.end() > m.end()):
                 new = new[m.end():]
         if new == s:
             break
