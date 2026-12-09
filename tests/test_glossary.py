@@ -51,7 +51,8 @@ def test_empty_glossary_is_identity():
     assert Cleaner({})("what is our sla?") == clean("what is our sla?")
 
 
-@pytest.mark.parametrize("bad", [{"": "x"}, {"  ": "x"}, {"k": ""}, {1: "x"}, {"k": None}])
+@pytest.mark.parametrize("bad", [{"": "x"}, {"  ": "x"}, {"k": ""}, {1: "x"}, {"k": None},
+                                 {"x" * 201: "too long"}])
 def test_bad_glossary_rejected(bad):
     with pytest.raises((TypeError, ValueError)):
         Cleaner(bad)

@@ -29,3 +29,24 @@ def test_long_input_linear(name):
     out = clean(text, history=["previous question about fees"])
     assert time.perf_counter() - t0 < 0.5, name
     assert out
+
+
+def test_big_glossary_stays_linear():
+    """A glossary of thousands of keys must not make each message try every key."""
+    import random
+    import string
+
+    from nrag import Cleaner
+
+    rng = random.Random(0)
+    g = {"".join(rng.choice(string.ascii_uppercase) for _ in range(rng.randint(2, 5))): "latin"
+         for _ in range(2000)}
+    g.update({"".join(rng.choice("กขคงจฉชซดตถทนบปผพฟมยรลวสหอ") for _ in range(rng.randint(2, 4))): "ไทย"
+              for _ in range(1000)})
+    g["SLA"] = "service level agreement"
+    c = Cleaner(g)
+    text = UNIT * (100_000 // len(UNIT)) + " what is our sla?"
+    t0 = time.perf_counter()
+    out = c(text)
+    assert time.perf_counter() - t0 < 0.5
+    assert out.endswith("sla (service level agreement)?")

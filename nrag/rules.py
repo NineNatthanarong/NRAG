@@ -165,6 +165,30 @@ def strip_filler(text: str) -> str:
 _THAI_CHAR = re.compile("[฀-๿]")
 
 
+_MAX_KEY = 200  # keeps the prefix-tree regex well inside Python's recursion limit
+
+
+def _trie(words: list[str]) -> str:
+    """An alternation shaped as a prefix tree: the regex engine follows one branch per
+    character instead of trying every key, so thousands of keys stay linear in the text.
+    Greedy optional tails make the longest key win."""
+    root: dict = {}
+    for w in words:
+        node = root
+        for ch in w:
+            node = node.setdefault(ch, {})
+        node[""] = {}
+
+    def build(node: dict) -> str:
+        alts = [re.escape(ch) + build(sub) for ch, sub in node.items() if ch]
+        if not alts:
+            return ""
+        body = alts[0] if len(alts) == 1 else f"(?:{'|'.join(alts)})"
+        return f"(?:{body})?" if "" in node else body
+
+    return build(root)
+
+
 def make_glossary(glossary) -> Callable[[str], str]:
     """Rule 4: return a function that appends " (<full form>)" after each abbreviation.
 
@@ -173,22 +197,28 @@ def make_glossary(glossary) -> Callable[[str], str]:
     in the message. The abbreviation itself is kept: documents may use either form.
     """
     table: dict[str, str] = {}
-    parts: list[tuple[int, str]] = []
+    thai: list[str] = []
+    latin: list[str] = []
     for key, full in glossary.items():
         if not isinstance(key, str) or not isinstance(full, str):
             raise TypeError("glossary keys and values must be str")
         key, full = key.strip(), full.strip()
         if not key or not full:
             raise ValueError("glossary keys and values must be non-empty")
+        if len(key) > _MAX_KEY:
+            raise ValueError(f"glossary keys must be at most {_MAX_KEY} characters")
         if _THAI_CHAR.search(key):
             table[key] = full
-            parts.append((len(key), re.escape(key)))
+            thai.append(key)
         else:
             table[key.casefold()] = full
-            parts.append((len(key), rf"(?i:(?<!\w){re.escape(key)}(?!\w))"))
-    if not parts:
+            latin.append(key.casefold())
+    if not table:
         return lambda text: text
-    pattern = re.compile("|".join(p for _, p in sorted(parts, key=lambda x: -x[0])))
+    # Thai first: a key holding a Thai letter is never shorter than a Latin key it starts with.
+    parts = ([_trie(thai)] if thai else []) + \
+            ([rf"(?<!\w)(?i:{_trie(latin)})(?!\w)"] if latin else [])
+    pattern = re.compile("|".join(parts))
 
     def expand(text: str) -> str:
         folded = text.casefold()
