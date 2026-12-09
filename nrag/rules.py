@@ -62,7 +62,9 @@ _HTML_TAG = re.compile(
     r"|pre|q|s|small|span|strong|sub|sup|table|tbody|td|th|thead|tr|u|ul)(?:\s[^<>]*)?/?>",
     re.IGNORECASE,
 )
-_EMPHASIS = re.compile(r"(\*\*|~~)(?=\S)(.+?)(?<=\S)\1")  # **x** and ~~x~~, not 2**10
+# **x** and ~~x~~, not 2**10. The span may not contain * or ~, so each opener scans only
+# to the next marker: linear time even on "**a **a **a ..." with no valid closer.
+_EMPHASIS = re.compile(r"(\*\*|~~)(?=[^\s*~])([^*~]{1,300}?)(?<=[^\s*~])\1")
 _HEADING = re.compile(r"(?:^|(?<=\s))#{1,6}(?=\s)")         # "# Title", not C# or #tag
 _EMOJI = re.compile(
     "[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\u2300-\u23ff"
