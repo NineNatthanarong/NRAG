@@ -4,15 +4,33 @@ Phase 0 — does chat noise hurt?   arms: raw, noisy@level           (no nrag im
 Phase 2 — does clean() help?      arms: + clean(noisy@level), clean(raw)
 --conv  — does history carry-over help on TopiOCQA? (phase 2 only)
 
-Every cell (dataset x embedder) is scored with nDCG@10 and judged by ``gates``. Embeddings
-are disk-cached in .bench_cache/ (gitignored) keyed by exact texts, so re-runs are free (with
-any --levels) and only new arms cost money.
+Every cell (dataset x embedder) is scored with nDCG@10 (plus recall@10/100, MRR in the rows)
+and judged by ``gates``. Embeddings are disk-cached in .bench_cache/ (gitignored): queries per
+arm, corpus vectors per document text, so re-runs are free (with any --levels) and only new
+texts cost money.
 
 Usage:
+    python benchmarks/clean_bench.py --phase 2 --conv --dry-run   # the price: no key, no network
     OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 0
     OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 2 --conv
     OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 0 --datasets scifact \
         --limit-docs 200 --limit-queries 20            # smoke test, ~free
+    python benchmarks/clean_bench.py --phase 2 --conv --models bm25 tfidf    # free, local, no key
+
+Flags:
+    --models M ...          OpenRouter model ids, or the local lexical retrievers bm25 / tfidf.
+                            Model-card prefixes (bench_common.PREFIXES) are added to every arm;
+                            English-only models (bench_common.LANGS) skip miracl-th.
+    --verdict-models M ...  embedders the verdicts judge (default: --models)
+    --datasets / --levels   scifact nfcorpus fiqa miracl-th / light medium heavy
+    --doc-noise LEVEL       none | light | heavy: messy documents (benchmarks/doc_noiser.py)
+    --doc-proc PROC         none | clean_document | normalize_markup, applied to every document
+                            (after --doc-noise) before indexing or embedding
+    --judge-doc-variant     verdicts judge this run's doc variant (default: the plain corpus)
+    --dry-run               texts, est. tokens and USD per (model, dataset), total; then exit
+    --cost-cap USD          the run stops before any call if the estimate exceeds it, and
+                            mid-run once the spend would (default $5)
+    --limit-docs / --limit-queries   smoke runs: rows kept out of the report and the gates
 
 The API key is read from OPENROUTER_API_KEY only — never from argv or files.
 """
