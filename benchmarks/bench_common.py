@@ -142,9 +142,11 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
     """Embed ``texts`` (batched, retried, disk-cached). Returns (matrix, meta).
 
     ``meta["fresh_cost"]`` is what this call spent (0.0 on a cache hit). A batch is never
-    sent if its estimate (chars/2 tokens at ``PRICES_PER_M``) would take this call past
-    ``cost_cap``; a response without ``usage.cost`` is counted from its tokens, or from
-    that estimate, never as $0.
+    sent if its bound (UTF-8 bytes + 2 per input: no byte-level BPE, WordPiece or
+    SentencePiece tokenizer emits more tokens, at ``PRICES_PER_M``) would take this call
+    past ``cost_cap``. A response without ``usage.cost``, or with $0 for a model the table
+    prices, is counted from its tokens, else from that bound. Those two fallbacks are only
+    as right as ``PRICES_PER_M``: a stale price there under-counts, and no code can tell.
 
     Cache is written per batch (``shard_{kind}_NNN.npy`` + ``meta_{kind}.json``), so a
     crash or a cost-cap abort resumes from where it stopped instead of re-paying for
@@ -209,7 +211,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 if not txt:  # empty inputs -> 400 "too_small" on OpenRouter; use a neutral vector
                     txt = " "
                 chunk.append(txt)
-            est = sum(map(len, chunk)) / 2 * price  # chars/2 tokens: 2x English; Thai may exceed
+            est = sum(len(t.encode("utf-8")) + 2 for t in chunk) * price  # never under
             if cost - prior_cost + est > cost_cap:
                 raise RuntimeError(f"cost cap ${cost_cap:.6f} would be exceeded (spent "
                                    f"${cost - prior_cost:.6f} this run, next batch "
@@ -248,9 +250,10 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                         np.save(cdir / f"shard_{kind}_{idx:03d}.npy", shards[idx])
                         u = d.get("usage") or {}
                         n_tok = u.get("prompt_tokens") or u.get("total_tokens")
-                        if u.get("cost") is not None:  # an explicit 0 (a free route) counts
-                            cost += float(u["cost"])
-                        else:  # no cost reported: price the tokens, else the estimate
+                        paid = u.get("cost")
+                        if paid is not None and (float(paid) > 0 or price == 0):
+                            cost += float(paid)  # $0 is believed only from a free model
+                        else:  # no cost reported: price the tokens, else the bound
                             cost += n_tok * price if n_tok else est
                         tokens += int(n_tok or 0)
                         n_done += len(rows)

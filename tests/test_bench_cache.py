@@ -203,28 +203,37 @@ TEXTS = [f"{i}".ljust(1000, "x") for i in range(6)]   # 3 batches of 2000 chars 
 BATCH_USD = 1000 * 0.15 / 1e6
 
 
-@pytest.mark.parametrize("usage", [None, {}, {"prompt_tokens": 1000}, {"total_tokens": 1000},
-                                   {"cost": None, "prompt_tokens": 1000}])
+THAI = [f"{i}".ljust(1000, "\u0e01") for i in range(6)]   # 3 batches of 2000 Thai letters
+BILLED = 2000 * 0.15 / 1e6            # a batch, if the tokenizer spends a token per Thai letter
+
+
+@pytest.mark.parametrize("usage", [None, {}, {"prompt_tokens": 2000}, {"total_tokens": 2000},
+                                   {"cost": None, "prompt_tokens": 2000},
+                                   {"cost": 0, "prompt_tokens": 2000}])   # $0 on a priced model
 def test_the_cap_holds_when_a_response_has_no_cost(tmp_path, fake, usage):
     fake.usage = usage
 
     def run_(cap):
-        return embed_all(GEMINI, TEXTS, key="k", cache=tmp_path, dataset="d", cost_cap=cap,
+        return embed_all(GEMINI, THAI, key="k", cache=tmp_path, dataset="d", cost_cap=cap,
                          batch=2)
 
     with pytest.raises(RuntimeError, match="cost cap"):
-        run_(2.5 * BATCH_USD)                 # the 3rd batch would cross the cap: never sent
-    assert fake.calls == 2
-    mat, meta = run_(5.0)                     # resumes and counts what it spends
-    assert fake.calls == 3 and meta["fresh_cost"] == pytest.approx(BATCH_USD)
-    assert mat.tolist() == [vec(t) for t in TEXTS]
+        run_(2.5 * BILLED)
+    sent = fake.calls
+    assert sent * BILLED <= 2.5 * BILLED      # what was billed never passes the cap
+    mat, meta = run_(5.0)                     # resumes, sends only the rest, never under-counts
+    assert fake.calls == 3 and meta["fresh_cost"] >= (3 - sent) * BILLED - 1e-12
+    assert mat.tolist() == [vec(t) for t in THAI]
 
 
-def test_an_explicit_zero_cost_is_trusted(tmp_path, fake):
-    fake.usage = {"cost": 0, "prompt_tokens": 1000}   # a free route says so
-    _, meta = embed_all(GEMINI, TEXTS, key="k", cache=tmp_path, dataset="d",
-                        cost_cap=2.5 * BATCH_USD, batch=2)
+def test_a_zero_cost_is_trusted_only_from_a_free_model(tmp_path, fake):
+    fake.usage = {"cost": 0, "prompt_tokens": 1000}
+    _, meta = embed_all("nvidia/nemotron-3.5-embed-1b:free", TEXTS, key="k", cache=tmp_path,
+                        dataset="d", cost_cap=0.0, batch=2)
     assert fake.calls == 3 and meta["fresh_cost"] == 0
+    _, meta = embed_all(GEMINI, TEXTS, key="k", cache=tmp_path, dataset="d", cost_cap=5.0,
+                        batch=2)                  # priced at $0.15/M: its $0 is not believed
+    assert fake.calls == 6 and meta["fresh_cost"] == pytest.approx(3 * BATCH_USD)
 
 
 def docs(tmp_path, texts, cost_cap=5.0):
