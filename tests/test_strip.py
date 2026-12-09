@@ -39,6 +39,11 @@ def test_strip_markup(raw, expected):
         "<div> vs <span>",
         "how to center a <div>",
         "how do I close </div> properly",
+        "what's the difference between <b></b> and <strong></strong>",  # empty elements are named
+        "why is my <span></span> collapsing",
+        "how do I put a <div> inside a <span></span>",
+        "why does <span>{x}</span> render nothing",     # JSX: tags next to { or => are code
+        "const C: React.FC<P> = () => <div/>",
     ],
 )
 def test_strip_markup_leaves_alone(text):

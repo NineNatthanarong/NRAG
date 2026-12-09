@@ -10,6 +10,7 @@ import re
 import unicodedata
 from bisect import bisect_right
 from collections.abc import Callable
+from itertools import pairwise
 
 from . import lexicon as lex
 
@@ -157,15 +158,21 @@ def _named(m: re.Match) -> bool:
 def _strip_html(text: str) -> str:
     """Drop tags only when the message is markup: an open/close pair or a self-closing tag.
 
-    "what does <br> do" and "<div> vs <span>" name tags; they are the question, not noise.
+    "what does <br> do" and "<div> vs <span>" name tags; they are the question, not noise. So
+    does an empty element ("<b></b> vs <strong></strong>"), and tags next to { or => are JSX.
     """
     tags = list(_HTML_TAG.finditer(text))
-    if not tags:
+    if not tags or "{" in text or "=>" in text:
         return text
-    opened = {m.group(2).lower() for m in tags if not m.group(1)}
-    closed = {m.group(2).lower() for m in tags if m.group(1)}
-    if opened & closed or any(m.group(3) for m in tags):
-        return _HTML_TAG.sub(_drop_tag, text)
+    named = set()  # starts of the tags in an empty element: <x></x>
+    for a, b in pairwise(tags):
+        if a.end() == b.start() and not a.group(1) and b.group(1) and a[2].lower() == b[2].lower():
+            named.update((a.start(), b.start()))
+    live = [m for m in tags if m.start() not in named]
+    opened = {m.group(2).lower() for m in live if not m.group(1)}
+    closed = {m.group(2).lower() for m in live if m.group(1)}
+    if opened & closed or any(m.group(3) for m in live):
+        return _HTML_TAG.sub(lambda m: m.group() if m.start() in named else _drop_tag(m), text)
     return text
 
 
