@@ -39,6 +39,9 @@ PATHOLOGICAL = {
     "about_words": "how do you say สวัสดีครับ in English อะไรครับ? thanks! " * 1_800,
     "emoticons": "^_^ ^^ hello ^ " * 6_000,
     "dear": "dear " + "sir " * 25_000,
+    "dear_comma": "dear sir, " * 5_000,           # _EN_DEAR matches (the "dear" input never does)
+    "closed_strike": "~~ab~~ " * 8_000,           # _EMPHASIS's strike branch matches every pair
+    "q_tail": "แปลว่าอะไรครับ " * 3_500,           # _Q_TAIL is tried at each question word and matches the last
     "coordinated_particles": "ค่ะ กับ คะ หรือ ครับ and ค่ะ " * 2_500,
     "thai_thanks": "ราคา ขอบคุณครับ " * 6_000,
     "en_thanks_in_thai": "ราคาครับ thanks ครับ " * 3_000 + " " * 20_000 + "x",
