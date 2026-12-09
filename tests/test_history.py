@@ -90,6 +90,12 @@ def test_any_sequence_history_works_like_a_list(box):
         ("And for students?", True),
         ("how about weekends", True),
         ("this one is cheaper right", True),
+        ("is this one cheaper than the one I bought last month", True),
+        ("and the pro plan?", True),
+        # a marker inside a hyphenated word, or AND the operator, points nowhere
+        ("why was I charged this one-time fee of $25", False),
+        ("the other one-way ticket was cheaper, why", False),
+        ("AND operator not working in my Excel IF formula", False),
         ("บัตรเครดิตมีค่าธรรมเนียมรายปีไหม", False),
         ("How do I reset my password on the mobile app", False),
         ("Is it possible to export data to CSV from the dashboard", False),
@@ -185,6 +191,10 @@ def test_is_not_ack(text):
         ("สวัสดีค่ะ ทำไมสั่งของแล้วยังไม่ได้ของล่ะคะ", ["ต่อทะเบียนรถออนไลน์ได้ไหมคะ"], "ทำไมสั่งของแล้วยังไม่ได้ของล่ะ"),
         ("รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะค่ะ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะ"),
         ("แอปเด้งออกทุกครั้งที่เปิดเลยแหละครับ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "แอปเด้งออกทุกครั้งที่เปิดเลยแหละ"),
+        ("why was I charged this one-time fee of $25", ["How do I change the email address on my account?"],
+         "why was I charged this one-time fee of $25"),
+        ("AND operator not working in my Excel IF formula", ["How do I reset my Outlook password?"],
+         "AND operator not working in my Excel IF formula"),
         # a long message stands on its own, marker or not
         ("I noticed that one of my transactions was declined at the ATM yesterday",
          ["How do I order a new checkbook?"],

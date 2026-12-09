@@ -485,8 +485,10 @@ _TH_REF = re.compile(_alt(lex.TH_REF_MARKERS))
 # ("what about ...?") after a leading ถ้า or after a name with no Thai in it (iPhone 16 Pro Max ล่ะ).
 # Anywhere else a closing ล่ะ is emphasis (ทำไมยังไม่ได้เงินคืนล่ะ, ...เลยล่ะ) and แหละ always is;
 # a short สีดำล่ะ carries anyway.
-_TH_FOLLOW = re.compile(r"^แล้ว(?!แต่)|^(?:(?:แต่)?ถ้า.*(?:ล่ะ|[^แ]หละ)|[^฀-๿]+(?:ล่ะ|หละ))[\s?!.]*$")
-_EN_REF = re.compile(rf"(?i)(?:\b(?:{_alt(lex.EN_REF_MARKERS)})\b(?! of\b)|^and\s)")
+_TH_FOLLOW = re.compile(r"^แล้ว(?!แต่)|^(?:(?:แต่)?ถ้า.*(?:ล่ะ|[^แ]หละ)|[^\u0e00-\u0e7f]+(?:ล่ะ|หละ))[\s?!.]*$")
+# Not inside a hyphenated word ("this one-time fee"); a leading "and", but not AND the operator.
+_EN_REF = re.compile(rf"(?i)\b(?:{_alt(lex.EN_REF_MARKERS)})(?![\w-])(?! of\b)")
+_EN_AND = ("and ", "And ")
 _SHORT_THAI_CHARS = 15
 _SHORT_TOKENS = 4
 # Past these a message stands on its own, marker or not ("this is the error I get: ...").
@@ -533,4 +535,4 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
     if tokens > _LONG_TOKENS:
         return False
     short = tokens <= _SHORT_TOKENS and not _OTHER_LETTER.search(text)
-    return bool(_EN_REF.search(text)) or (not opened and short)
+    return bool(_EN_REF.search(text)) or text.startswith(_EN_AND) or (not opened and short)
