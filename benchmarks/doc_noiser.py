@@ -91,7 +91,7 @@ def noise_doc(title: str, text: str, level: str, rng: random.Random) -> str:
     def gap() -> str:
         x = rng.random()
         if x < r["nbsp"]:
-            return "&nbsp;" if on["html"] and rng.random() < .5 else " "
+            return "&nbsp;" if on["html"] and rng.random() < .5 else "\u00a0"
         if on["ws"] and x < r["nbsp"] + .1:
             return rng.choice(("  ", "   ", " \t "))
         return " "

@@ -12,8 +12,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 
-import doc_noiser  # noqa: E402
-from doc_noiser import noise_doc  # noqa: E402
+import doc_noiser
+from doc_noiser import noise_doc
 
 EN = ("Vitamin D and immunity",
       " ".join(f"Sentence {i} says that vitamin D levels & outcomes were measured in 2019 cohorts."
@@ -36,12 +36,12 @@ def test_it_is_seeded_and_checks_its_level():
 @pytest.mark.parametrize("seed", range(5))
 def test_heavy_has_every_kind_of_mess(seed):
     out = heavy(EN, seed)
-    for mark in ("<div", "<p>", "<br>", "&nbsp;", "&amp;", '<a href="', "**", "\r\n", " "):
+    for mark in ("<div", "<p>", "<br>", "&nbsp;", "&amp;", '<a href="', "**", "\r\n", "\u00a0"):
         assert mark in out, mark
     assert re.search(r"(^|>)(- |\* |• |1\. )", out, re.M)            # markdown bullets
     assert re.search(f"[A-Za-z]{ZW}+[A-Za-z]", out)          # inside a Latin word
-    assert re.search("[０-ｚ]", out)                  # fullwidth digits or letters
-    assert re.search("[^  ] {2,}[^ ]", out)               # a run of spaces
+    assert re.search("[\uff10-\uff5a]", out)                  # fullwidth digits or letters
+    assert re.search("[^ \u00a0] {2,}[^ ]", out)               # a run of spaces
     assert any(line in out for b in doc_noiser.BOILERPLATE.values() for line in b)
 
 
@@ -62,9 +62,9 @@ def test_light_is_lighter_than_heavy_but_not_a_no_op():
     docs = [(f"Title {i}", EN[1]) for i in range(30)]
     light = [noise_doc(*d, "light", random.Random(i)) for i, d in enumerate(docs)]
     hard = [heavy(d, i) for i, d in enumerate(docs)]
-    assert sum(out != f"{t} {x}" for out, (t, x) in zip(light, docs)) >= 20
-    kept_light = sum(_kept(o, d[1]) for o, d in zip(light, docs)) / len(docs)
-    kept_heavy = sum(_kept(o, d[1]) for o, d in zip(hard, docs)) / len(docs)
+    assert sum(out != f"{t} {x}" for out, (t, x) in zip(light, docs, strict=True)) >= 20
+    kept_light = sum(_kept(o, d[1]) for o, d in zip(light, docs, strict=True)) / len(docs)
+    kept_heavy = sum(_kept(o, d[1]) for o, d in zip(hard, docs, strict=True)) / len(docs)
     assert kept_light > 0.9 and kept_heavy < kept_light - 0.1
     assert any(re.search(r"^#{1,3} Title", o, re.M) for o in light)     # a markdown heading
 

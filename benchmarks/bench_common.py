@@ -302,7 +302,8 @@ def doc_store(cache: Path, model: str, dataset: str) -> dict[str, np.ndarray]:
     for keys in sorted(cdir.glob("keys_docs_*.json")):
         npy = cdir / f"matrix_{keys.stem[len('keys_'):]}.npy"
         if npy.exists():
-            store.update(zip(json.loads(keys.read_text()), np.load(npy, mmap_mode="r")))
+            store.update(zip(json.loads(keys.read_text()), np.load(npy, mmap_mode="r"),
+                             strict=True))
     return store
 
 
@@ -317,7 +318,7 @@ def embed_docs(model: str, texts: list[str], *, key: str, cache: Path, dataset: 
     cdir = cache_dir(cache, model, dataset)
     store = doc_store(cache, model, dataset)
     shas = [_sha([t]) for t in texts]
-    missing = sorted({t for t, s in zip(texts, shas) if s not in store})
+    missing = sorted({t for t, s in zip(texts, shas, strict=True) if s not in store})
     fresh = 0.0
     if missing:
         kind = f"docs_{_sha(missing)}"  # the same missing set resumes the same shards
@@ -325,7 +326,7 @@ def embed_docs(model: str, texts: list[str], *, key: str, cache: Path, dataset: 
                               cost_cap=cost_cap, kind=kind, batch=batch)
         new = [_sha([t]) for t in missing]
         (cdir / f"keys_{kind}.json").write_text(json.dumps(new))
-        store.update(zip(new, mat))
+        store.update(zip(new, mat, strict=True))
         fresh = meta["fresh_cost"]
     return np.stack([store[s] for s in shas]), fresh
 

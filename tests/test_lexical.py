@@ -12,11 +12,11 @@ import pytest
 pytest.importorskip("numpy")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 
-from lexical import LexicalIndex, tokenize  # noqa: E402
+from lexical import LexicalIndex, tokenize
 
 
 def test_latin_splits_on_word_chars_lowercased_and_nfc():
-    assert tokenize("Hello, WORLD-42 café!") == ["hello", "world", "42", "café"]
+    assert tokenize("Hello, WORLD-42 cafe\u0301!") == ["hello", "world", "42", "caf\u00e9"]
 
 
 def test_thai_runs_become_overlapping_bigrams():

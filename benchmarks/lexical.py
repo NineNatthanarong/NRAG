@@ -83,7 +83,7 @@ class LexicalIndex:
             norm = math.sqrt(sum(x * x for x in qw))
             qw = [x / norm for x in qw]
         scores = np.zeros(self.n)
-        for (t, _), w in zip(q, qw):
+        for (t, _), w in zip(q, qw, strict=True):
             s, e = self.offsets[t], self.offsets[t + 1]
             scores[self.docs[s:e]] += w * self.weights[s:e]  # one posting per doc: no np.add.at
         hit = np.flatnonzero(scores > 0)
@@ -96,5 +96,5 @@ class LexicalIndex:
             k: int = 100) -> dict:
         """Retrieve every query and score the run with ``METRICS`` (like ``dense_run``)."""
         run = {qid: {doc_ids[i]: s for i, s in self.search(t, k)}
-               for qid, t in zip(qids, q_texts)}
+               for qid, t in zip(qids, q_texts, strict=True)}
         return evaluate_run(qrels, run, METRICS)
