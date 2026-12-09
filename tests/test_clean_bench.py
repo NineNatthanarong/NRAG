@@ -177,6 +177,16 @@ def test_lexical_models_run_free_without_a_key(bench, monkeypatch):
     assert "| scifact | bm25 |" in md and "| scifact | tfidf |" in md
 
 
+def test_results_go_where_asked_and_never_into_the_canonical_report(bench, monkeypatch, tmp_path):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    out = tmp_path / "scratch" / "smoke.jsonl"
+    bench("--phase", "0", "--datasets", "scifact", "--models", "bm25", "--results", str(out))
+    assert {json.loads(x)["arm"] for x in out.read_text(encoding="utf-8").splitlines()} == {
+        "raw", "noisy"}
+    assert "| scifact | bm25 |" in out.with_suffix(".md").read_text(encoding="utf-8")
+    assert not clean_bench.RESULTS_JSONL.exists() and not clean_bench.RESULTS_MD.exists()
+
+
 def test_lexical_models_run_the_history_arm(bench, monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY")
     turns = {q: (t, ["what is compound 7"]) for q, t in QUERIES.items()}

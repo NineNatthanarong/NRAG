@@ -31,6 +31,8 @@ Flags:
     --cost-cap USD          the run stops before any call if the estimate exceeds it, and
                             mid-run once the spend would (default $5)
     --limit-docs / --limit-queries   smoke runs: rows kept out of the report and the gates
+    --results PATH.jsonl    rows file, report next to it as .md (default: the canonical
+                            benchmarks/clean_results.jsonl; point smoke and check runs elsewhere)
 
 The API key is read from OPENROUTER_API_KEY only — never from argv or files.
 """
@@ -261,10 +263,10 @@ def cost_estimate(plan, cache: Path) -> tuple[list[str], float]:
     return lines, total
 
 
-def read_rows() -> list[dict]:
-    if not RESULTS_JSONL.exists():
+def read_rows(path: Path) -> list[dict]:
+    if not path.exists():
         return []
-    return [json.loads(line) for line in RESULTS_JSONL.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
             if line.strip()]
 
 
@@ -288,6 +290,9 @@ def main() -> int:
     ap.add_argument("--judge-doc-variant", action="store_true",
                     help="verdicts judge this run's --doc-proc/--doc-noise rows "
                          "(default: the plain corpus)")
+    ap.add_argument("--results", default=None,
+                    help="rows file (.jsonl); the report is written next to it as .md "
+                         "(default: benchmarks/clean_results.jsonl, the canonical report)")
     ap.add_argument("--data-dir", default=str(HERE.parent / "datasets"))
     ap.add_argument("--cache", default=str(HERE.parent / ".bench_cache"))
     ap.add_argument("--cost-cap", type=float, default=COST_CAP_USD,
@@ -308,6 +313,8 @@ def main() -> int:
     if args.conv and args.phase != 2:
         ap.error("--conv needs --phase 2 (it measures clean() with and without history)")
 
+    results = Path(args.results) if args.results else RESULTS_JSONL
+    report = results.with_suffix(".md") if args.results else RESULTS_MD
     cleaner = fingerprint = None
     if args.phase == 2:
         from nrag.cleaner import Cleaner  # lazy: phase 0 must not depend on nrag
@@ -352,7 +359,8 @@ def main() -> int:
             row["noiser"] = noise_fp[row["level"]]
         row["doc_proc"], row["doc_noise"] = args.doc_proc, args.doc_noise
         new_rows.append(row)
-        with RESULTS_JSONL.open("a", encoding="utf-8") as fh:
+        results.parent.mkdir(parents=True, exist_ok=True)
+        with results.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         lvl = row["level"] or "-"
         print(f"  {row['dataset']:<10} {row['embedder']:<10} {lvl:<7} {row['arm']:<12} "
@@ -435,8 +443,8 @@ def main() -> int:
                   "setup": setup, "date": today}, job["noise_fp"])
 
     # limited smoke runs never feed the report or the gates
-    rows = [r for r in read_rows() if not r.get("limited")]
-    RESULTS_MD.write_text(render_md(rows, judged, judge_doc), encoding="utf-8")
+    rows = [r for r in read_rows(results) if not r.get("limited")]
+    report.write_text(render_md(rows, judged, judge_doc), encoding="utf-8")
     print(f"\nspent this run: ~${spent:.4f}", file=sys.stderr)
     if any(r.get("limited") for r in new_rows):
         print("limited (smoke) run: rows are excluded from the report and the gates")
@@ -446,7 +454,7 @@ def main() -> int:
     rows = [r for r in rows if doc_of(r) == judge_doc]
     for line in verdict_lines(build_cells(rows, GATE_LEVEL), expected_cells(judged)):
         print(line.replace("**", "").replace("`", ""))
-    print(f"wrote {RESULTS_MD}")
+    print(f"wrote {report}")
     return 0
 
 
