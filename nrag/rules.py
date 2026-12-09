@@ -121,26 +121,30 @@ _HTML_TAG = re.compile(
     re.IGNORECASE,
 )
 # Not glued to a Latin letter or digit outside, and starting on a letter: 2**31, **kwargs and
-# **/node_modules/** are code, not bold.
-_EMPHASIS = re.compile(r"(?<![A-Za-z0-9])(\*\*|~~)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])\1(?![A-Za-z0-9])")
+# **/node_modules/** are code, not bold. ~~ must not touch a letter of any script outside:
+# in 주문했는데~~아직 or ค่า~~ it is a tilde run, not strikethrough.
+# (Each branch starts with its literal, checked before the lookbehind: fast to rule out.)
+_EMPHASIS = re.compile(r"\*\*(?<![A-Za-z0-9]\*\*)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])\*\*(?![A-Za-z0-9])"
+                       r"|~~(?<!\w~~)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])~~(?!\w)")
 _HEADING = re.compile(r"^#{1,6}(?=\s)")  # "# Title" at the start; "what does # mean" asks about it
 _EMOJI = re.compile(
     "[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\u231a\u231b\u2328\u23cf\u23e9-\u23f3\u23f8-\u23fa"
     "\ufe0e\ufe0f\u20e3\u3030\u303d\u3297\u3299]+"
 )
+_EMOTICON = re.compile(r"\^_?\^")  # ^^ ^_^
 
 
 # An emoji named by the word right next to it is the subject ("the 🔒 icon", "อีโมจิ 🙏").
 _EMOJI_WORD = "emojis?|emoticons?|icons?|symbols?|stickers?|reactions?|อีโมจิ|อิโมจิ|ไอคอน|สัญลักษณ์|สติกเกอร์"
-_NAMED_AFTER = re.compile(rf"\s*(?:{_EMOJI_WORD})(?![a-z])", re.IGNORECASE)
-_NAMED_BEFORE = re.compile(rf"(?<![a-z])(?:{_EMOJI_WORD})\s*$", re.IGNORECASE)
+# ... or by a question about its meaning ("what does 🙏 mean", "meaning of 😂", "🙏 หมายถึงอะไร").
+_NAMED_AFTER = re.compile(rf"\s*(?:{_EMOJI_WORD}|mean(?:s|ing)?|หมายถึง|หมายความว่า|แปลว่า)(?![a-z])",
+                          re.IGNORECASE)
+_NAMED_BEFORE = re.compile(rf"(?<![a-z])(?:{_EMOJI_WORD}|meaning of)\s*$", re.IGNORECASE)
 
 
-def _drop_emoji(m: re.Match) -> str:
+def _named(m: re.Match) -> bool:
     s, a, b = m.string, m.start(), m.end()
-    if _NAMED_AFTER.match(s, b) or _NAMED_BEFORE.search(s, max(0, a - 16), a):
-        return m.group()
-    return " "
+    return bool(_NAMED_AFTER.match(s, b) or _NAMED_BEFORE.search(s, max(0, a - 16), a))
 
 
 def _strip_html(text: str) -> str:
@@ -158,12 +162,17 @@ def _strip_html(text: str) -> str:
     return text
 
 
+_LINK = re.compile(r"""\s(?:href|src)\s*=\s*["']?(?!data:)([^"'\s>]+)""", re.IGNORECASE)
+
+
 def _drop_tag(m: re.Match) -> str:
-    """A tag with space on both sides is named in the question ("use <br> or <br />")."""
+    """A tag with space on both sides is named in the question ("use <br> or <br />").
+    A link keeps its target: in <a href="/api/v2/users"> the path is content."""
     s, a, b = m.string, m.start(), m.end()
     if (a == 0 or s[a - 1].isspace()) and (b == len(s) or s[b].isspace() or s[b] in ".,;:!?)"):
         return m.group()
-    return " "
+    link = _LINK.search(m.group())
+    return f" {link.group(1)} " if link else " "
 
 
 def strip_markup(text: str) -> str:
@@ -174,9 +183,13 @@ def strip_markup(text: str) -> str:
     URLs, underscores and the text inside backticks are kept.
     """
     s = _strip_html(text)
-    s = _EMPHASIS.sub(r"\2", s)
+    s = _EMPHASIS.sub(lambda m: m.group(1) or m.group(2), s)
     s = _HEADING.sub(" ", s)
-    s = _EMOJI.sub(_drop_emoji, s)
+    emoji = list(_EMOJI.finditer(s))
+    if emoji and not any(_named(m) for m in emoji):  # one asked about: all are the subject
+        s = _EMOJI.sub(" ", s)
+    if "^" in s:
+        s = _EMOTICON.sub(" ", s)
     return _SPACES.sub(" ", s).strip()
 
 
@@ -218,13 +231,15 @@ _EN_PREAMBLE = re.compile(
     re.IGNORECASE,
 )
 _TH_VOCATIVE = f"(?:{_alt(lex.TH_VOCATIVES)})"
+# นะ softens an opener only before a particle, a space or the end: อยากทราบว่านะโม... is นะโม.
+_TH_SOFT = f"(?:{_alt(w for w in lex.TH_SOFTENERS if w != 'นะ')}|นะ(?={_TH_PART_LOOSE}|\\s|$))"
 _TH_GREETING = re.compile(
     rf"^(?:(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART_LOOSE}(?:\s*{_TH_VOCATIVE}(?=\s|$))?|(?=\s|$))"
     rf"|{_TH_VOCATIVE}{_TH_PART_LOOSE}(?=\s|$))")
 _TH_PREAMBLE = re.compile(
-    rf"^(?:(?:{_alt(lex.TH_PREAMBLES)})(?:{_alt(lex.TH_SOFTENERS)})*{_TH_PART_LOOSE}?"
+    rf"^(?:(?:{_alt(lex.TH_PREAMBLES)}){_TH_SOFT}*{_TH_PART_LOOSE}?"
     rf"|(?:{_alt(lex.TH_PREAMBLES_SOFT)})"
-    rf"(?:(?:{_alt(lex.TH_SOFTENERS)})+{_TH_PART_LOOSE}?|{_TH_PART_LOOSE})(?=\s|$)"
+    rf"(?:{_TH_SOFT}+{_TH_PART_LOOSE}?|{_TH_PART_LOOSE})(?=\s|$)"
     rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))")
 # Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
 # one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word.
@@ -240,8 +255,8 @@ _LEAD_PUNCT = re.compile(r"^(?:[\s,!:;]|[.\-](?!\w))+")
 
 # "." needs a space after it: "common.thanks" is an identifier.
 _EN_THANKS = re.compile(
-    rf"([.!?])(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
-_TH_THANKS = re.compile(rf"\s(?:{_alt(lex.TH_THANKS)})(?:นะ|น้า)?{_TH_PART_LOOSE}?[\s.!]*$")
+    rf"([.!?])(?<!\bvs\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
+_TH_THANKS = re.compile(rf"\s(?<!กับ\s)(?<!หรือ\s)(?<!\band\s)(?<!\bor\s)(?<!\bvs\s)(?:{_alt(lex.TH_THANKS)})(?:นะ|น้า)?{_TH_PART_LOOSE}?[\s.!]*$")
 
 
 def _particles() -> str:
@@ -270,18 +285,48 @@ _MENTION_CHAR = re.compile("[\"'`\u201c\u2018]")
 _CODE_TICKS = re.compile(r"`+([^`]*)`+")  # a lone backtick is the subject ("escape a ` in md")
 
 
-def _sub_unmentioned(rx: re.Pattern, text: str) -> str:
-    """rx.sub("", text), except where a match touches quoted or inline-code text."""
+# A particle joined to another word by กับ / หรือ / and / or / vs is named, not used: "ค่ะ กับ คะ
+# ใช้ต่างกันยังไง", "difference between ครับ and ค่ะ". (Not และ: "...คะ และส่งฟรีไหม" chains clauses.)
+_COORD_AFTER = re.compile(r"\s*(?:กับ|หรือ|(?:and|or|vs)\b)", re.IGNORECASE)
+_COORD_BEFORE = re.compile(r"(?:กับ|หรือ|\b(?:and|or|vs\.?))\s*(?:นะ)?$", re.IGNORECASE)
+
+
+def _drop_particle(m: re.Match) -> str:
+    s, a, b = m.string, m.start(), m.end()
+    if _COORD_AFTER.match(s, b) or _COORD_BEFORE.search(s, max(0, a - 12), a):
+        return m.group()
+    return ""
+
+
+# A question about the words themselves: its greetings, thanks and particles are the subject
+# ("สวัสดี ภาษาจีนพูดว่าอะไร", "Good morning, good evening: when to use each?"), so rule 3 stands down.
+# Matched on the lowercased text, after a substring check (most messages fail it at once).
+_ABOUT_HINTS = ("translat", "how ", "when to use", "sign", "พูดว่า", "แปลว่า", "เรียกว่า", "หมายความว่า",
+                "สะกด", "เขียน")
+_ABOUT_WORDS = re.compile(
+    r"translat(?:e|ion)\b|how (?:do|would|should|can|to) (?:you |i |we )?(?:say|write|spell)\b"
+    r"|when to use\b|sign-?offs?\b|พูดว่า|แปลว่า|เรียกว่า|หมายความว่า|สะกด|เขียนแบบไหน|เขียนยังไง")
+
+
+def _about_words(text: str) -> bool:
+    low = text.lower()
+    return any(h in low for h in _ABOUT_HINTS) and bool(_ABOUT_WORDS.search(low))
+
+
+def _sub_unmentioned(rx: re.Pattern, text: str, drop) -> str:
+    """rx.sub(drop, text), except where a match touches quoted or inline-code text."""
     spans = [m.span() for m in _MENTION.finditer(text)] if _MENTION_CHAR.search(text) else ()
     if not spans:
-        return rx.sub("", text)
+        return rx.sub(drop, text)
     return rx.sub(lambda m: m.group() if any(a < m.end() and m.start() < b for a, b in spans)
-                  else "", text)
+                  else drop(m), text)
 
 
 def strip_filler(text: str) -> str:
     """Rule 3: greetings and preambles at the start, thanks at the end, Thai particles
     (never inside quoted or inline-code text), then the inline-code backticks rule 2 kept."""
+    if _about_words(text):
+        return _SPACES.sub(" ", _CODE_TICKS.sub(r"\1", text)).strip()
     s = text
     for _ in range(4):  # "Hi! Quick question: ..." peels in rounds
         new = s
@@ -294,7 +339,7 @@ def strip_filler(text: str) -> str:
         s = new[_LEAD_PUNCT.match(new).end():] if _LEAD_PUNCT.match(new) else new
     s = _EN_THANKS.sub(r"\1", s)
     s = _TH_THANKS.sub("", s)
-    s = _CODE_TICKS.sub(r"\1", _sub_unmentioned(_TH_PARTICLE_END, s))
+    s = _CODE_TICKS.sub(r"\1", _sub_unmentioned(_TH_PARTICLE_END, s, _drop_particle))
     return _SPACES.sub(" ", s).strip()
 
 

@@ -275,3 +275,47 @@ def test_research_lexicon_additions(text, expected):
 )
 def test_heldout_misses(text, expected):
     assert clean(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # an emoji asked about is the subject, and then so is every emoji in the message
+        ("what does \U0001f64f mean", "what does \U0001f64f mean"),
+        ("meaning of \U0001f602 vs \U0001f923", "meaning of \U0001f602 vs \U0001f923"),
+        ("\U0001f64f หมายถึงอะไร", "\U0001f64f หมายถึงอะไร"),
+        ("ส่งของกี่วันคะ \U0001f64f", "ส่งของกี่วัน"),
+        ("ราคาเท่าไหร่คะ^^", "ราคาเท่าไหร่"),
+        ("ส่งฟรีไหมคะ ^_^", "ส่งฟรีไหม"),
+        ("2^10 เท่ากับเท่าไหร่", "2^10 เท่ากับเท่าไหร่"),
+        # a link keeps its target
+        ('why does <a href="/api/v2/users">Users</a> return 404', "why does /api/v2/users Users return 404"),
+        # ~~ is strikethrough only away from letters of any script
+        ("주문했는데~~아직 안 왔어요~~", "주문했는데~~아직 안 왔어요~~"),
+        ("~~old price~~ new price 990", "old price new price 990"),
+        # นะ after an opener only before a particle, a space or the end
+        ("อยากทราบว่านะโมตัสสะสวดตอนไหน", "นะโมตัสสะสวดตอนไหน"),
+        ("รบกวนสอบถามนะคะ ส่งกี่วัน", "ส่งกี่วัน"),
+        # a question about the words themselves keeps them
+        ("สวัสดี ภาษาจีนพูดว่าอะไร", "สวัสดี ภาษาจีนพูดว่าอะไร"),
+        ("อยากทราบว่า สวัสดี ภาษาญี่ปุ่นพูดว่าอะไร", "อยากทราบว่า สวัสดี ภาษาญี่ปุ่นพูดว่าอะไร"),
+        ("Translate to Thai: I received your package. Thank you.",
+         "Translate to Thai: I received your package. Thank you."),
+        ("Formal email sign-off: Best regards vs. Thanks", "Formal email sign-off: Best regards vs. Thanks"),
+        ("Good morning, good afternoon, good evening: when to use each?",
+         "Good morning, good afternoon, good evening: when to use each?"),
+        ("สวัสดีค่ะ หรือ สวัสดีคะ เขียนแบบไหนถูก", "สวัสดีค่ะ หรือ สวัสดีคะ เขียนแบบไหนถูก"),
+        ("ค่ะ กับ คะ ใช้ต่างกันยังไง", "ค่ะ กับ คะ ใช้ต่างกันยังไง"),
+        ("นะคะ กับ นะค่ะ อันไหนถูก", "นะคะ กับ นะค่ะ อันไหนถูก"),
+        ("difference between ครับ and ค่ะ", "difference between ครับ and ค่ะ"),
+        ("what is the difference between ขอบคุณ and ขอบใจ", "what is the difference between ขอบคุณ and ขอบใจ"),
+        # ... while ordinary questions still lose their filler
+        ("สวัสดีค่ะ แอปนี้มีภาษาไทยไหมคะ", "แอปนี้มีภาษาไทยไหม"),
+        ("Hi! What's the difference between the Basic and Pro plans? Thanks!",
+         "What's the difference between the Basic and Pro plans?"),
+        ("บัตรเดบิตกับบัตรเครดิตต่างกันยังไงคะ", "บัตรเดบิตกับบัตรเครดิตต่างกันยังไง"),
+        ("ราคาเท่าไหร่คะ และส่งฟรีไหมคะ", "ราคาเท่าไหร่ และส่งฟรีไหม"),
+    ],
+)
+def test_fuzz_batch_4(text, expected):
+    assert clean(text) == expected

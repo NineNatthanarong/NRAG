@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from . import rules
 
 _HAS_WORD = re.compile(r"\w")
+_CARRY_CHARS = 200
 
 
 def _require_str(text: object, fn: str) -> None:
@@ -55,7 +56,11 @@ class Cleaner:
         out = rules.strip_filler(rules.strip_markup(rules.normalize(turn)))
         if not _HAS_WORD.search(out) or rules.is_ack(out):
             return ""
-        return self._expand(out)
+        out = self._expand(out)
+        if len(out) > _CARRY_CHARS:  # a long earlier turn would bury the follow-up: keep its start
+            cut = out.rfind(" ", 0, _CARRY_CHARS + 1)
+            out = out[:cut] if cut > 0 else out[:_CARRY_CHARS]
+        return out
 
 
 _DEFAULT = Cleaner()

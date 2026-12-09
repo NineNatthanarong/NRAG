@@ -138,3 +138,11 @@ def test_bad_history_item_is_named():
 def test_accented_names_are_still_english():
     assert clean("who created Pokémon?", history=["what does Nintendo make"]) == (
         "what does Nintendo make who created Pokémon?")
+
+
+def test_a_long_previous_turn_is_cut_to_its_start():
+    prev = "I have been trying to verify my business account since Monday and nothing arrives. " * 6
+    out = clean("opening hours on Sunday?", history=[prev])
+    assert out.startswith("I have been trying to verify my business account")
+    assert out.endswith(" opening hours on Sunday?")
+    assert len(out) <= 200 + len(" opening hours on Sunday?")
