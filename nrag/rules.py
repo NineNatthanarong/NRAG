@@ -395,9 +395,10 @@ def _trie(words: list[str]) -> str:
 def make_glossary(glossary) -> Callable[[str], str]:
     """Rule 4: return a function that appends " (<full form>)" after each abbreviation.
 
-    Latin keys match whole tokens, case-insensitively; Thai keys match as substrings (Thai
-    has no spaces). Longest key wins. A match is left alone when its full form is already
-    in the message. The abbreviation itself is kept: documents may use either form.
+    Keys and full forms go through rule 1 like the text, so a key typed with an en dash, ™ or
+    Thai digits still matches. Latin keys match whole tokens, case-insensitively; Thai keys
+    match as substrings (Thai has no spaces). Longest key wins. A match is left alone when its
+    full form is already in the message. The abbreviation itself is kept: documents may use either form.
     """
     table: dict[str, str] = {}
     thai: list[str] = []
@@ -405,10 +406,11 @@ def make_glossary(glossary) -> Callable[[str], str]:
     for key, full in glossary.items():
         if not isinstance(key, str) or not isinstance(full, str):
             raise TypeError("glossary keys and values must be str")
-        key, full = key.strip(), full.strip()
+        typed = len(key.strip())
+        key, full = normalize(key), normalize(full)  # rule 1, as the text gets (it also strips)
         if not key or not full:
             raise ValueError("glossary keys and values must be non-empty")
-        if len(key) > _MAX_KEY:
+        if max(typed, len(key)) > _MAX_KEY:  # rule 1 can also lengthen a key (NFKC of U+FDFA: 18x)
             raise ValueError(f"glossary keys must be at most {_MAX_KEY} characters")
         if _THAI_CHAR.search(key):
             table[key] = full

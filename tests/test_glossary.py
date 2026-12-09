@@ -52,7 +52,7 @@ def test_empty_glossary_is_identity():
 
 
 @pytest.mark.parametrize("bad", [{"": "x"}, {"  ": "x"}, {"k": ""}, {1: "x"}, {"k": None},
-                                 {"x" * 201: "too long"}])
+                                 {"x" * 201: "too long"}, {"\ufdfa" * 12: "216 after NFKC"}])
 def test_bad_glossary_rejected(bad):
     with pytest.raises((TypeError, ValueError)):
         Cleaner(bad)
@@ -89,6 +89,29 @@ def test_turkish_dotted_i_is_left_alone(glossary, text):
 def test_turkish_dotted_i_in_history():
     c = Cleaner({"API": "application programming interface"})
     assert c("what about it?", history=["AP\u0130 nedir?"]) == "AP\u0130 nedir? what about it?"
+
+
+@pytest.mark.parametrize("glossary,text,expected", [
+    ({"COVID\u201319": "coronavirus disease 2019"}, "COVID\u201319 vaccine",
+     "COVID-19 (coronavirus disease 2019) vaccine"),  # en dash folded to "-" in both
+    ({"iPhone\u2122": "Apple phone"}, "iPhone\u2122 price", "iPhone (Apple phone) price"),
+    ({"Wi\u2011Fi": "wireless network"}, "Wi\u2011Fi password", "Wi-Fi (wireless network) password"),
+    ({"\u0e21.\u0e56": "มัธยมศึกษาปีที่ 6"}, "\u0e21.\u0e56 เรียนกี่วิชา", "ม.6 (มัธยมศึกษาปีที่ 6) เรียนกี่วิชา"),
+    ({"\u0e19\u0e49\u0e4d\u0e32ประปา": "การประปา"}, "\u0e19\u0e49\u0e4d\u0e32ประปา ไม่ไหล",
+     "น้ำประปา (การประปา) ไม่ไหล"),  # sara am typed as two marks
+])
+def test_keys_are_normalized_like_the_text(glossary, text, expected):
+    assert Cleaner(glossary)(text) == expected
+
+
+def test_full_form_is_normalized_like_the_text():
+    text = "ม.6 คือ มัธยมศึกษาปีที่ \u0e56 ใช่ไหม"  # already written out, with a Thai digit
+    assert Cleaner({"ม.6": "มัธยมศึกษาปีที่ \u0e56"})(text) == clean(text)
+
+
+def test_key_that_normalizes_to_nothing_rejected():
+    with pytest.raises(ValueError):
+        Cleaner({"\u2122": "trademark"})
 
 
 def test_noiser_overlap_under_half():
