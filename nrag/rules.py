@@ -321,6 +321,10 @@ def _no_en_thanks_th(s: str) -> str:
     return s[:m.start()] if m and s.endswith(_CLOSED, 0, m.start()) else s
 
 
+# A name-particle (จ๊ะ) right after these is the name: "เพลงใหม่ของจ๊ะ", "ลูกชื่อจ๊ะ".
+_NAMED_BY = ("ของ", "ว่า", "ชื่อ")
+
+
 def _particles() -> str:
     """The particle alternation, each particle guarded against the words that end with it and
     against a leading vowel right before it (เจ้า is a word)."""
@@ -331,7 +335,8 @@ def _particles() -> str:
                         if w.endswith(p) and len(w) > len(p))
         out.append(re.escape(p) + f"(?<![\u0e40-\u0e44]{re.escape(p)})" + guard
                    + ("บ*" if p == "ครับ" else ""))
-    out += [f"{re.escape(p)}(?<=\\S{re.escape(p)})(?=~*[\\s?!.]*$)" for p in lex.TH_PARTICLES_END_ONLY]
+    out += [f"{re.escape(p)}(?<=\\S{re.escape(p)})" + "".join(f"(?<!{w}{re.escape(p)})" for w in _NAMED_BY)
+            + "(?=~*[\\s?!.]*$)" for p in lex.TH_PARTICLES_END_ONLY]
     return "|".join(out)
 
 
