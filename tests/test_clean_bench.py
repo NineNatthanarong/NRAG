@@ -16,7 +16,8 @@ import clean_bench  # noqa: E402
 
 N = 40
 QUERIES = {f"q{i}": f"what is the effect of compound {i} on cells" for i in range(N)}
-CORPUS = {f"d{i}": {"title": f"compound {i}", "text": f"compound {i} changes cells"} for i in range(N)}
+CORPUS = {f"d{i}": {"title": f"compound {i}", "text": f"compound {i} changes cells"}
+          for i in range(N)}
 QRELS = {f"q{i}": {f"d{i}": 1} for i in range(N)}
 TE3 = "openai/text-embedding-3-small"
 
@@ -79,3 +80,13 @@ def test_a_blank_key_is_refused_before_any_work(bench, monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "argv", ["clean_bench.py", "--phase", "0", "--datasets", "scifact",
                                       "--cache", str(tmp_path / "cache")])
     assert clean_bench.main() == 2 and Fake.sent == []
+
+
+def test_the_cap_is_one_budget_for_the_whole_run(bench, monkeypatch, tmp_path):
+    # every request costs $0.0001: the corpus and raw arm fit $0.00025, the next arm does not
+    monkeypatch.setattr(sys, "argv", ["clean_bench.py", "--phase", "0", "--datasets", "scifact",
+                                      "--models", TE3, "--cost-cap", "0.00025",
+                                      "--cache", str(tmp_path / "cache")])
+    with pytest.raises(RuntimeError, match="cost cap"):
+        clean_bench.main()
+    assert len(Fake.sent) == 3

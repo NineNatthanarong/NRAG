@@ -37,6 +37,26 @@ BATCH = 128
 MAX_RETRIES = 10
 RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}  # anything else: fail fast
 COST_CAP_USD = 5.0
+# USD per 1M input tokens, OpenRouter list prices on 2026-12-10. The cap counts usage.cost;
+# these price a batch before it is sent, and a response that leaves cost out.
+PRICES_PER_M = {
+    "nvidia/nemotron-3.5-embed-1b:free": 0.0,
+    "nvidia/nemotron-3.5-embed-8b:free": 0.0,
+    "sentence-transformers/all-minilm-l6-v2": 0.005,
+    "sentence-transformers/all-mpnet-base-v2": 0.005,
+    "intfloat/e5-base-v2": 0.005,
+    "baai/bge-base-en-v1.5": 0.005,
+    "intfloat/multilingual-e5-large": 0.010,
+    "baai/bge-m3": 0.010,
+    "qwen/qwen3-embedding-8b": 0.010,
+    "qwen/qwen3-embedding-4b": 0.020,
+    "openai/text-embedding-3-small": 0.020,
+    "mongodb/voyage-4-lite": 0.020,
+    "cohere/embed-multilingual-v3.0": 0.100,
+    "mistralai/mistral-embed-2312": 0.100,
+    "openai/text-embedding-3-large": 0.130,
+    "google/gemini-embedding-001": 0.150,
+}
 BEIR_URL = "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/{name}.zip"
 
 Corpus = Dict[str, dict]           # doc_id -> {"title": str, "text": str}
@@ -87,7 +107,10 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
               batch: int = BATCH) -> tuple[np.ndarray, dict]:
     """Embed ``texts`` (batched, retried, disk-cached). Returns (matrix, meta).
 
-    ``meta["fresh_cost"]`` is what this call spent (0.0 on a cache hit).
+    ``meta["fresh_cost"]`` is what this call spent (0.0 on a cache hit). A batch is never
+    sent if its estimate (chars/2 tokens at ``PRICES_PER_M``) would take this call past
+    ``cost_cap``; a response without ``usage.cost`` is counted from its tokens, or from
+    that estimate, never as $0.
 
     Cache is written per batch (``shard_{kind}_NNN.npy`` + ``meta_{kind}.json``), so a
     crash or a cost-cap abort resumes from where it stopped instead of re-paying for
@@ -138,6 +161,8 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 p.unlink()
 
     prior_cost = cost  # spent by earlier, interrupted runs of this same matrix
+    # shortcut: a model missing from the table is priced as the dearest one; add it to the table
+    price = PRICES_PER_M.get(model, max(PRICES_PER_M.values())) / 1e6
     client = httpx.Client(timeout=120.0)
     last: object = None
     try:
@@ -151,6 +176,11 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 if not txt:  # empty inputs -> 400 "too_small" on OpenRouter; use a neutral vector
                     txt = " "
                 chunk.append(txt)
+            est = sum(map(len, chunk)) / 2 * price  # chars/2 tokens: 2x English; Thai may exceed
+            if cost - prior_cost + est > cost_cap:
+                raise RuntimeError(f"cost cap ${cost_cap:.2f} would be exceeded (spent "
+                                   f"${cost - prior_cost:.4f} this run, next batch "
+                                   f"~${est:.4f}); aborting. Rerun to resume from cache.")
             for attempt in range(1, MAX_RETRIES + 1):
                 try:
                     r = client.post(API_URL, headers=headers,
@@ -183,8 +213,12 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                         shards[idx] = np.asarray(rows, dtype=np.float32)
                         np.save(cdir / f"shard_{kind}_{idx:03d}.npy", shards[idx])
                         u = d.get("usage") or {}
-                        cost += float(u.get("cost") or 0.0)
-                        tokens += int(u.get("prompt_tokens") or 0)
+                        n_tok = u.get("prompt_tokens") or u.get("total_tokens")
+                        if u.get("cost") is not None:  # an explicit 0 (a free route) counts
+                            cost += float(u["cost"])
+                        else:  # no cost reported: price the tokens, else the estimate
+                            cost += n_tok * price if n_tok else est
+                        tokens += int(n_tok or 0)
                         n_done += len(rows)
                         m = {"model": model, "dataset": dataset, "kind": kind, "n": len(texts),
                              "dim": dim, "cost": cost, "tokens": tokens,

@@ -37,6 +37,7 @@ class Fake:
     fail_after = None
     script: list = []
     headers: dict = {}
+    usage: dict | None = None
 
     def __init__(self, *a, **k):
         pass
@@ -53,7 +54,7 @@ class Fake:
                 raise item
             return item
         return Resp(200, {"data": [{"embedding": vec(t)} for t in json["input"]],
-                          "usage": {"cost": 0.01, "prompt_tokens": 5}})
+                          "usage": Fake.usage})
 
     def close(self):
         pass
@@ -62,6 +63,7 @@ class Fake:
 @pytest.fixture
 def fake(monkeypatch):
     Fake.calls, Fake.fail_after, Fake.script = 0, None, []
+    Fake.usage = {"cost": 0.01, "prompt_tokens": 5}
     monkeypatch.setattr(httpx, "Client", Fake)
     sleeps = []
     monkeypatch.setattr(bench_common.time, "sleep", sleeps.append)
@@ -169,3 +171,39 @@ def test_remote_protocol_errors_are_still_retried(tmp_path, fake):
     fake.script = [httpx.RemoteProtocolError("peer closed connection")]
     mat, _ = run(tmp_path, ["a", "b"])
     assert mat.tolist() == [vec("a"), vec("b")] and len(fake.sleeps) == 1
+
+
+@pytest.mark.parametrize("model", ["openai/text-embedding-3-small", "m/x"])  # m/x: not in the table
+def test_a_zero_cap_sends_no_request(tmp_path, fake, model):
+    with pytest.raises(RuntimeError, match="cost cap"):
+        embed_all(model, ["a", "b"], key="k", cache=tmp_path, dataset="d", cost_cap=0.0)
+    assert fake.calls == 0
+
+
+GEMINI = "google/gemini-embedding-001"   # $0.15 per 1M input tokens in the price table
+TEXTS = [f"{i}".ljust(1000, "x") for i in range(6)]   # 3 batches of 2000 chars ~ 1000 tokens
+BATCH_USD = 1000 * 0.15 / 1e6
+
+
+@pytest.mark.parametrize("usage", [None, {}, {"prompt_tokens": 1000}, {"total_tokens": 1000},
+                                   {"cost": None, "prompt_tokens": 1000}])
+def test_the_cap_holds_when_a_response_has_no_cost(tmp_path, fake, usage):
+    fake.usage = usage
+
+    def run_(cap):
+        return embed_all(GEMINI, TEXTS, key="k", cache=tmp_path, dataset="d", cost_cap=cap,
+                         batch=2)
+
+    with pytest.raises(RuntimeError, match="cost cap"):
+        run_(2.5 * BATCH_USD)                 # the 3rd batch would cross the cap: never sent
+    assert fake.calls == 2
+    mat, meta = run_(5.0)                     # resumes and counts what it spends
+    assert fake.calls == 3 and meta["fresh_cost"] == pytest.approx(BATCH_USD)
+    assert mat.tolist() == [vec(t) for t in TEXTS]
+
+
+def test_an_explicit_zero_cost_is_trusted(tmp_path, fake):
+    fake.usage = {"cost": 0, "prompt_tokens": 1000}   # a free route says so
+    _, meta = embed_all(GEMINI, TEXTS, key="k", cache=tmp_path, dataset="d",
+                        cost_cap=2.5 * BATCH_USD, batch=2)
+    assert fake.calls == 3 and meta["fresh_cost"] == 0
