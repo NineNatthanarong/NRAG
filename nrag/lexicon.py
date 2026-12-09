@@ -91,9 +91,22 @@ TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบค�
 
 # --- History carry-over (rule 5) ----------------------------------------------------------
 # A previous turn made only of these (after rules 1-3) carries nothing into the next one.
+# Only words that cannot be a turn's content: not oh (OH, Ohio), nice (Nice), right, bye,
+# ดี, เลย (Loei), ฮา, คับ. A phrase whose two halves are both here ("awesome thanks") is
+# left to its halves (see rules._ACK_PIECES).
 ACKS = ("ok", "okay", "k", "kk", "got it", "cool", "great", "sure", "yes", "yep", "yeah", "no",
         "nope", "alright", "fine", "noted", "understood", "perfect", "lol", "haha", "hahaha",
-        "โอเค", "ได้", "อ๋อ", "เข้าใจแล้ว", "รับทราบ", "นะ")
+        "i see", "oh i see", "ah i see", "oh ok", "oh okay", "ah ok", "ah okay", "hmm", "hmmm",
+        "makes sense", "that makes sense", "sounds good", "sounds great", "awesome", "wow", "gotcha",
+        "all right", "i understand", "good to know", "that helps", "that helped", "very helpful",
+        "fair enough", "no problem", "no worries", "sure thing", "will do", "yes please",
+        "thx a lot", "thanks a ton", "thanks for the info", "thanks for the information",
+        "thank you for the info", "thank you for the information", "thanks so much for your help",
+        "thank you so much for your help", "thank you very much for your help",
+        "โอเค", "ได้", "อ๋อ", "เข้าใจแล้ว", "รับทราบ", "นะ",
+        "ได้เลย", "โอเคเลย", "ใช่", "ใช่เลย", "ตกลง", "ไม่เป็นไร", "ดีเลย", "เยี่ยม", "เยี่ยมเลย",
+        "อ่อ", "อ้อ", "อืม", "อืมม", "อืมมม", "ฮ่า", "เค", "ค่า", "เข้าใจ", "ทราบแล้ว", "แต๊งกิ้ว",
+        "ขอบคุณสำหรับข้อมูล")
 # A message containing one of these points back at an earlier turn.
 TH_REF_MARKERS = ("อันนั้น", "อันนี้", "ตัวนั้น", "ตัวนี้", "อันเดิม")
 EN_REF_MARKERS = ("what about", "how about", "that one", "this one", "the other one")

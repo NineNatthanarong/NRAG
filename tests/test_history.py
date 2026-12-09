@@ -95,13 +95,29 @@ def test_needs_history(text, expected):
 
 @pytest.mark.parametrize("text", ["555 โอเค", "ok thanks", "OK Thanks!", "ok thank you", "okay thanks.",
                                   "ok thanks again", "5555", "555 lol", "55555 lol", "555ok", "ok555",
-                                  "555 ขอบคุณ", "haha 555"])
+                                  "555 ขอบคุณ", "haha 555",
+                                  # common acknowledgements, as rules 1-3 leave them
+                                  "sounds good", "Awesome, thanks!", "yes please", "makes sense", "I see",
+                                  "oh I see", "Thanks for the info", "Thank you very much for your help",
+                                  "thx a lot", "no worries", "got it, thanks", "hmm", "fair enough",
+                                  "ได้เลย", "ใช่", "ตกลง", "ไม่เป็นไร", "อืม", "อืมม", "ฮ่าๆ", "โอเคค่า", "ค่ะๆ",
+                                  "ครับๆ", "โอเคๆ", "อ่อ", "เข้าใจ", "ทราบแล้ว", "ขอบคุณสำหรับข้อมูล"])
 def test_is_ack(text):
     assert is_ack(text)
 
 
 @pytest.mark.parametrize("text", ["55", "555 so funny", "5555 baht", "5000", "the price is 555",
-                                  "ok thanksgiving", "took", "okay thanks x"])
+                                  "ok thanksgiving", "took", "okay thanks x",
+                                  # an ack word that opens a turn with content, or a word that only looks like one
+                                  "Sounds good, does it come in white?", "yes, the black one", "no, the pro plan",
+                                  "oh and do you ship to Japan?", "I see an error 403 on checkout", "OH", "Nice",
+                                  "right", "hmm is the XM5 waterproof", "awesome mix vol 2 vinyl", "Oh Canada lyrics",
+                                  "That helps but what about refunds?", "Thanks for the info about the gold card",
+                                  "no problem with the delivery but the box was damaged", "Bye Bye Bye",
+                                  "ใช่ไหม", "ตกลงราคาเท่าไหร่", "ได้เลยไหม", "เลย", "ค่าส่ง", "ไร้ค่า", "คับ",
+                                  "ไม่ได้", "ไม่เป็นไรใช่ไหม", "อืมแพงไป", "ฮ่าๆ แพงจัง", "ฮานะ", "ฮาร์ดดิสก์",
+                                  "คะแนน", "จ้าง", "ครับผมร่วง", "ดีๆ", "เข้าใจผิด", "เคลมประกัน", "ดีเลย์ไหม",
+                                  "เยี่ยมไข้ได้กี่โมง", "ทราบแล้วว่าต้องไปสาขา", "HN 0457821", "ๆ"])
 def test_is_not_ack(text):
     assert not is_ack(text)
 
@@ -126,6 +142,24 @@ def test_is_not_ack(text):
          "How much is the basic plan? what about the pro plan?"),
         ("แล้วสีดำล่ะคะ", ["เสื้อตัวนี้มีไซส์ XL ไหมคะ", "555 โอเคค่ะ"],
          "เสื้อตัวนี้มีไซส์ XL ไหม แล้วสีดำล่ะ"),
+        ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "sounds good"],
+         "Do you have the Sony WH-1000XM5 headphones in black? how much is it?"),
+        ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "Awesome, thanks!"],
+         "Do you have the Sony WH-1000XM5 headphones in black? how much is it?"),
+        ("what about the pro plan?", ["How much is the basic plan?", "I see"],
+         "How much is the basic plan? what about the pro plan?"),
+        ("what about the pro plan?", ["How much is the basic plan?", "Thank you very much for your help"],
+         "How much is the basic plan? what about the pro plan?"),
+        ("กี่วันได้คะ", ["ขอเปลี่ยนชื่อบัญชีพร้อมเพย์", "ได้เลยค่ะ"], "ขอเปลี่ยนชื่อบัญชีพร้อมเพย์ กี่วันได้"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ใช่ค่ะ"],
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ครับๆ"],
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ฮ่าๆๆ"],
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        # ... but an ack that goes on to say something is that turn's content
+        ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "yes, the black one"],
+         "yes, the black one how much is it?"),
         # Thai follow-ups: a closing ล่ะ, a leading แล้ว
         ("ถ้าเป็นบัตรเดบิตล่ะคะ", ["บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหมคะ"],
          "บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหม ถ้าเป็นบัตรเดบิตล่ะ"),

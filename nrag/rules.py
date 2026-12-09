@@ -494,7 +494,8 @@ _LONG_TOKENS = 12
 # spaces (any message is one token) and a short Russian question is complete.
 _OTHER_LETTER = re.compile("[^\\W\\d_A-Za-z\u00c0-\u024f\u0e00-\u0e7f]")  # é in Pokémon is Latin
 _OPENERS = (_EN_GREETING, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
-_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS
+# particles too: rule 3 keeps one glued to ๆ (ครับๆ, ค่ะๆ), and is_ack reads it without the ๆ
+_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES
 # Each piece must read one way only, or a failed match backtracks over every split (exponential):
 # a run of 5s is taken whole, and "ok thanks" is left to its two halves, "ok" and "thanks".
 _ACK_PIECES = [w for w in _ACK_WORDS if not (" " in w and set(w.split(" ", 1)) <= set(_ACK_WORDS))]
@@ -507,8 +508,9 @@ def opens_topic(text: str) -> bool:
 
 
 def is_ack(text: str) -> bool:
-    """Only an acknowledgement ("ok thanks", "555 โอเค"), after rules 1-3."""
-    return bool(_ACK_ONLY.match(text))
+    """Only an acknowledgement ("ok thanks", "555 โอเค", "ค่ะๆ"), after rules 1-3."""
+    # ๆ repeats the word before it (โอเคๆ, ฮ่าๆ); not a separator, or ขอบคุณมากๆ reads two ways
+    return bool(_ACK_ONLY.match(text.replace("ๆ", "")))
 
 
 def needs_history(text: str, *, opened: bool = False) -> bool:
