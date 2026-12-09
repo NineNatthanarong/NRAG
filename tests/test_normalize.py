@@ -147,3 +147,21 @@ def test_normalize_dashes_and_line_breaks(raw, expected):
 )
 def test_edge_punctuation_does_not_protect_a_word(raw, expected):
     assert normalize(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("I\u2019d like to know how", "I'd like to know how"),     # iOS smart punctuation
+        ("I can\u00b4t login", "I can't login"),
+        ("\u201cquoted\u201d \u2018text\u2019", '"quoted" \'text\''),
+        ("format yyyy-mm-dd in python", "format yyyy-mm-dd in python"),   # a format code, not elongation
+        ("Qual o nº do protocolo?", "Qual o nº do protocolo?"),
+        ("25ºC storage", "25ºC storage"),
+        ("نرم‌افزار", "نرم‌افزار"),  # Persian ZWNJ
+        ("ຈຳນວນ", "ຈຳນວນ"),   # Lao sara am stays whole
+        ("ab‌cd ก‌ข", "abcd กข"),      # ZWNJ is noise in Latin and Thai
+    ],
+)
+def test_normalize_scripts_and_punctuation(raw, expected):
+    assert normalize(raw) == expected

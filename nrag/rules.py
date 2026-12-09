@@ -19,21 +19,28 @@ from . import lexicon as lex
 # between a Thai consonant and its marks cannot block canonical reordering.
 # Whitespace controls (\t \n \r \x0b \x0c \x1c-\x1f \x85) are kept here and collapsed later.
 _INVISIBLE = re.compile(
-    "[\x00-\x08\x0e-\x1b\x7f-\x84\x86-\x9f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e"
+    "[\x00-\x08\x0e-\x1b\x7f-\x84\x86-\x9f\u00ad\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u202a-\u202e"
     "\u2060-\u2064\u2066-\u206f\u2800\u3164\ufeff\uffa0\ufff9-\ufffb\U000e0000-\U000e007f]"
 )
-# NFKC would change these into something else: 10⁶ into 106, ㅋㅋ into conjoining jamo.
-_NFKC_KEEP = re.compile("([\u00b2\u00b3\u00b9\u2070-\u209f\u3131-\u318e]+)")
+# ZWNJ/ZWJ join letters in Persian, Arabic and Indic words (نرم‌افزار); next to Thai, Latin,
+# digits, space or emoji they are noise.
+_JOINER = re.compile("(?<![^\\W\\d_A-Za-z\u0e00-\u0e7f])[\u200c\u200d]"
+                     "|[\u200c\u200d](?![^\\W\\d_A-Za-z\u0e00-\u0e7f])")
+# NFKC would change these into something else: 10⁶ into 106, nº into no, ㅋㅋ into conjoining
+# jamo, Lao ຳ into two marks.
+_NFKC_KEEP = re.compile("([\u00aa\u00b2\u00b3\u00b9\u00ba\u0eb3\u2070-\u209f\u3131-\u318e]+)")
 # NFKC would glue these onto their neighbours (circled 1 2 -> 12, 1½ -> 1 + 1/2 glued): give them spaces.
 _SPACED = re.compile("[\u00bc-\u00be\u2150-\u215f\u2189\u2460-\u24ff\u2776-\u2793"
                      "\u3251-\u325f\u32b1-\u32bf]")
 # One translate pass (only when needed: translate is slow on non-ASCII text), before NFKC:
 # drop ™ ℠ (NFKC would glue TM onto the name), fold unicode hyphens/en dash/minus to "-"
-# (not the em dash: it is punctuation), Thai digits to ASCII.
-_FOLD = str.maketrans({"\u2122": None, "\u2120": None,
+# (not the em dash: it is punctuation), curly quotes and the acute accent to ASCII (iOS types a curly I'd), Thai
+# digits to ASCII.
+_FOLD = str.maketrans({"\u2122": None, "\u2120": None, "\u00b4": "'",
+                       **dict.fromkeys("\u2018\u2019", "'"), **dict.fromkeys("\u201c\u201d", '"'),
                        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2212", "-"),
                        **{chr(0x0E50 + d): str(d) for d in range(10)}})
-_FOLD_ANY = re.compile("[\u2120\u2122\u2010-\u2013\u2212\u0e50-\u0e59]")
+_FOLD_ANY = re.compile("[\u00b4\u2120\u2122\u2010-\u2013\u2018\u2019\u201c\u201d\u2212\u0e50-\u0e59]")
 # An identical Thai above/below vowel or tone mark typed twice in a row.
 _DUP_THAI_MARK = re.compile("([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e])\\1+")
 # NFKC splits sara am (ำ) into nikhahit + sara aa; put it back, tone mark first.
@@ -47,9 +54,9 @@ _THAI_CONS_RUN = re.compile("([\u0e01-\u0e2e])\\1{3,}")
 # Latin: 4+ only (Schifffahrt, xviii, xxxl, zzzquil keep their triples), collapsed to two.
 _LATIN_RUN = re.compile(r"([a-z])\1{3,}")
 _ANY_RUN = re.compile("([a-z\u0e01-\u0e2e])\\1\\1\\1|([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\2")
-# A token with any of these is an ID, URL, path, email, time, hex colour or identifier:
-# no Latin collapse. URL-ish tokens get no collapse at all.
-_PROTECTED_TOKEN = re.compile(r"[0-9./@_:#]")
+# A token with any of these is an ID, URL, path, email, time, hex colour, format code
+# (yyyy-mm-dd) or identifier: no Latin collapse. URL-ish tokens get no collapse at all.
+_PROTECTED_TOKEN = re.compile(r"[0-9./@_:#-]")
 _URLISH = re.compile(r"://|\bwww\.|@")  # \b: "slowwww." is not a URL
 _EDGE_PUNCT = ".,;:!?\"'()[]"
 _TOKEN = re.compile(r"\S+")
@@ -91,6 +98,8 @@ def _nfkc(text: str) -> str:
 def normalize(text: str) -> str:
     """Rule 1: Unicode/Thai normalization, elongation collapse and whitespace cleanup."""
     s = _INVISIBLE.sub("", text)
+    if "\u200c" in s or "\u200d" in s:
+        s = _JOINER.sub("", s)
     if _FOLD_ANY.search(s):
         s = s.translate(_FOLD)
     s = _nfkc(_SPACED.sub(_spaced, s))
@@ -111,10 +120,12 @@ _HTML_TAG = re.compile(
     r"|pre|q|s|small|span|strong|sub|sup|table|tbody|td|th|thead|tr|u|ul)(?:\s[^<>]*?)?(/?)>",
     re.IGNORECASE,
 )
-_EMPHASIS = re.compile(r"(\*\*|~~)(?=[^\s*~])([^*~]{1,300}?)(?<=[^\s*~])\1")
-_HEADING = re.compile(r"(?:^|(?<=\s))#{1,6}(?=\s)")         # "# Title", not C# or #tag
+# Not glued to a Latin letter or digit outside, and starting on a letter: 2**31, **kwargs and
+# **/node_modules/** are code, not bold.
+_EMPHASIS = re.compile(r"(?<![A-Za-z0-9])(\*\*|~~)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])\1(?![A-Za-z0-9])")
+_HEADING = re.compile(r"^#{1,6}(?=\s)")  # "# Title" at the start; "what does # mean" asks about it
 _EMOJI = re.compile(
-    "[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\u2300-\u23ff"
+    "[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\u231a\u231b\u2328\u23cf\u23e9-\u23f3\u23f8-\u23fa"
     "\ufe0e\ufe0f\u20e3\u3030\u303d\u3297\u3299]+"
 )
 
@@ -143,8 +154,16 @@ def _strip_html(text: str) -> str:
     opened = {m.group(2).lower() for m in tags if not m.group(1)}
     closed = {m.group(2).lower() for m in tags if m.group(1)}
     if opened & closed or any(m.group(3) for m in tags):
-        return _HTML_TAG.sub(" ", text)
+        return _HTML_TAG.sub(_drop_tag, text)
     return text
+
+
+def _drop_tag(m: re.Match) -> str:
+    """A tag with space on both sides is named in the question ("use <br> or <br />")."""
+    s, a, b = m.string, m.start(), m.end()
+    if (a == 0 or s[a - 1].isspace()) and (b == len(s) or s[b].isspace() or s[b] in ".,;:!?)"):
+        return m.group()
+    return " "
 
 
 def strip_markup(text: str) -> str:
@@ -203,6 +222,7 @@ _MENTION = re.compile(
     "\"[^\"]{1,300}\"|\u201c[^\u201d]{1,300}\u201d|`[^`]{1,300}`|\u2018[^\u2019]{1,300}\u2019"
     "|(?<![A-Za-z0-9])'[^']{1,300}'(?![A-Za-z0-9])")
 _MENTION_CHAR = re.compile("[\"'`\u201c\u2018]")
+_CODE_TICKS = re.compile(r"`+([^`]*)`+")  # a lone backtick is the subject ("escape a ` in md")
 
 
 def _sub_unmentioned(rx: re.Pattern, text: str) -> str:
@@ -227,7 +247,7 @@ def strip_filler(text: str) -> str:
         s = new.lstrip(" ,.!:;-")
     s = _EN_THANKS.sub(r"\1", s)
     s = _TH_THANKS.sub("", s)
-    s = _sub_unmentioned(_TH_PARTICLE_END, s).replace("`", "")
+    s = _CODE_TICKS.sub(r"\1", _sub_unmentioned(_TH_PARTICLE_END, s))
     return _SPACES.sub(" ", s).strip()
 
 

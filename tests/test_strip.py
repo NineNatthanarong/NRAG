@@ -116,7 +116,7 @@ def test_strip_filler_is_idempotent():
          'ตั้งข้อความตอบกลับว่า "สวัสดีค่ะ ยินดีต้อนรับ" ใน LINE OA ยังไง'),
         ("พูดว่า 'สวัสดีครับ' เป็นภาษาญี่ปุ่นยังไง", "พูดว่า 'สวัสดีครับ' เป็นภาษาญี่ปุ่นยังไง"),
         ("ร้าน \u201cครับผม คาเฟ่\u201d สาขาอารีย์ เปิดกี่โมงคะ",
-         "ร้าน \u201cครับผม คาเฟ่\u201d สาขาอารีย์ เปิดกี่โมง"),
+         'ร้าน "ครับผม คาเฟ่" สาขาอารีย์ เปิดกี่โมง'),   # curly quotes fold to ASCII
         ('"สวัสดีครับ" แปลว่าอะไร', '"สวัสดีครับ" แปลว่าอะไร'),
         ("regex `(ครับ|ค่ะ|คะ)$` ลบคำว่า คะแนน ด้วย ทำไงครับ",
          "regex (ครับ|ค่ะ|คะ)$ ลบคำว่า คะแนน ด้วย ทำไง"),
@@ -147,4 +147,26 @@ def test_quoted_and_code_text_keeps_its_filler(raw, expected):
     ],
 )
 def test_emoji_named_as_the_subject_is_kept(raw, expected):
+    assert clean(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("what does # mean in python", "what does # mean in python"),
+        ("เครื่องหมาย # ใน Python ใช้ทำอะไร", "เครื่องหมาย # ใน Python ใช้ทำอะไร"),
+        ("## Problem my app crashes", "Problem my app crashes"),
+        ("should I use <br> or <br />", "should I use <br> or <br />"),       # tags as the subject
+        ("why does the tokenizer add <s> at the start and </s> at the end",
+         "why does the tokenizer add <s> at the start and </s> at the end"),
+        ("why is 2**31-1 the max int and not 2**32", "why is 2**31-1 the max int and not 2**32"),
+        ("exclude **/node_modules/** in tsconfig", "exclude **/node_modules/** in tsconfig"),
+        ("def f(self, **kwargs): super().f(**kwargs)", "def f(self, **kwargs): super().f(**kwargs)"),
+        ("⌘⇧P doesn't open the palette", "⌘⇧P doesn't open the palette"),
+        ("how to escape a ` in markdown", "how to escape a ` in markdown"),
+        ("**Note:** refunds take 5 days", "Note: refunds take 5 days"),
+        ("⌚ watch band size", "watch band size"),
+    ],
+)
+def test_markup_rule_leaves_subjects_alone(raw, expected):
     assert clean(raw) == expected
