@@ -47,7 +47,7 @@ from bench_common import (  # noqa: E402
     supports,
 )
 from clean_bench import DATASETS, LEVELS, doc_text, lang_of, lexical_run, load, noisy_texts  # noqa: E402
-from gates import MIN_GAP  # noqa: E402
+from gates import EPS, MIN_GAP  # noqa: E402
 from ir_metrics import per_query  # noqa: E402
 from lexical import LEXICAL, LexicalIndex  # noqa: E402
 from noiser import NOISE_TYPES  # noqa: E402
@@ -184,7 +184,8 @@ def main(argv=None) -> int:
                     arm[f"{name}(raw)"] = pq((name, "raw"), cleaned[name, "raw"], None)
                 mean = {a: sum(v.values()) / len(v) for a, v in arm.items()}
                 gap = mean["raw"] - mean["noisy"]
-                rec = (mean["variant(noisy)"] - mean["noisy"]) / gap if gap >= MIN_GAP else None
+                rec = ((mean["variant(noisy)"] - mean["noisy"]) / gap
+                       if gap >= MIN_GAP - EPS else None)
                 changed = [sum(c != t for c, t in zip(cleaned["variant", x], texts[x],
                                                       strict=True)) / len(qids)
                            for x in (n, "raw")]

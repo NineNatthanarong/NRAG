@@ -156,8 +156,8 @@ def test_e3_rows_of_an_older_cleaner_are_left_out_of_the_report():
                metrics={"ndcg@10": 0.3, "mrr": 0.3, "recall@100": 0.5},
                split={s: {"ndcg@10": 0.3, "mrr": 0.3, "recall@100": 0.5, "n": 1}
                       for s in ("same", "switch")})
-    assert "### History arms" not in clean_bench.render_md(rows + [old])
-    assert "| bm25 | none |" in clean_bench.render_md(rows + [dict(old, cleaner="NEW")])
+    assert "### History arms" not in clean_bench.render_md([*rows, old])
+    assert "| bm25 | none |" in clean_bench.render_md([*rows, dict(old, cleaner="NEW")])
 
 
 def _overlapping_noise(q, level, lang, rng):  # light and medium share some noisy strings
@@ -278,6 +278,14 @@ def test_doc_variants_are_recorded_on_every_row_and_reported(bench, monkeypatch)
 def _cell(arm, v, doc=("none", "none"), level=None):
     return {"dataset": "scifact", "embedder": "bm25", "lang": "en", "arm": arm,
             "level": level, "metrics": {"ndcg@10": v}, "doc_proc": doc[0], "doc_noise": doc[1]}
+
+
+def test_a_gap_on_min_gap_gets_a_recovery_as_the_verdict_judges_it(monkeypatch):
+    monkeypatch.setattr(clean_bench, "DATASETS", ("scifact",))
+    rows = [_cell("raw", 0.15), _cell("noisy", 0.14, level="medium"),  # 0.15 - 0.14 < 0.01 in floats
+            dict(_cell("clean_noisy", 0.145, level="medium"), cleaner="A"),
+            dict(_cell("clean_raw", 0.15), cleaner="A")]
+    assert _ci_cols(clean_bench.render_md(rows, ["bm25"]), "scifact", "bm25")["recovery"] == "50%"
 
 
 def test_the_verdict_judges_the_plain_corpus_unless_asked(monkeypatch):

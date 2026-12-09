@@ -86,6 +86,17 @@ def test_noise_types_add_one_row_each(vb):
     assert all(r["raw"] == rows["scifact", "bm25", "medium"]["raw"] for r in rows.values())
 
 
+def test_a_gap_on_min_gap_gets_a_recovery_as_the_gates_judge_it(vb, monkeypatch):
+    raw = list(QUERIES.values())
+    monkeypatch.setattr(variant_bench, "lexical_run", lambda index, ts, *a: ts)
+
+    def per_query(qrels, ts):                                   # nDCG 0.15 vs 0.14 over 100
+        return {f"q{i}": float(i < (15 if ts == raw else 14)) for i in range(100)}
+    monkeypatch.setattr(variant_bench, "per_query", per_query)
+    r = vb("--datasets", "scifact", "--models", "bm25", "--variant", "builtins:str")
+    assert r["scifact", "bm25", "medium"]["recovery"] == "0%"   # 0.15 - 0.14 < 0.01 in floats
+
+
 def test_a_callable_spec_must_name_a_callable():
     assert variant_bench.load_callable("nrag:clean").__name__ == "clean"
     for bad in ("nrag", "nrag:no_such_thing", "nrag:__version__"):

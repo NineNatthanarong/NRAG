@@ -94,6 +94,8 @@ from doc_noiser import LEVELS as DOC_NOISE_LEVELS
 from doc_noiser import noise_doc
 from gates import (
     CLEAN_ARMS,
+    EPS,
+    MIN_GAP,
     build_cells,
     conv_verdict,
     latest_cleaner,
@@ -281,7 +283,7 @@ def _render_variant(rows: list[dict], judged, judge: bool, perq: dict) -> list[s
         for c in cells:
             gap, pq = c["raw"] - c["noisy"], c.get("pq", {})
             rec = ((c["clean_noisy"] - c["noisy"]) / gap
-                   if "clean_noisy" in c and gap >= 0.01 else None)
+                   if "clean_noisy" in c and gap >= MIN_GAP - EPS else None)
             out.append(f"| {c['dataset']} | {c['embedder']} | {_fmt(c['raw'])} | "
                        f"{_fmt(c['noisy'])} | {_fmt(c.get('clean_noisy'))} | "
                        f"{_fmt(c.get('clean_raw'))} | {gap:+.4f} | "
