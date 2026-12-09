@@ -176,6 +176,14 @@ def test_is_not_ack(text):
         ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีค่ะ พี่ ขอถามหน่อยค่ะ"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
         ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีครับพี่ ขอสอบถามหน่อยครับ"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
         ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "หวัดดีค้าบ น้อง"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        # a greeting, a vocative and an ack: the vocative left over says nothing either
+        ("แล้วสีดำล่ะ", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีค่ะ พี่ ขอบคุณค่ะ"], "iPhone 15 Pro ราคาเท่าไหร่ แล้วสีดำล่ะ"),
+        ("แล้วสีดำล่ะ", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีครับ น้อง โอเคครับ"], "iPhone 15 Pro ราคาเท่าไหร่ แล้วสีดำล่ะ"),
+        ("แล้วสีดำล่ะ", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีค่ะ เจ้าหน้าที่ 555"], "iPhone 15 Pro ราคาเท่าไหร่ แล้วสีดำล่ะ"),
+        ("and the black one?", ["How much is the iPhone 15 Pro?", "สวัสดีครับพี่ ขอบคุณครับ"],
+         "How much is the iPhone 15 Pro? and the black one?"),
+        ("แล้วกินยาอะไรได้บ้าง", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม ทำไงดีคะ"],
+         "น้อง 3 เดือน ไม่ยอมกินนม ทำไงดี แล้วกินยาอะไรได้บ้าง"),  # ... but the baby is that turn's subject
         ("what about the pro plan?", ["How much is the basic plan?", "ok thanks"],
          "How much is the basic plan? what about the pro plan?"),
         ("แล้วสีดำล่ะคะ", ["เสื้อตัวนี้มีไซส์ XL ไหมคะ", "555 โอเคค่ะ"],

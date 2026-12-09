@@ -605,8 +605,9 @@ _LONG_TOKENS = 12
 _OTHER_LETTER = re.compile("[^\\W\\d_A-Za-z\u00c0-\u024f\u0e00-\u0e7f]")  # é in Pokémon is Latin
 _OPENERS = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
 # particles too: rule 3 keeps one glued to ๆ (ครับๆ, ค่ะๆ), and is_ack reads it without the ๆ;
-# greetings too: rule 3 keeps one with no particle ("สวัสดี")
-_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES + lex.TH_GREETINGS
+# greetings too: rule 3 keeps one with no particle ("สวัสดี"); and vocatives, which rule 3 keeps
+# after a greeting unless an opener follows ("สวัสดีค่ะ พี่ ขอบคุณค่ะ" -> "พี่")
+_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES + lex.TH_GREETINGS + lex.TH_VOCATIVES
 # Each piece must read one way only, or a failed match backtracks over every split (exponential):
 # a run of 5s is taken whole, and "ok thanks" is left to its two halves, "ok" and "thanks".
 _ACK_PIECES = [w for w in _ACK_WORDS if not (" " in w and set(w.split(" ", 1)) <= set(_ACK_WORDS))]

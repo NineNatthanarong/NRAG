@@ -4,8 +4,7 @@ import time
 
 import pytest
 
-from nrag import clean
-from nrag import lexicon as lex
+from nrag import clean, rules
 from nrag.rules import is_ack, needs_history
 
 UNIT = "สวัสดีครับ รบกวนสอบถาม **ค่าธรรมเนียม** <b>card</b> `code` 😅 how much? thanks! "
@@ -89,7 +88,7 @@ def test_long_earlier_turn_linear(name):
 
 def test_every_ack_phrase_reads_one_way():
     """A phrase that also reads as two ("ok thanks" = "ok" + "thanks") doubles is_ack's work per repeat."""
-    words = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES  # what rules._ACK_ONLY reads
+    words = rules._ACK_WORDS  # what rules._ACK_ONLY reads
     for a in words:
         for b in words:
             for sep in ("", " "):
