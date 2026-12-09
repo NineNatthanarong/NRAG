@@ -197,6 +197,15 @@ def test_a_title_key_survives_in_the_carried_turn():
     assert out == "Hello I Love You (song by The Doors) lyrics what about the bass line?"
 
 
+def test_the_carry_cut_never_shortens_a_key_into_another():
+    """An unspaced earlier turn is cut at 200 characters; cut through สปสช, it would read สปส."""
+    g = {"สปส": "สำนักงานประกันสังคม", "สปสช": "สำนักงานหลักประกันสุขภาพแห่งชาติ"}
+    body = "รายละเอียดเพิ่มเติมเกี่ยวกับสิทธิการรักษาพยาบาลของผู้ประกันตนและครอบครัว" * 5
+    turn = body[:197] + "สปสชคุ้มครองไหม" + "เพิ่มเติมอีกนิด" * 5
+    assert clean(turn) == turn
+    assert Cleaner(g)("แล้วอันนั้นล่ะ", history=[turn]) == body[:197] + " แล้วอันนั้นล่ะ"
+
+
 @pytest.mark.parametrize("glossary,turn", [
     ({"HMM": "hidden Markov model"}, "HMM"),
     ({"Sure Thing": "Duke Ellington album"}, "Sure Thing"),

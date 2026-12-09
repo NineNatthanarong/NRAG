@@ -65,7 +65,14 @@ class Cleaner:
             return ""
         if len(out) > _CARRY_CHARS:  # a long earlier turn would bury the follow-up: keep its start
             cut = out.rfind(" ", 0, _CARRY_CHARS + 1)
-            out = out[:cut] if cut > 0 else out[:_CARRY_CHARS]
+            if cut <= 0:
+                cut = _CARRY_CHARS
+            # not through a glossary key: its cut-off start may be another key (สปสช -> สปส)
+            for m in self._terms.finditer(out) if self._terms else ():
+                if m.end() > cut:
+                    cut = m.start() if 0 < m.start() < cut else cut
+                    break
+            out = out[:cut]
         return self._expand(out)  # after the cut: the limit counts the user's own words
 
 
