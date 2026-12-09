@@ -58,6 +58,14 @@ EN_THANKS = (
     "regards", "best regards", "kind regards", "warm regards", "thanks & regards",
     "thanks and regards",
 )
+# "Thanks for <these>," at the start is filler, and so is a single lowercase word ("thanks for
+# everything!"). Any other "for" clause may name the subject and stays: "Thanks for the update on
+# ticket #4821, is there an ETA?", "Thank you for flying Delta, why was my bag fee $35?".
+EN_THANKS_FOR = ("the reply", "your reply", "the quick reply", "the fast reply", "the response",
+                 "your response", "the quick response", "the help", "your help", "all your help",
+                 "all the help", "the info", "the information", "the update", "the answer",
+                 "your answer", "the explanation", "your time", "your patience", "getting back to me",
+                 "explaining that", "letting me know", "the heads up", "the advice")
 
 # --- Thai ------------------------------------------------------------------------------
 # Polite particles: removed at the end of the message or of a clause (before whitespace or

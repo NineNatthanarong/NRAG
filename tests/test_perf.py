@@ -60,6 +60,7 @@ HISTORY_TURNS = {
     "laughter_bursts": "5555555555 " * 90 + "ตลกมาก",
     "ok_thanks": "ok thanks " * 100 + "x",
     "ok_emoticons": "ok^^ thanks^_^ " * 70 + "x",  # rule 2 keeps ^^ glued to ASCII; is_ack reads past it
+    "thanks_for": "Thanks for the update on ticket 4821, " * 30 + "x",  # is_ack peels a kept thanks-for clause
 }
 
 

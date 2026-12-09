@@ -180,6 +180,12 @@ def test_is_not_ack(text):
         ("what about email?", ["how do I reset my password", "ok^^"],
          "how do I reset my password what about email?"),
         ("hi^^ how much?", ["my order 123 never arrived"], "hi^^ how much?"),  # still a greeting
+        ("and the copay?", ["Does my plan cover physio?", "Thank you for checking on that!"],
+         "Does my plan cover physio? and the copay?"),  # a whole thanks-for turn is still an ack
+        ("and the copay?", ["Does my plan cover physio?", "Thanks for the update on ticket #4821. Thanks again!"],
+         "Does my plan cover physio? and the copay?"),
+        ("Thanks for rebooking flight UA857, is it delayed?", ["How do I change the email address on my account?"],
+         "Thanks for rebooking flight UA857, is it delayed?"),  # the clause is content: not short
         # ... but an ack that goes on to say something is that turn's content
         ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "yes, the black one"],
          "yes, the black one how much is it?"),

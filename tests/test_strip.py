@@ -220,6 +220,17 @@ def test_markup_rule_leaves_subjects_alone(raw, expected):
         ("it works now. thanks!", "it works now."),
         ("Thanks! And how do I cancel my plan?", "And how do I cancel my plan?"),
         ("Thanks for the quick reply! When does the bonus post?", "When does the bonus post?"),
+        ("Thanks for your help, how do I cancel?", "how do I cancel?"),
+        ("thanks for everything! how do I close my account?", "how do I close my account?"),
+        # ... but a "for" clause that names something is content: a ticket, card, airline, product
+        ("Thanks for the update on ticket #4821, is there an ETA?",
+         "Thanks for the update on ticket #4821, is there an ETA?"),
+        ("Thanks for the replacement card ending 4421, how do I activate it?",
+         "Thanks for the replacement card ending 4421, how do I activate it?"),
+        ("Thank you for flying Delta Air Lines, why was my bag fee $35?",
+         "Thank you for flying Delta Air Lines, why was my bag fee $35?"),
+        ("Thanks for fixing my netflix account, how do I add a profile?",
+         "Thanks for fixing my netflix account, how do I add a profile?"),
         ("ขอบคุณค่ะ แล้วไปเกาหลีล่ะคะ", "แล้วไปเกาหลีล่ะ"),
         # Thai words that end like a particle
         ("อยากเรียนโยคะค่ะ", "อยากเรียนโยคะ"),

@@ -262,10 +262,13 @@ _TH_PREAMBLE = re.compile(
     rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))")
 # Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
 # one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word. Not "Thank U, Next"
-# (a song), and not regards: a message that opens with "Kind regards," asks about it.
+# (a song), and not regards: a message that opens with "Kind regards," asks about it. A "for"
+# clause goes only when generic (EN_THANKS_FOR, or one lowercase word); any other one matches
+# as "stay": rule 3 keeps it (ticket #4821, Delta Air Lines), is_ack still reads it as thanks.
 _EN_THANKS_LEAD = re.compile(
     rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u' and 'regards' not in t)})"
-    rf"(?:\s+for\s+[^.!?,]{{1,60}})?\s*[,.!]+(?=\s|$)", re.IGNORECASE)
+    rf"(?:\s+for\s+(?:{_alt(lex.EN_THANKS_FOR)}|(?-i:[a-z'-]+)|[^.!?,]{{1,60}}(?P<stay>)))?"
+    rf"\s*[,.!]+(?=\s|$)", re.IGNORECASE)
 _TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:(?:นะ)?{_TH_PART_LOOSE}|น้า)(?=\s)")
 # A letter opener to a generic addressee: "Dear Sir/Madam," "Dear support team," (not "Dear Evan
 # Hansen tickets", "Dear Amazon Customer,").
@@ -547,9 +550,13 @@ def opens_topic(text: str) -> bool:
 
 
 def is_ack(text: str) -> bool:
-    """Only an acknowledgement ("ok thanks", "555 โอเค", "ค่ะๆ"), after rules 1-3."""
+    """Only an acknowledgement ("ok thanks", "555 โอเค", "ค่ะๆ", "Thanks for checking on that!"),
+    after rules 1-3."""
     # ๆ repeats the word before it (โอเคๆ, ฮ่าๆ); not a separator, or ขอบคุณมากๆ reads two ways
-    return bool(_ACK_ONLY.match(_no_emoticons(text).replace("ๆ", "")))
+    text = _no_emoticons(text).replace("ๆ", "")
+    m = _EN_THANKS_LEAD.match(text)  # rule 3 keeps a "for" clause that may name something
+    rest = text[m.end():] if m else text
+    return (m is not None and not rest.strip()) or bool(_ACK_ONLY.match(rest))
 
 
 def needs_history(text: str, *, opened: bool = False) -> bool:
