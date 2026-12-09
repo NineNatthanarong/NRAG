@@ -415,7 +415,7 @@ def main() -> int:
     if args.dry_run:
         return 0
     if estimate > args.cost_cap:
-        print(f"error: estimated ${estimate:.4f} exceeds --cost-cap ${args.cost_cap:.2f}; "
+        print(f"error: estimated ${estimate:.6f} exceeds --cost-cap ${args.cost_cap:.6f}; "
               "nothing embedded.", file=sys.stderr)
         return 2
 

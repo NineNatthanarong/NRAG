@@ -211,9 +211,9 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 chunk.append(txt)
             est = sum(map(len, chunk)) / 2 * price  # chars/2 tokens: 2x English; Thai may exceed
             if cost - prior_cost + est > cost_cap:
-                raise RuntimeError(f"cost cap ${cost_cap:.2f} would be exceeded (spent "
-                                   f"${cost - prior_cost:.4f} this run, next batch "
-                                   f"~${est:.4f}); aborting. Rerun to resume from cache.")
+                raise RuntimeError(f"cost cap ${cost_cap:.6f} would be exceeded (spent "
+                                   f"${cost - prior_cost:.6f} this run, next batch "
+                                   f"~${est:.6f}); aborting. Rerun to resume from cache.")
             for attempt in range(1, MAX_RETRIES + 1):
                 try:
                     r = client.post(API_URL, headers=headers,
@@ -277,8 +277,8 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 print(f"  {model} / {dataset}: {n_done}/{len(texts)} "
                       f"(~${cost:.3f})", file=sys.stderr)
             if cost - prior_cost > cost_cap:  # the cap is this run's budget, not the matrix's
-                raise RuntimeError(f"cost cap ${cost_cap:.2f} exceeded (spent "
-                                   f"${cost - prior_cost:.3f} this run); aborting. "
+                raise RuntimeError(f"cost cap ${cost_cap:.6f} exceeded (spent "
+                                   f"${cost - prior_cost:.6f} this run); aborting. "
                                    f"Rerun to resume from cache.")
     finally:
         client.close()

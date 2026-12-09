@@ -192,6 +192,12 @@ def test_a_zero_cap_sends_no_request(tmp_path, fake, model):
     assert fake.calls == 0
 
 
+def test_the_cap_message_shows_a_sub_cent_cap(tmp_path, fake):
+    with pytest.raises(RuntimeError, match=r"cost cap \$0\.000700 would be exceeded"):
+        embed_all("m/x", ["x" * 6000] * 2, key="k", cache=tmp_path, dataset="d",
+                  cost_cap=0.0007)
+
+
 GEMINI = "google/gemini-embedding-001"   # $0.15 per 1M input tokens in the price table
 TEXTS = [f"{i}".ljust(1000, "x") for i in range(6)]   # 3 batches of 2000 chars ~ 1000 tokens
 BATCH_USD = 1000 * 0.15 / 1e6

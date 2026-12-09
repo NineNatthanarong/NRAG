@@ -324,7 +324,7 @@ def test_a_run_over_the_cap_estimate_sends_nothing(bench, monkeypatch, tmp_path,
                                       "--models", TE3, "--cost-cap", "0.000001",
                                       "--cache", str(tmp_path / "cache")])
     assert clean_bench.main() == 2
-    assert Fake.sent == [] and "exceeds --cost-cap" in capsys.readouterr().err
+    assert Fake.sent == [] and "exceeds --cost-cap $0.000001" in capsys.readouterr().err
 
 
 def test_the_script_measures_this_checkout_s_nrag(tmp_path):
