@@ -23,7 +23,10 @@ Flags:
                             English-only models (bench_common.LANGS) skip miracl-th.
     --verdict-models M ...  embedders the verdicts judge (default: --models)
     --datasets / --levels   scifact nfcorpus fiqa miracl-th / light medium heavy
-    --doc-noise LEVEL       none | light | heavy: messy documents (benchmarks/doc_noiser.py)
+    --doc-noise LEVEL       none | light | heavy: messy documents (benchmarks/doc_noiser.py).
+                            One fixed noise draw per document: across 4 draws, heavy noise on
+                            scifact moved bm25 by ~0.01 and tfidf by ~0.02 nDCG@10, so gaps
+                            under ~0.01 between doc variants are not resolved by one run
     --doc-proc PROC         none | clean_document | normalize_markup, applied to every document
                             (after --doc-noise) before indexing or embedding
     --judge-doc-variant     verdicts judge this run's doc variant (default: the plain corpus)
