@@ -32,7 +32,8 @@ Flags:
     --conv-arms             E3 (implies --conv): on every TopiOCQA turn after the first, seven
                             query constructions (history_arms: none, trigger = rule 5, prev, all,
                             first_prev, oracle, pronoun), scored overall and split into
-                            same-topic vs topic-switch turns by the dataset's Topic field
+                            same-topic vs topic-switch turns by topic (bench_common.
+                            load_topiocqa_topics: Topic, else the gold passage's title topic)
     --doc-noise LEVEL       none | light | heavy: messy documents (benchmarks/doc_noiser.py).
                             One fixed noise draw per document: across 4 draws, heavy noise on
                             scifact moved bm25 by ~0.01 and tfidf by ~0.02 nDCG@10, so gaps
@@ -320,8 +321,8 @@ def _render_variant(rows: list[dict], judged, judge: bool, perq: dict) -> list[s
         n, same, switch = r["n_queries"], r["split"]["same"]["n"], r["split"]["switch"]["n"]
         out += ["### History arms (E3, TopiOCQA turns after the first)", "",
                 f"n = {n} (same topic {same}, switch {switch}): a turn is same-topic when its "
-                "Topic field equals the previous turn's, compared as is (UNANSWERABLE turns have "
-                "an empty Topic).", "",
+                "topic equals the previous turn's (the Topic field; on UNANSWERABLE turns, where it "
+                "is empty, the topic in the gold passage's title).", "",
                 "| embedder | arm | nDCG@10 | same | switch | MRR | same | switch "
                 "| R@100 | same | switch | nDCG@10 − none (95% CI) |", "|---|---|" + "---:|" * 10]
         for e, a in sorted(e3, key=lambda k: (k[0], E3_ARMS.index(k[1]))):

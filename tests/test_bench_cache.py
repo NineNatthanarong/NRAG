@@ -367,7 +367,10 @@ def test_topiocqa_topics_cover_every_dev_turn(tmp_path):
     f.parent.mkdir(parents=True)
     turns = [{"Conversation_no": 1, "Turn_no": 1, "Topic": "Dunkirk"},
              {"Conversation_no": 1, "Turn_no": 2, "Topic": "", "Gold_passage": {}},
-             {"Conversation_no": 2, "Turn_no": 1, "Topic": "Nolan"}]
+             {"Conversation_no": 2, "Turn_no": 1, "Topic": "Nolan"},
+             # UNANSWERABLE: no Topic, but its gold passage's title names the topic
+             {"Conversation_no": 2, "Turn_no": 2, "Topic": "",
+              "Gold_passage": {"title": "Nolan [SEP] Early life"}}]
     f.write_text("\n".join(json.dumps(t) for t in turns))
     assert bench_common.load_topiocqa_topics(str(tmp_path)) == {
-        "1_1": "Dunkirk", "1_2": "", "2_1": "Nolan"}
+        "1_1": "Dunkirk", "1_2": "", "2_1": "Nolan", "2_2": "Nolan"}

@@ -539,10 +539,13 @@ def load_topiocqa(data_dir: str = "datasets", n_corpus: int = 20_000,
 
 
 def load_topiocqa_topics(data_dir: str = "datasets") -> Dict[str, str]:
-    """The ``Topic`` of every TopiOCQA dev turn, keyed like ``load_topiocqa``'s turns
-    ("{Conversation_no}_{Turn_no}"), so a turn's previous turn is always there. The field
-    is empty on the 174 UNANSWERABLE turns."""
+    """The topic of every TopiOCQA dev turn, keyed like ``load_topiocqa``'s turns
+    ("{Conversation_no}_{Turn_no}"), so a turn's previous turn is always there. ``Topic``
+    is empty on the 174 UNANSWERABLE turns; their gold passage's title ("<topic> [SEP]
+    <section>") still names it, and equals ``Topic`` on every answerable dev turn."""
     path = _hf_file("McGill-NLP/TopiOCQA", "data/topiocqa_valid.jsonl", data_dir)
     with open(path, encoding="utf-8") as fh:
-        return {f"{t['Conversation_no']}_{t['Turn_no']}": str(t.get("Topic") or "")
+        return {f"{t['Conversation_no']}_{t['Turn_no']}": str(
+                    t.get("Topic") or (t.get("Gold_passage") or {}).get("title", "")
+                    .split(" [SEP] ")[0])
                 for t in map(json.loads, fh)}
