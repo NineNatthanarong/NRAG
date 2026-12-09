@@ -6,9 +6,12 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 
 from . import rules
+
+_HAS_WORD = re.compile(r"\w")
 
 
 def _require_str(text: object, fn: str) -> None:
@@ -24,7 +27,13 @@ class Cleaner:
 
     def __call__(self, text: str, history: Sequence[str] | None = None) -> str:
         _require_str(text, "clean")
-        return rules.normalize(text)
+        base = rules.normalize(text)
+        if not base:
+            return ""
+        out = rules.strip_filler(rules.strip_markup(base))
+        if not _HAS_WORD.search(out):  # all filler: keep the message rather than return nothing
+            out = base
+        return out
 
 
 _DEFAULT = Cleaner()

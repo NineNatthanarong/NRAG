@@ -1,3 +1,59 @@
-"""Word lists used by :mod:`nrag.rules`. Plain tuples: no data files, nothing to load."""
+"""Word lists used by :mod:`nrag.rules`. Plain tuples: no data files, nothing to load.
+
+Each list only says *what* filler looks like; *where* it may be removed (message start,
+message end, after punctuation, never inside a word) is decided by the regexes in rules.py.
+"""
 
 from __future__ import annotations
+
+# --- English ---------------------------------------------------------------------------
+# Removed only at the very start, and only when followed by punctuation or the end.
+EN_GREETINGS = (
+    "hi", "hello", "hey", "hiya", "howdy", "greetings",
+    "good morning", "good afternoon", "good evening", "good day",
+)
+# Optional words that may follow a greeting before the punctuation ("hi there,").
+EN_GREETING_TAILS = ("there", "team", "all", "everyone", "folks", "support")
+
+# Removed at the start. Entries ending in ":" go with whatever follows; the others only
+# when the next word starts a question or a noun phrase (see rules._EN_PREAMBLE).
+EN_PREAMBLES = (
+    "can you tell me", "could you tell me", "can you please tell me",
+    "could you please tell me", "would you tell me", "please tell me",
+    "i was wondering", "i would like to know", "i'd like to know", "i want to know",
+    "i wanted to ask", "i would like to ask", "i'd like to ask",
+    "quick question:", "i have a question:", "question:",
+)
+# Words that may follow a non-colon preamble for it to be removed.
+EN_PREAMBLE_NEXT = (
+    "how", "what", "why", "when", "where", "which", "who", "whom", "whose", "if",
+    "whether", "about", "the", "my", "our", "your", "a", "an", "is", "are", "can", "do",
+    "does",
+)
+
+# Removed only at the very end, and only after sentence punctuation (". Thanks!").
+EN_THANKS = (
+    "thanks", "thank you", "thanks a lot", "thank you so much", "thank you very much",
+    "thanks in advance", "thank you in advance", "thanks again", "many thanks",
+    "much appreciated", "appreciate it", "thx", "ty", "cheers",
+)
+
+# --- Thai ------------------------------------------------------------------------------
+# Polite particles: removed at the end of the message or of a clause (before whitespace or
+# punctuation), never right after a leading vowel (เ แ โ ใ ไ: เจ้า is a word, not จ้า).
+# The compounds นะคะ / นะครับ are deliberately absent: matching them would eat the นะ of
+# ชนะ in "ชนะคะ". Only the final particle goes; a leftover นะ is harmless.
+TH_PARTICLES = ("ครับผม", "ครับ", "ค่ะ", "คะ", "จ้า", "จ้ะ", "ฮะ")
+
+# Removed at the start when followed by a particle or whitespace (not สวัสดีปีใหม่).
+TH_GREETINGS = ("สวัสดี", "หวัดดี")
+
+# Removed at the start, together with an optional softener and particle.
+TH_PREAMBLES = (
+    "รบกวนสอบถาม", "รบกวนขอสอบถาม", "รบกวนถาม", "ขอสอบถาม", "ขอถาม", "อยากสอบถาม",
+    "อยากทราบว่า", "อยากถามว่า",
+)
+TH_SOFTENERS = ("หน่อย", "นิดนึง", "นิดหน่อย", "นะ")
+
+# Removed only at the very end and only after whitespace (not คำขอบคุณ).
+TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบคุณมากๆ", "ขอบคุณล่วงหน้า", "ขอบใจ")
