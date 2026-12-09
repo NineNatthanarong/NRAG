@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from nrag import Cleaner, clean
-from nrag.rules import needs_history
+from nrag.rules import is_ack, needs_history
 
 
 def test_thai_reference():
@@ -77,6 +77,19 @@ def test_bad_history_rejected(bad):
 )
 def test_needs_history(text, expected):
     assert needs_history(text) is expected
+
+
+@pytest.mark.parametrize("text", ["555 โอเค", "ok thanks", "OK Thanks!", "ok thank you", "okay thanks.",
+                                  "ok thanks again", "5555", "555 lol", "55555 lol", "555ok", "ok555",
+                                  "555 ขอบคุณ", "haha 555"])
+def test_is_ack(text):
+    assert is_ack(text)
+
+
+@pytest.mark.parametrize("text", ["55", "555 so funny", "5555 baht", "5000", "the price is 555",
+                                  "ok thanksgiving", "took", "okay thanks x"])
+def test_is_not_ack(text):
+    assert not is_ack(text)
 
 
 @pytest.mark.parametrize(
