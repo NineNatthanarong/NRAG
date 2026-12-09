@@ -75,6 +75,22 @@ def test_any_mapping_is_a_glossary():
     assert clean("what is our sla?", glossary={}) == "what is our sla?"
 
 
+@pytest.mark.parametrize("glossary,text", [
+    ({"API": "application programming interface"}, "AP\u0130 nedir?"),
+    ({"API": "application programming interface"}, "ap\u0131 key nerede?"),
+    ({"MI": "myocardial infarction"}, "normal m\u0131?"),
+    ({"k\u0131sa": "short"}, "KISA yol"),
+])
+def test_turkish_dotted_i_is_left_alone(glossary, text):
+    """re's IGNORECASE matches Turkish dotted/dotless I to i, casefold() does not: no crash."""
+    assert Cleaner(glossary)(text) == clean(text)
+
+
+def test_turkish_dotted_i_in_history():
+    c = Cleaner({"API": "application programming interface"})
+    assert c("what about it?", history=["AP\u0130 nedir?"]) == "AP\u0130 nedir? what about it?"
+
+
 def test_noiser_overlap_under_half():
     """At most half of the benchmark's noise templates may be ones clean() removes entirely.
 

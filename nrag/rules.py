@@ -429,7 +429,9 @@ def make_glossary(glossary) -> Callable[[str], str]:
 
         def repl(m: re.Match) -> str:
             hit = m.group(0)
-            full = table.get(hit) or table[hit.casefold()]
+            full = table.get(hit) or table.get(hit.casefold())
+            if full is None:  # (?i) matches Turkish dotted/dotless I to i, casefold() does not: leave it
+                return hit
             if full not in present:
                 present[full] = full.casefold() in folded
             return hit if present[full] else f"{hit} ({full})"
