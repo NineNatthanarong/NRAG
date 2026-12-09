@@ -126,7 +126,7 @@ def test_is_ack(text):
                                   "oh and do you ship to Japan?", "I see an error 403 on checkout", "OH", "Nice",
                                   "right", "hmm is the XM5 waterproof", "awesome mix vol 2 vinyl", "Oh Canada lyrics",
                                   "That helps but what about refunds?", "Thanks for the info about the gold card",
-                                  "no problem with the delivery but the box was damaged", "Bye Bye Bye",
+                                  "no problem with the delivery but the box was damaged", "Bye Bye Bye", "WoW",
                                   "ใช่ไหม", "ตกลงราคาเท่าไหร่", "ได้เลยไหม", "เลย", "ค่าส่ง", "ไร้ค่า", "คับ",
                                   "ไม่ได้", "ไม่เป็นไรใช่ไหม", "อืมแพงไป", "ฮ่าๆ แพงจัง", "ฮานะ", "ฮาร์ดดิสก์",
                                   "คะแนน", "จ้าง", "ครับผมร่วง", "ดีๆ", "เข้าใจผิด", "เคลมประกัน", "ดีเลย์ไหม",

@@ -91,13 +91,13 @@ TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบค�
 
 # --- History carry-over (rule 5) ----------------------------------------------------------
 # A previous turn made only of these (after rules 1-3) carries nothing into the next one.
-# Only words that cannot be a turn's content: not oh (OH, Ohio), nice (Nice), right, bye,
+# Only words that cannot be a turn's content: not oh (OH, Ohio), wow (WoW), nice (Nice), right, bye,
 # ดี, เลย (Loei), ฮา, คับ. A phrase whose two halves are both here ("awesome thanks") is
 # left to its halves (see rules._ACK_PIECES).
 ACKS = ("ok", "okay", "k", "kk", "got it", "cool", "great", "sure", "yes", "yep", "yeah", "no",
         "nope", "alright", "fine", "noted", "understood", "perfect", "lol", "haha", "hahaha",
         "i see", "oh i see", "ah i see", "oh ok", "oh okay", "ah ok", "ah okay", "hmm", "hmmm",
-        "makes sense", "that makes sense", "sounds good", "sounds great", "awesome", "wow", "gotcha",
+        "makes sense", "that makes sense", "sounds good", "sounds great", "awesome", "gotcha",
         "all right", "i understand", "good to know", "that helps", "that helped", "very helpful",
         "fair enough", "no problem", "no worries", "sure thing", "will do", "yes please",
         "thx a lot", "thanks a ton", "thanks for the info", "thanks for the information",
