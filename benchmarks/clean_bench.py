@@ -20,6 +20,7 @@ The API key is read from OPENROUTER_API_KEY only — never from argv or files.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -32,11 +33,12 @@ from bench_common import (
     MODELS,
     dense_run,
     embed_all,
+    embed_texts,
     load_beir_stdlib,
     load_miracl_th,
     load_topiocqa,
 )
-from gates import conv_verdict, phase0_verdict, phase2_verdict
+from gates import CLEAN_ARMS, build_cells, conv_verdict, latest_cleaner, verdict_lines
 from noiser import noise
 
 HERE = Path(__file__).resolve().parent
@@ -45,8 +47,7 @@ RESULTS_MD = HERE / "clean_results.md"
 DATASETS = ("scifact", "nfcorpus", "fiqa", "miracl-th")
 LEVELS = ("light", "medium", "heavy")
 GATE_LEVEL = "medium"
-ARMS_BY_LEVEL = ("noisy", "clean_noisy")   # depend on the noise level
-ARMS_FLAT = ("raw", "clean_raw")           # stored with level=None
+EXPECTED = {(d, short) for d in DATASETS for _, short in MODELS}  # cells a verdict needs
 
 
 def lang_of(dataset: str) -> str:
@@ -70,25 +71,19 @@ def load(dataset: str, data_dir: str, limit_docs: int | None, limit_queries: int
     return corpus, queries, qrels
 
 
+def cleaner_fingerprint() -> str:
+    """Hash of the rule sources, stored on every clean-arm row (see gates.build_cells)."""
+    import nrag.cleaner
+
+    src = Path(nrag.cleaner.__file__).parent
+    h = hashlib.sha256()
+    for name in ("cleaner.py", "rules.py", "lexicon.py"):
+        h.update((src / name).read_bytes())
+    return h.hexdigest()[:12]
+
+
 def doc_text(doc: dict) -> str:
     return f"{doc.get('title', '')} {doc.get('text', '')}".strip()
-
-
-def build_cells(rows: list[dict], level: str) -> list[dict]:
-    """Latest nDCG@10 per (dataset, embedder, arm) at ``level`` -> gate cells."""
-    acc: dict[tuple[str, str], dict] = {}
-    for r in rows:
-        arm = r["arm"]
-        if arm in ARMS_BY_LEVEL and r.get("level") != level:
-            continue
-        if arm in ARMS_FLAT and r.get("level") not in (None, level):
-            continue
-        if arm not in ARMS_BY_LEVEL + ARMS_FLAT:
-            continue
-        c = acc.setdefault((r["dataset"], r["embedder"]),
-                           {"dataset": r["dataset"], "embedder": r["embedder"], "lang": r["lang"]})
-        c[arm] = r["metrics"]["ndcg@10"]
-    return [c for c in acc.values() if "raw" in c and "noisy" in c]
 
 
 def _fmt(v) -> str:
@@ -116,13 +111,11 @@ def render_md(rows: list[dict]) -> str:
                        f"{_fmt(c.get('clean_raw'))} | {gap:+.4f} | "
                        f"{'—' if rec is None else f'{rec:.0%}'} |")
         if level == GATE_LEVEL:
-            out += ["", f"**Phase 0 verdict:** `{phase0_verdict(cells)}`"]
-            if all("clean_noisy" in c and "clean_raw" in c for c in cells):
-                verdict, reasons = phase2_verdict(cells)
-                out.append(f"**Phase 2 verdict:** `{verdict}`")
-                out += [f"- {r}" for r in reasons]
+            out += ["", *verdict_lines(cells, EXPECTED)]
         out.append("")
     conv = [r for r in rows if r.get("dataset") == "topiocqa"]
+    newest = latest_cleaner(conv)
+    conv = [r for r in conv if r["arm"] not in CLEAN_ARMS or r.get("cleaner") == newest]
     if conv:
         latest = {(r["embedder"], r["arm"]): r["metrics"]["ndcg@10"] for r in conv}
         embs = sorted({e for e, _ in latest})
@@ -135,8 +128,11 @@ def render_md(rows: list[dict]) -> str:
                        f"{_fmt(latest.get((e, 'clean_hist')))} |")
         w = {e: latest[(e, "clean_hist")] for e in embs if (e, "clean_hist") in latest}
         wo = {e: latest[(e, "clean_nohist")] for e in embs if (e, "clean_nohist") in latest}
-        if w and w.keys() == wo.keys():
+        need = {short for _, short in MODELS}
+        if need <= w.keys() and need <= wo.keys():
             out += ["", f"**Rule 5 verdict:** `{'keep' if conv_verdict(w, wo) else 'drop'}`"]
+        else:
+            out += ["", f"**Rule 5 verdict:** incomplete, needs {', '.join(sorted(need))}"]
         out.append("")
     return "\n".join(out)
 
@@ -157,8 +153,8 @@ def main() -> int:
     ap.add_argument("--limit-docs", type=int, default=None)
     ap.add_argument("--limit-queries", type=int, default=None)
     ap.add_argument("--conv", action="store_true", help="TopiOCQA history arm (phase 2)")
-    ap.add_argument("--data-dir", default="datasets")
-    ap.add_argument("--cache", default=".bench_cache")
+    ap.add_argument("--data-dir", default=str(HERE.parent / "datasets"))
+    ap.add_argument("--cache", default=str(HERE.parent / ".bench_cache"))
     ap.add_argument("--cost-cap", type=float, default=COST_CAP_USD)
     args = ap.parse_args()
 
@@ -170,21 +166,23 @@ def main() -> int:
     if args.conv and args.phase != 2:
         ap.error("--conv needs --phase 2 (it measures clean() with and without history)")
 
-    cleaner = None
+    cleaner = fingerprint = None
     if args.phase == 2:
         from nrag.cleaner import Cleaner  # lazy: phase 0 must not depend on nrag
 
-        cleaner = Cleaner()
+        cleaner, fingerprint = Cleaner(), cleaner_fingerprint()
 
     names = dict(MODELS)
     cache = Path(args.cache)
-    limit_tag = (f"_d{args.limit_docs}" if args.limit_docs else "") + \
-                (f"_q{args.limit_queries}" if args.limit_queries else "")
+    doc_tag = f"_d{args.limit_docs}" if args.limit_docs else ""  # the corpus only depends on this
+    limit_tag = doc_tag + (f"_q{args.limit_queries}" if args.limit_queries else "")
     today = time.strftime("%Y-%m-%d")
     spent = 0.0
     new_rows: list[dict] = []
 
     def emit(row: dict) -> None:
+        if row["arm"] in CLEAN_ARMS:
+            row["cleaner"] = fingerprint
         new_rows.append(row)
         with RESULTS_JSONL.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -197,26 +195,30 @@ def main() -> int:
         corpus, queries, qrels = load(dataset, args.data_dir, args.limit_docs, args.limit_queries)
         doc_ids = list(corpus)
         qids = list(queries)
+        # Order matters for the text-keyed reuse in embed_texts: raw and noisy arms first, so
+        # their cached matrices are identical in Phase 0 and Phase 2.
         arms: list[tuple[str, str | None, list[str]]] = [("raw", None, [queries[q] for q in qids])]
         for level in args.levels:
-            noisy = [noise(queries[q], level, lang, random.Random(f"{dataset}:{q}:{level}"))
-                     for q in qids]
-            arms.append(("noisy", level, noisy))
-            if cleaner is not None:
-                arms.append(("clean_noisy", level, [cleaner(t) for t in noisy]))
+            arms.append(("noisy", level, [noise(queries[q], level, lang,
+                                                random.Random(f"{dataset}:{q}:{level}"))
+                                          for q in qids]))
         if cleaner is not None:
+            arms += [("clean_noisy", level, [cleaner(t) for t in texts])
+                     for arm, level, texts in list(arms) if arm == "noisy"]
             arms.append(("clean_raw", None, [cleaner(queries[q]) for q in qids]))
 
         for model in args.models:
             emb_c, meta = embed_all(model, [doc_text(corpus[d]) for d in doc_ids], key=key,
-                                    cache=cache, dataset=dataset, kind=f"corpus{limit_tag}",
+                                    cache=cache, dataset=dataset, kind=f"corpus{doc_tag}",
                                     cost_cap=args.cost_cap - spent)
             spent += meta["fresh_cost"]
+            known: dict = {}  # text -> vector: identical strings get identical vectors
             for arm, level, texts in arms:
                 kind = f"q_{arm}{'_' + level if level else ''}{limit_tag}"
-                emb_q, meta = embed_all(model, texts, key=key, cache=cache, dataset=dataset,
-                                        kind=kind, cost_cap=args.cost_cap - spent)
-                spent += meta["fresh_cost"]
+                emb_q, fresh = embed_texts(model, texts, known, key=key, cache=cache,
+                                           dataset=dataset, kind=kind,
+                                           cost_cap=args.cost_cap - spent)
+                spent += fresh
                 emit({"phase": args.phase, "dataset": dataset, "lang": lang,
                       "embedder": names.get(model, model), "model": model, "level": level,
                       "arm": arm, "n_queries": len(qids), "n_docs": len(doc_ids),
@@ -238,11 +240,12 @@ def main() -> int:
                                     cache=cache, dataset="topiocqa", kind="corpus",
                                     cost_cap=args.cost_cap - spent)
             spent += meta["fresh_cost"]
+            known = {}
             for arm, texts in conv_arms:
-                emb_q, meta = embed_all(model, texts, key=key, cache=cache, dataset="topiocqa",
-                                        kind=f"q_{arm}_n{len(qids)}",
-                                        cost_cap=args.cost_cap - spent)
-                spent += meta["fresh_cost"]
+                emb_q, fresh = embed_texts(model, texts, known, key=key, cache=cache,
+                                           dataset="topiocqa", kind=f"q_{arm}_n{len(qids)}",
+                                           cost_cap=args.cost_cap - spent)
+                spent += fresh
                 emit({"phase": 2, "dataset": "topiocqa", "lang": "en",
                       "embedder": names.get(model, model), "model": model, "level": None,
                       "arm": arm, "n_queries": len(qids), "n_docs": len(doc_ids),
@@ -252,12 +255,12 @@ def main() -> int:
     # limited smoke runs never feed the report or the gates
     rows = [r for r in read_rows() if not r.get("limited")]
     RESULTS_MD.write_text(render_md(rows), encoding="utf-8")
-    cells = build_cells([r for r in new_rows if not r.get("limited")], GATE_LEVEL)
     print(f"\nspent this run: ~${spent:.4f}", file=sys.stderr)
-    if cells:
-        print(f"phase 0 verdict (medium): {phase0_verdict(cells)}")
-        if args.phase == 2:
-            print("phase 2 verdict (medium): {} {}".format(*phase2_verdict(cells)))
+    if any(r.get("limited") for r in new_rows):
+        print("limited (smoke) run: rows are excluded from the report and the gates")
+    # judged on every non-limited row so far, the same source as the report
+    for line in verdict_lines(build_cells(rows, GATE_LEVEL), EXPECTED):
+        print(line.replace("**", "").replace("`", ""))
     print(f"wrote {RESULTS_MD}")
     return 0
 

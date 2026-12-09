@@ -12,6 +12,10 @@ MIN_RECOVERY = 0.5    # clean(noisy) must win back at least half the gap
 MAX_HARM = 0.002      # clean(raw) may cost at most this much
 EPS = 1e-9            # float slack so a boundary value counts as on the boundary
 
+ARMS_BY_LEVEL = ("noisy", "clean_noisy")   # depend on the noise level
+ARMS_FLAT = ("raw", "clean_raw")           # stored with level=None
+CLEAN_ARMS = ("clean_noisy", "clean_raw", "clean_nohist", "clean_hist")
+
 
 def _gap(c: dict) -> float:
     return c["raw"] - c["noisy"]
@@ -51,3 +55,52 @@ def conv_verdict(with_hist: dict[str, float], without_hist: dict[str, float]) ->
     """History carry-over pays off: +0.01 nDCG@10 or more on every embedder."""
     return bool(with_hist) and all(
         with_hist[e] >= without_hist[e] + MIN_GAP - EPS for e in without_hist)
+
+
+def latest_cleaner(rows: list[dict]) -> str | None:
+    """Fingerprint of the cleaner behind the newest clean-arm row (None if there is none)."""
+    return next((r.get("cleaner") for r in reversed(rows) if r["arm"] in CLEAN_ARMS), None)
+
+
+def build_cells(rows: list[dict], level: str) -> list[dict]:
+    """Latest nDCG@10 per (dataset, embedder, arm) at ``level`` -> gate cells.
+
+    Clean arms count only when the newest cleaner produced them (``row["cleaner"]``), so a
+    verdict never mixes scores from two versions of the rules.
+    """
+    newest = latest_cleaner(rows)
+    acc: dict[tuple[str, str], dict] = {}
+    for r in rows:
+        arm = r["arm"]
+        if arm in CLEAN_ARMS and r.get("cleaner") != newest:
+            continue
+        if arm in ARMS_BY_LEVEL and r.get("level") != level:
+            continue
+        if arm in ARMS_FLAT and r.get("level") not in (None, level):
+            continue
+        if arm not in ARMS_BY_LEVEL + ARMS_FLAT:
+            continue
+        c = acc.setdefault((r["dataset"], r["embedder"]),
+                           {"dataset": r["dataset"], "embedder": r["embedder"], "lang": r["lang"]})
+        c[arm] = r["metrics"]["ndcg@10"]
+    return [c for c in acc.values() if "raw" in c and "noisy" in c]
+
+
+def verdict_lines(cells: list[dict], expected: set[tuple[str, str]]) -> list[str]:
+    """Markdown verdict lines. Says "incomplete" instead of judging while an expected
+    (dataset, embedder) cell, or in Phase 2 a cell's clean arms, is missing."""
+    have = {(c["dataset"], c["embedder"]) for c in cells}
+    gone = sorted(f"{d}/{e}" for d, e in expected - have)
+    if gone:
+        return [f"**Verdict:** incomplete, missing {', '.join(gone)}"]
+    lines = [f"**Phase 0 verdict:** `{phase0_verdict(cells)}`"]
+    if any("clean_noisy" in c or "clean_raw" in c for c in cells):
+        bare = sorted(_name(c) for c in cells if not ("clean_noisy" in c and "clean_raw" in c))
+        if bare:
+            lines.append("**Phase 2 verdict:** incomplete, no clean arms from the newest cleaner "
+                         f"for {', '.join(bare)}")
+        else:
+            verdict, reasons = phase2_verdict(cells)
+            lines.append(f"**Phase 2 verdict:** `{verdict}`")
+            lines += [f"- {r}" for r in reasons]
+    return lines

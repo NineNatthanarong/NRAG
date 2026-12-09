@@ -14,6 +14,7 @@ import io
 import json
 import os
 import random
+import re
 import sys
 import time
 import urllib.request
@@ -33,7 +34,8 @@ METRICS = ("ndcg@10", "recall@10", "recall@100", "mrr")
 API_URL = "https://openrouter.ai/api/v1/embeddings"
 MAX_DOC_CHARS = 6000          # truncation guard (≈1500 tokens; both models have ≥8k ctx)
 BATCH = 128
-MAX_RETRIES = 6
+MAX_RETRIES = 10
+RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}  # anything else: fail fast
 COST_CAP_USD = 5.0
 BEIR_URL = "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/{name}.zip"
 
@@ -57,6 +59,29 @@ def _sha(texts: list[str]) -> str:
 
 
 # ------------------------------------------------------------------ OpenRouter client
+def _shards(cdir: Path, kind: str) -> list[tuple[int, Path]]:
+    """This kind's own shard files (shard_<kind>_<N>.npy), never another kind's: the
+    smoke kind corpus_d200 must not leak into kind corpus."""
+    pat = re.compile(rf"shard_{re.escape(kind)}_(\d+)\.npy")
+    return sorted((int(m.group(1)), p) for p in cdir.glob("shard_*.npy")
+                  if (m := pat.fullmatch(p.name)))
+
+
+def _retry_after(value: str | None) -> float:
+    """Seconds from a Retry-After header (delta-seconds or HTTP date), clamped to 0..60."""
+    if not value:
+        return 0.0
+    try:
+        secs = float(value)
+    except ValueError:
+        from email.utils import parsedate_to_datetime
+        try:
+            secs = parsedate_to_datetime(value).timestamp() - time.time()
+        except (TypeError, ValueError):
+            return 0.0
+    return min(60.0, max(0.0, secs))
+
+
 def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
               dataset: str, cost_cap: float, kind: str = "corpus",
               batch: int = BATCH) -> tuple[np.ndarray, dict]:
@@ -83,6 +108,9 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                   f"${m['cost']:.4f} spent previously", file=sys.stderr)
             return np.load(npy), {**m, "fresh_cost": 0.0}
 
+    # A final matrix that is not for these texts must never be served later: if this run
+    # is interrupted after its first batch rewrites the meta, the old matrix would match it.
+    npy.unlink(missing_ok=True)
     cdir.mkdir(parents=True, exist_ok=True)
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     n_batches = (len(texts) + batch - 1) // batch
@@ -97,8 +125,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
         m = json.loads(meta.read_text())
         if m.get("n") == len(texts) and m.get("texts_sha") == sha:
             cost, tokens = m["cost"], m["tokens"]
-            for p in sorted(cdir.glob(f"shard_{kind}_*.npy")):
-                idx = int(p.stem.rsplit("_", 1)[1])
+            for idx, p in _shards(cdir, kind):
                 arr = np.load(p)
                 shards[idx] = arr
                 n_done += len(arr)
@@ -106,7 +133,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
             print(f"  [resume] {model} / {dataset} [{kind}]: {n_done}/{len(texts)} vectors cached, "
                   f"${cost:.4f} already spent", file=sys.stderr)
         else:  # stale shards from different texts must not be mixed in
-            for p in cdir.glob(f"shard_{kind}_*.npy"):
+            for _, p in _shards(cdir, kind):
                 p.unlink()
 
     prior_cost = cost  # spent by earlier, interrupted runs of this same matrix
@@ -130,36 +157,44 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 except httpx.HTTPError as e:
                     r = None
                     last = e
-                if r is not None and r.status_code == 200:
-                    d = r.json()
-                    rows = [x["embedding"] for x in d["data"]]
-                    if dim is None:
-                        dim = len(rows[0])
-                    if len(rows) != len(chunk) or any(len(x) != dim for x in rows):
-                        raise RuntimeError(f"bad embedding batch from {model}: "
-                                           f"{len(rows)} rows for {len(chunk)} inputs")
-                    shards[idx] = np.asarray(rows, dtype=np.float32)
-                    np.save(cdir / f"shard_{kind}_{idx:03d}.npy", shards[idx])
-                    u = d.get("usage") or {}
-                    cost += float(u.get("cost") or 0.0)
-                    tokens += int(u.get("prompt_tokens") or 0)
-                    n_done += len(rows)
-                    m = {"model": model, "dataset": dataset, "kind": kind, "n": len(texts),
-                         "dim": dim, "cost": cost, "tokens": tokens,
-                         "texts_sha": sha, "done": n_done,
-                         "date": time.strftime("%Y-%m-%d")}
-                    meta.write_text(json.dumps(m, indent=2))
-                    break
-                last = r.status_code if r is not None else last
                 body = ""
                 if r is not None:
                     try:
                         body = r.text[:200].replace("\n", " ")
                     except Exception:
                         body = ""
-                wait = min(30.0, 1.5 ** attempt * (0.5 + 0.5 * random.random()))
+                if r is not None and r.status_code == 200:
+                    try:
+                        d = r.json()
+                        rows = [x["embedding"] for x in d["data"]]
+                    except (ValueError, KeyError, TypeError) as e:  # a 200 without vectors
+                        last = f"malformed 200 ({e!r})"
+                    else:
+                        if dim is None:
+                            dim = len(rows[0])
+                        if len(rows) != len(chunk) or any(len(x) != dim for x in rows):
+                            raise RuntimeError(f"bad embedding batch from {model}: "
+                                               f"{len(rows)} rows for {len(chunk)} inputs")
+                        shards[idx] = np.asarray(rows, dtype=np.float32)
+                        np.save(cdir / f"shard_{kind}_{idx:03d}.npy", shards[idx])
+                        u = d.get("usage") or {}
+                        cost += float(u.get("cost") or 0.0)
+                        tokens += int(u.get("prompt_tokens") or 0)
+                        n_done += len(rows)
+                        m = {"model": model, "dataset": dataset, "kind": kind, "n": len(texts),
+                             "dim": dim, "cost": cost, "tokens": tokens,
+                             "texts_sha": sha, "done": n_done,
+                             "date": time.strftime("%Y-%m-%d")}
+                        meta.write_text(json.dumps(m, indent=2))
+                        break
+                elif r is not None and r.status_code not in RETRY_STATUS:
+                    raise RuntimeError(f"embedding request rejected for {model}: "
+                                       f"HTTP {r.status_code}: {body}")
+                elif r is not None:
+                    last = r.status_code
+                wait = min(60.0, 1.5 ** attempt * (0.5 + 0.5 * random.random()))
                 if r is not None and r.status_code == 429:
-                    wait = max(wait, float(r.headers.get("retry-after", wait)))
+                    wait = max(wait, _retry_after(r.headers.get("retry-after")))
                 print(f"  [retry {attempt}/{MAX_RETRIES}] {model} {last}: {body} — wait {wait:.1f}s",
                       file=sys.stderr)
                 time.sleep(wait)
@@ -168,21 +203,42 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
             if n_done % (batch * 25) == 0:
                 print(f"  {model} / {dataset}: {n_done}/{len(texts)} "
                       f"(~${cost:.3f})", file=sys.stderr)
-            if cost > cost_cap:
-                raise RuntimeError(f"cost cap ${cost_cap:.2f} exceeded (spent ${cost:.3f}); aborting. "
+            if cost - prior_cost > cost_cap:  # the cap is this run's budget, not the matrix's
+                raise RuntimeError(f"cost cap ${cost_cap:.2f} exceeded (spent "
+                                   f"${cost - prior_cost:.3f} this run); aborting. "
                                    f"Rerun to resume from cache.")
     finally:
         client.close()
 
     mat = np.concatenate([shards[i] for i in range(n_batches)], axis=0)
+    if mat.shape[0] != len(texts):
+        raise RuntimeError(f"{kind}: assembled {mat.shape[0]} vectors for {len(texts)} texts")
     m = {"model": model, "dataset": dataset, "kind": kind, "n": len(texts), "dim": dim,
          "cost": cost, "tokens": tokens, "texts_sha": sha, "done": len(texts),
          "date": time.strftime("%Y-%m-%d")}
     np.save(npy, mat)
-    for p in cdir.glob(f"shard_{kind}_*.npy"):
+    for _, p in _shards(cdir, kind):
         p.unlink()
     meta.write_text(json.dumps(m, indent=2))
     return mat, {**m, "fresh_cost": cost - prior_cost}
+
+
+def embed_texts(model: str, texts: list[str], known: dict, *, key: str, cache: Path,
+                dataset: str, kind: str, cost_cap: float) -> tuple[np.ndarray, float]:
+    """Vectors for ``texts``, reusing ``known`` (text -> vector) for strings seen before.
+
+    An arm that leaves a query unchanged thus scores it with the very same vector as the raw
+    arm: no call-to-call API jitter inside the 0.002 harm gate, and no paying twice. Only new
+    unique strings are embedded (cached under ``kind``). Returns (matrix, fresh cost).
+    """
+    new = sorted({t for t in texts if t not in known})
+    fresh = 0.0
+    if new:
+        mat, meta = embed_all(model, new, key=key, cache=cache, dataset=dataset, kind=kind,
+                              cost_cap=cost_cap)
+        known.update(zip(new, mat, strict=True))
+        fresh = meta["fresh_cost"]
+    return np.stack([known[t] for t in texts]), fresh
 
 
 def dense_run(emb_corpus: np.ndarray, emb_queries: np.ndarray,

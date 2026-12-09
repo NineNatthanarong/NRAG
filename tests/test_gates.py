@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 
-from gates import conv_verdict, phase0_verdict, phase2_verdict
+from gates import build_cells, conv_verdict, phase0_verdict, phase2_verdict, verdict_lines
 
 
 def cell(dataset, raw, noisy, lang="en", embedder="te3-small", **kw):
@@ -60,8 +60,6 @@ def test_conv_verdict():
 
 
 def test_build_cells_pairs_arms_per_dataset_and_embedder():
-    from clean_bench import build_cells
-
     rows = [
         {"phase": 2, "dataset": "scifact", "lang": "en", "embedder": "te3-small", "level": "medium",
          "arm": arm, "metrics": {"ndcg@10": v}}
@@ -73,3 +71,48 @@ def test_build_cells_pairs_arms_per_dataset_and_embedder():
     cells = build_cells(rows, "medium")
     assert cells == [{"dataset": "scifact", "embedder": "te3-small", "lang": "en", "raw": 0.7,
                       "noisy": 0.6, "clean_noisy": 0.66, "clean_raw": 0.699}]
+
+
+def _row(dataset, arm, v, level="medium", embedder="te3-small", cleaner=None):
+    r = {"phase": 2, "dataset": dataset, "lang": "en", "embedder": embedder,
+         "level": level if arm in ("noisy", "clean_noisy") else None, "arm": arm,
+         "metrics": {"ndcg@10": v}}
+    if cleaner:
+        r["cleaner"] = cleaner
+    return r
+
+
+def test_build_cells_ignores_clean_arms_from_an_older_cleaner():
+    rows = []
+    for d in ("scifact", "fiqa"):
+        rows += [_row(d, "raw", 0.7), _row(d, "noisy", 0.6),
+                 _row(d, "clean_noisy", 0.62, cleaner="v1"), _row(d, "clean_raw", 0.69, cleaner="v1")]
+    rows += [_row("fiqa", "clean_noisy", 0.66, cleaner="v2"), _row("fiqa", "clean_raw", 0.7, cleaner="v2")]
+    cells = {c["dataset"]: c for c in build_cells(rows, "medium")}
+    assert "clean_noisy" not in cells["scifact"] and "clean_raw" not in cells["scifact"]
+    assert cells["fiqa"]["clean_noisy"] == 0.66 and cells["fiqa"]["clean_raw"] == 0.7
+
+
+EXPECTED = {("scifact", "te3-small"), ("fiqa", "te3-small")}
+
+
+def test_verdict_lines_incomplete_when_a_cell_is_missing():
+    cells = build_cells([_row("scifact", "raw", 0.7), _row("scifact", "noisy", 0.6)], "medium")
+    lines = verdict_lines(cells, EXPECTED)
+    assert len(lines) == 1 and "incomplete" in lines[0] and "fiqa/te3-small" in lines[0]
+
+
+def test_verdict_lines_phase2_needs_clean_arms_everywhere():
+    rows = [_row(d, a, v) for d in ("scifact", "fiqa") for a, v in (("raw", 0.7), ("noisy", 0.6))]
+    rows += [_row("fiqa", "clean_noisy", 0.66, cleaner="v2"), _row("fiqa", "clean_raw", 0.7, cleaner="v2")]
+    lines = verdict_lines(build_cells(rows, "medium"), EXPECTED)
+    assert lines[0] == "**Phase 0 verdict:** `continue`"
+    assert "incomplete" in lines[1] and "scifact/te3-small" in lines[1]
+
+
+def test_verdict_lines_complete():
+    rows = [_row(d, a, v, cleaner="v2" if a.startswith("clean") else None)
+            for d in ("scifact", "fiqa")
+            for a, v in (("raw", 0.7), ("noisy", 0.6), ("clean_noisy", 0.66), ("clean_raw", 0.7))]
+    lines = verdict_lines(build_cells(rows, "medium"), EXPECTED)
+    assert lines == ["**Phase 0 verdict:** `continue`", "**Phase 2 verdict:** `ship`"]
