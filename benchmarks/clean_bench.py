@@ -5,8 +5,8 @@ Phase 2 — does clean() help?      arms: + clean(noisy@level), clean(raw)
 --conv  — does history carry-over help on TopiOCQA? (phase 2 only)
 
 Every cell (dataset x embedder) is scored with nDCG@10 and judged by ``gates``. Embeddings
-are disk-cached in .bench_cache/ (gitignored) keyed by exact texts, so re-runs are free and
-only new arms cost money.
+are disk-cached in .bench_cache/ (gitignored) keyed by exact texts, so re-runs are free (with
+any --levels) and only new arms cost money.
 
 Usage:
     OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 0
@@ -227,8 +227,11 @@ def main() -> int:
                                     cache=cache, dataset=dataset, kind=f"corpus{doc_tag}",
                                     cost_cap=args.cost_cap - spent)
             spent += meta["fresh_cost"]
-            known: dict = {}  # text -> vector: identical strings get identical vectors
+            # text -> vector per level, each seeded with the raw arm's: identical strings share a
+            # vector within a level, and a level's cache never depends on which others ran
+            by_level: dict = {}
             for arm, level, texts in arms:
+                known = by_level.setdefault(level, dict(by_level.get(None, {})))
                 kind = f"q_{arm}{'_' + level if level else ''}{limit_tag}"
                 emb_q, fresh = embed_texts(model, texts, known, key=key, cache=cache,
                                            dataset=dataset, kind=kind,

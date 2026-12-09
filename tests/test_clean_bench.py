@@ -136,3 +136,19 @@ def test_a_partial_conv_run_of_an_unjudged_model_does_not_break_the_report():
     rows += _conv(MISTRAL, full[:2])              # stopped before clean_hist (cap or Ctrl-C)
     md = clean_bench.render_md(rows)
     assert "**Rule 5 verdict:** `keep`" in md and MISTRAL in md   # reported, not judged
+
+
+def _overlapping_noise(q, level, lang, rng):  # light and medium share some noisy strings
+    if level == "light" or (level == "medium" and len(q) % 2):
+        return f"{q} thx"
+    return f"hey {q}" if level == "medium" else f"hey {q} thx!!"
+
+
+def test_changing_levels_never_re_embeds_a_cached_arm(bench, monkeypatch):
+    monkeypatch.setattr(clean_bench, "noise", _overlapping_noise)
+    for phase in ("0", "2"):
+        run = ("--phase", phase, "--datasets", "scifact", "--models", TE3, "--levels")
+        bench(*run, "light", "medium", "heavy")
+        assert bench(*run, "medium") == 0
+        assert bench(*run, "light", "medium", "heavy") == 0
+        assert bench(*run, "heavy", "light") == 0
