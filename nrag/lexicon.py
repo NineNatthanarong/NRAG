@@ -77,8 +77,11 @@ TH_PARTICLES = ("ครับผม", "ครับ", "ค่ะ", "คะ", "�
 # Playful spellings, only right after a greeting, opener or thanks and before a space:
 # alone, ค่า is a word (ค่าส่ง) and คับ means tight.
 TH_PARTICLE_VARIANTS = ("ค่า", "คร้าบ", "ค้าบ", "คับ", "ฮับ", "งับ")
-# Words that end like a particle: the particle rule never cuts them.
-TH_PARTICLE_WORDS = ("โยคะ", "ราคะ", "ยามาฮะ", "แสงจ้า")
+# Words that end like a particle: the particle rule never cuts them. A list, not a rule: as a
+# particle จ้า/ฮะ/คะ follows any word. Each entry also shields its ending after any word that
+# ends like it (นาฮะ keeps the ฮะ of ทำนาฮะ: a miss).
+TH_PARTICLE_WORDS = ("โยคะ", "ราคะ", "โภคะ", "มัคคะ", "ยามาฮะ", "นาฮะ", "ฟาติฮะ",
+                     "แสงจ้า", "แดดจ้า", "สว่างจ้า", "เจิดจ้า")
 
 # Removed at the start when followed by a particle or whitespace (not สวัสดีปีใหม่).
 TH_GREETINGS = ("สวัสดี", "หวัดดี")
