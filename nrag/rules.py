@@ -187,14 +187,28 @@ def _alt(words) -> str:
     return "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
 
 
-# A particle glued to the next Thai letter is only safe for ครับ / ค่ะ: คะ starts คะแนน and
-# จ้า starts จ้าง, so those need a non-Thai character (or the end) after them.
+_NOT_THAI_NEXT = "(?=$|[^\u0e00-\u0e7f])"
+# A particle glued to the next Thai letter is only safe for ครับ / ค่ะ: คะ starts คะแนน, จ้า
+# starts จ้าง, and ผม after ครับ may be hair (สวัสดีครับผมร่วง), so those need a non-Thai
+# character (or the end) after them. A stretched ครับบ needs one too (ครับบริษัท).
 _TH_PART = (
-    f"(?:(?:{_alt(('ครับผม', 'ครับ', 'ค่ะ'))})"
-    f"|(?:{_alt(set(lex.TH_PARTICLES) - {'ครับผม', 'ครับ', 'ค่ะ'})})(?=$|[^\u0e00-\u0e7f]))"
+    f"(?:ครับผม{_NOT_THAI_NEXT}|ครับบ+{_NOT_THAI_NEXT}|ครับ|ค่ะ"
+    f"|(?:{_alt(set(lex.TH_PARTICLES) - {'ครับผม', 'ครับ', 'ค่ะ'})}){_NOT_THAI_NEXT})"
 )
+# ... plus the playful spellings, only where context says they are particles
+_TH_PART_LOOSE = f"(?:{_TH_PART}|(?:{_alt(lex.TH_PARTICLE_VARIANTS)}){_NOT_THAI_NEXT})"
+
+
+def _alt_stretch(words) -> str:
+    """Like _alt, with the last letter repeatable: hi -> hiii, hey -> heyyy."""
+    return "|".join(re.escape(w) + "+" for w in sorted(words, key=len, reverse=True))
+
+
 _EN_GREETING = re.compile(
-    rf"^(?:{_alt(lex.EN_GREETINGS)})(?:\s+(?:{_alt(lex.EN_GREETING_TAILS)}))?\s*(?:[,!.:;]+|$)",
+    rf"^(?:{_alt_stretch(lex.EN_GREETINGS)})(?!\s*,?\s*world\b)"   # "Hello, World!" is a program
+    rf"(?:\s+(?:{_alt(lex.EN_GREETING_TAILS)}))?"
+    rf"(?:\s*[,!.:;]+(?=\s|$)|\s*$|\s+{_TH_PART_LOOSE}(?=\s|$)"     # not hello.py
+    rf"|(?=\s+(?:{_alt(lex.EN_GREETING_NEXT)})\b))",
     re.IGNORECASE,
 )
 _EN_PREAMBLE = re.compile(
@@ -203,16 +217,40 @@ _EN_PREAMBLE = re.compile(
     rf"(?=\s+(?:{_alt(lex.EN_PREAMBLE_NEXT)})\b))",
     re.IGNORECASE,
 )
-_TH_GREETING = re.compile(rf"^(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART}|(?=\s|$))")
+_TH_GREETING = re.compile(rf"^(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART_LOOSE}|(?=\s|$))")
 _TH_PREAMBLE = re.compile(
-    rf"^(?:{_alt(lex.TH_PREAMBLES)})(?:{_alt(lex.TH_SOFTENERS)})*{_TH_PART}?")
-_LEADING = (_EN_GREETING, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
+    rf"^(?:(?:{_alt(lex.TH_PREAMBLES)})(?:{_alt(lex.TH_SOFTENERS)})*{_TH_PART_LOOSE}?"
+    rf"|(?:{_alt(lex.TH_PREAMBLES_SOFT)})"
+    rf"(?:(?:{_alt(lex.TH_SOFTENERS)})+{_TH_PART_LOOSE}?|{_TH_PART_LOOSE})(?=\s|$))")
+# Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
+# one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word.
+_EN_THANKS_LEAD = re.compile(
+    rf"^(?:{_alt(lex.EN_THANKS)})(?:\s+for\s+[^.!?,]{{1,60}})?\s*[,.!]+(?=\s|$)", re.IGNORECASE)
+_TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:นะ)?{_TH_PART_LOOSE}(?=\s)")
+_LEADING = (_EN_GREETING, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE, _EN_THANKS_LEAD, _TH_THANKS_LEAD)
+# What a removed opener leaves in front; a "." or "-" before a letter or digit stays (.5 mg, -18, .NET).
+_LEAD_PUNCT = re.compile(r"^(?:[\s,!:;]|[.\-](?!\w))+")
 
-_EN_THANKS = re.compile(rf"([.!?])\s*(?:{_alt(lex.EN_THANKS)})[\s.!]*$", re.IGNORECASE)
-_TH_THANKS = re.compile(rf"\s(?:{_alt(lex.TH_THANKS)})(?:นะ)?(?:{_alt(lex.TH_PARTICLES)})?[\s.!]*$")
+# "." needs a space after it: "common.thanks" is an identifier.
+_EN_THANKS = re.compile(
+    rf"([.!?])(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)})[\s.!]*$", re.IGNORECASE)
+_TH_THANKS = re.compile(rf"\s(?:{_alt(lex.TH_THANKS)})(?:นะ)?{_TH_PART_LOOSE}?[\s.!]*$")
+
+
+def _particles() -> str:
+    """The particle alternation, each particle guarded against the words that end with it."""
+    out = []
+    for p in sorted(lex.TH_PARTICLES, key=len, reverse=True):
+        # checked after the literal, so every branch starts with one (fast to rule out)
+        guard = "".join(f"(?<!{re.escape(w)})" for w in lex.TH_PARTICLE_WORDS
+                        if w.endswith(p) and len(w) > len(p))
+        out.append(re.escape(p) + guard + ("บ*" if p == "ครับ" else ""))
+    return "|".join(out)
+
+
 # Particles at the end of a clause; never right after a leading vowel (เจ้า is a word).
 _TH_PARTICLE_END = re.compile(
-    rf"(?<![\u0e40-\u0e44])(?:{_alt(lex.TH_PARTICLES)})+(?=$|[\s,.!?;:)\]\"'])")
+    rf"(?<![\u0e40-\u0e44])(?:{_particles()})+(?=$|[\s,.!?;:)\]\"'])")
 
 
 # Quoted or inline-code text is mentioned, not used ('ตอบว่า "ครับ"', `(ครับ|ค่ะ)$`): its
@@ -241,10 +279,12 @@ def strip_filler(text: str) -> str:
     for _ in range(4):  # "Hi! Quick question: ..." peels in rounds
         new = s
         for rx in _LEADING:
-            new = rx.sub("", new, count=1)
+            m = rx.match(new)  # anchored: match() never scans past position 0
+            if m:
+                new = new[m.end():]
         if new == s:
             break
-        s = new.lstrip(" ,.!:;-")
+        s = new[_LEAD_PUNCT.match(new).end():] if _LEAD_PUNCT.match(new) else new
     s = _EN_THANKS.sub(r"\1", s)
     s = _TH_THANKS.sub("", s)
     s = _CODE_TICKS.sub(r"\1", _sub_unmentioned(_TH_PARTICLE_END, s))

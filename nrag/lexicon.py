@@ -14,6 +14,10 @@ EN_GREETINGS = (
 )
 # Optional words that may follow a greeting before the punctuation ("hi there,").
 EN_GREETING_TAILS = ("there", "team", "all", "everyone", "folks", "support")
+# A bare greeting with no punctuation is still a greeting when one of these comes next
+# ("hi how do I ..."); "Hey Jude" is not.
+EN_GREETING_NEXT = ("how", "what", "why", "when", "where", "which", "who", "can", "could", "would",
+                    "will", "do", "does", "did", "is", "are", "i", "i'm", "my", "please")
 
 # Removed at the start. Entries ending in ":" go with whatever follows; the others only
 # when the next word starts a question or a noun phrase (see rules._EN_PREAMBLE).
@@ -44,6 +48,11 @@ EN_THANKS = (
 # The compounds นะคะ / นะครับ are deliberately absent: matching them would eat the นะ of
 # ชนะ in "ชนะคะ". Only the final particle goes; a leftover นะ is harmless.
 TH_PARTICLES = ("ครับผม", "ครับ", "ค่ะ", "คะ", "จ้า", "จ้ะ", "ฮะ")
+# Playful spellings, only right after a greeting, opener or thanks and before a space:
+# alone, ค่า is a word (ค่าส่ง) and คับ means tight.
+TH_PARTICLE_VARIANTS = ("ค่า", "คร้าบ", "ค้าบ", "คับ", "ฮับ", "งับ")
+# Words that end like a particle: the particle rule never cuts them.
+TH_PARTICLE_WORDS = ("โยคะ", "ราคะ", "ยามาฮะ", "แสงจ้า")
 
 # Removed at the start when followed by a particle or whitespace (not สวัสดีปีใหม่).
 TH_GREETINGS = ("สวัสดี", "หวัดดี")
@@ -54,6 +63,9 @@ TH_PREAMBLES = (
     "อยากทราบว่า", "อยากถามว่า",
 )
 TH_SOFTENERS = ("หน่อย", "นิดนึง", "นิดหน่อย", "นะ")
+# Openers that are only filler with a softener or particle after them: สอบถามค่ะ is filler,
+# สอบถามยอดเงิน (check the balance) is the question.
+TH_PREAMBLES_SOFT = ("สอบถาม", "ถาม")
 
 # Removed only at the very end and only after whitespace (not คำขอบคุณ).
 TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบคุณมากๆ", "ขอบคุณล่วงหน้า", "ขอบใจ")

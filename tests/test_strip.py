@@ -141,7 +141,7 @@ def test_quoted_and_code_text_keeps_its_filler(raw, expected):
         ("อีโมจิ \U0001f64f แปลว่าอะไร", "อีโมจิ \U0001f64f แปลว่าอะไร"),
         ("the \U0001f44d reaction on my post", "the \U0001f44d reaction on my post"),
         # decoration still goes, even when the message talks about icons elsewhere
-        ("Hi \U0001f44b how do I change my app icon?", "Hi how do I change my app icon?"),
+        ("Hi \U0001f44b how do I change my app icon?", "how do I change my app icon?"),
         ("what does this error mean? \U0001f62d", "what does this error mean?"),
         ("great\U0001f44dthanks", "great thanks"),
     ],
@@ -169,4 +169,47 @@ def test_emoji_named_as_the_subject_is_kept(raw, expected):
     ],
 )
 def test_markup_rule_leaves_subjects_alone(raw, expected):
+    assert clean(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        # English greetings: elongated, without punctuation before a question, with a tail or a
+        # Thai particle; never a file name or the Hello World program
+        ("Heyyy, how do I reset my password?", "how do I reset my password?"),
+        ("hi how do I reset my password", "how do I reset my password"),
+        ("Hi ครับ Netflix ราคาเท่าไหร่", "Netflix ราคาเท่าไหร่"),
+        ("hello.py returns ModuleNotFoundError", "hello.py returns ModuleNotFoundError"),
+        ("Hello, World! program in Python 3", "Hello, World! program in Python 3"),
+        ("Hey Jude chords for ukulele", "Hey Jude chords for ukulele"),
+        # what follows a greeting keeps its leading . or -
+        ("Quick question: .5 mg or 1 mg for a child?", ".5 mg or 1 mg for a child?"),
+        ("สวัสดีค่ะ -18 องศา แช่เนื้อได้นานเท่าไหร่", "-18 องศา แช่เนื้อได้นานเท่าไหร่"),
+        ("สวัสดีครับ .NET 8 รองรับ Windows 7 ไหมครับ", ".NET 8 รองรับ Windows 7 ไหม"),
+        # thanks: not inside an identifier, but at the start too
+        ("missing translation for common.thanks", "missing translation for common.thanks"),
+        ("it works now. thanks!", "it works now."),
+        ("Thanks! And how do I cancel my plan?", "And how do I cancel my plan?"),
+        ("Thanks for the quick reply! When does the bonus post?", "When does the bonus post?"),
+        ("ขอบคุณค่ะ แล้วไปเกาหลีล่ะคะ", "แล้วไปเกาหลีล่ะ"),
+        # Thai words that end like a particle
+        ("อยากเรียนโยคะค่ะ", "อยากเรียนโยคะ"),
+        ("ยามาฮะ Fino ราคาเท่าไหร่", "ยามาฮะ Fino ราคาเท่าไหร่"),
+        ("วิธีดับราคะ ตามหลักพุทธ", "วิธีดับราคะ ตามหลักพุทธ"),
+        ("แว่นสำหรับคนตาไม่สู้แสงจ้า", "แว่นสำหรับคนตาไม่สู้แสงจ้า"),
+        # ผม after a greeting is hair when a Thai word follows it
+        ("สวัสดีครับผมร่วงหลังโควิด หายเองไหมครับ", "ผมร่วงหลังโควิด หายเองไหม"),
+        ("สวัสดีครับผม ราคาเท่าไหร่", "ราคาเท่าไหร่"),
+        # stretched particles and greeting variants
+        ("สวัสดีครับบ ร้านเปิดกี่โมง", "ร้านเปิดกี่โมง"),
+        ("ส่งฟรีไหมครับบ", "ส่งฟรีไหม"),
+        ("ราคาเท่าไหร่ครับบบ", "ราคาเท่าไหร่"),
+        ("สวัสดีค่า ร้านเปิดกี่โมง", "ร้านเปิดกี่โมง"),
+        ("สวัสดีค่าส่งเท่าไหร่", "สวัสดีค่าส่งเท่าไหร่"),    # ค่าส่ง is a word; glued greetings stay
+        ("สอบถามค่ะ ส่งต่างประเทศได้ไหมคะ", "ส่งต่างประเทศได้ไหม"),
+        ("สอบถามยอดเงินในบัญชี", "สอบถามยอดเงินในบัญชี"),  # a verb with its object
+    ],
+)
+def test_filler_rule_fuzz_cases(raw, expected):
     assert clean(raw) == expected
