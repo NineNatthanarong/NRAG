@@ -135,13 +135,14 @@ def _strip_html(text: str) -> str:
 
 
 def strip_markup(text: str) -> str:
-    """Rule 2: drop emoji, HTML tags, **bold**/~~strike~~ markers, backticks, # headings.
+    """Rule 2: drop emoji, HTML tags, **bold**/~~strike~~ markers, # headings.
+
+    Inline-code backticks stay: rule 3 must see the code to leave it alone, then drops them.
 
     URLs, underscores and the text inside backticks are kept.
     """
     s = _strip_html(text)
     s = _EMPHASIS.sub(r"\2", s)
-    s = s.replace("`", "")
     s = _HEADING.sub(" ", s)
     s = _EMOJI.sub(" ", s)
     return _SPACES.sub(" ", s).strip()
@@ -182,8 +183,27 @@ _TH_PARTICLE_END = re.compile(
     rf"(?<![\u0e40-\u0e44])(?:{_alt(lex.TH_PARTICLES)})+(?=$|[\s,.!?;:)\]\"'])")
 
 
+# Quoted or inline-code text is mentioned, not used ('ตอบว่า "ครับ"', `(ครับ|ค่ะ)$`): its
+# filler is the subject, so nothing inside it is removed. A single quote right after or
+# before a Latin letter or digit is an apostrophe (what's, users'), not a quote.
+_MENTION = re.compile(
+    "\"[^\"]{1,300}\"|\u201c[^\u201d]{1,300}\u201d|`[^`]{1,300}`|\u2018[^\u2019]{1,300}\u2019"
+    "|(?<![A-Za-z0-9])'[^']{1,300}'(?![A-Za-z0-9])")
+_MENTION_CHAR = re.compile("[\"'`\u201c\u2018]")
+
+
+def _sub_unmentioned(rx: re.Pattern, text: str) -> str:
+    """rx.sub("", text), except where a match touches quoted or inline-code text."""
+    spans = [m.span() for m in _MENTION.finditer(text)] if _MENTION_CHAR.search(text) else ()
+    if not spans:
+        return rx.sub("", text)
+    return rx.sub(lambda m: m.group() if any(a < m.end() and m.start() < b for a, b in spans)
+                  else "", text)
+
+
 def strip_filler(text: str) -> str:
-    """Rule 3: greetings and preambles at the start, thanks at the end, Thai particles."""
+    """Rule 3: greetings and preambles at the start, thanks at the end, Thai particles
+    (never inside quoted or inline-code text), then the inline-code backticks rule 2 kept."""
     s = text
     for _ in range(4):  # "Hi! Quick question: ..." peels in rounds
         new = s
@@ -194,7 +214,7 @@ def strip_filler(text: str) -> str:
         s = new.lstrip(" ,.!:;-")
     s = _EN_THANKS.sub(r"\1", s)
     s = _TH_THANKS.sub("", s)
-    s = _TH_PARTICLE_END.sub("", s)
+    s = _sub_unmentioned(_TH_PARTICLE_END, s).replace("`", "")
     return _SPACES.sub(" ", s).strip()
 
 

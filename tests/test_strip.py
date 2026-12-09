@@ -11,7 +11,6 @@ from nrag.rules import strip_filler, strip_markup
     [
         ("**refund** policy", "refund policy"),
         ("# Title", "Title"),
-        ("`pip install nrag` fails", "pip install nrag fails"),
         ("<b>hi</b> there", "hi there"),
         ("ราคา 😅🙏", "ราคา"),
         ("great👍thanks", "great thanks"),
@@ -103,3 +102,29 @@ def test_strip_filler_is_idempotent():
     q = "สวัสดีครับ รบกวนสอบถามหน่อยค่ะ ค่าธรรมเนียมเท่าไหร่คะ"
     once = strip_filler(q)
     assert strip_filler(once) == once
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("`pip install nrag` fails", "pip install nrag fails"),
+        # Quoted or code text is mentioned, not used: its filler is the subject (spec: keep
+        # the contents of inline code as they are).
+        ('อยากให้แชทบอทตอบลงท้ายด้วย "ครับ" แทน "ค่ะ" ต้องตั้งค่าตรงไหน',
+         'อยากให้แชทบอทตอบลงท้ายด้วย "ครับ" แทน "ค่ะ" ต้องตั้งค่าตรงไหน'),
+        ('ตั้งข้อความตอบกลับว่า "สวัสดีค่ะ ยินดีต้อนรับ" ใน LINE OA ยังไงคะ',
+         'ตั้งข้อความตอบกลับว่า "สวัสดีค่ะ ยินดีต้อนรับ" ใน LINE OA ยังไง'),
+        ("พูดว่า 'สวัสดีครับ' เป็นภาษาญี่ปุ่นยังไง", "พูดว่า 'สวัสดีครับ' เป็นภาษาญี่ปุ่นยังไง"),
+        ("ร้าน \u201cครับผม คาเฟ่\u201d สาขาอารีย์ เปิดกี่โมงคะ",
+         "ร้าน \u201cครับผม คาเฟ่\u201d สาขาอารีย์ เปิดกี่โมง"),
+        ('"สวัสดีครับ" แปลว่าอะไร', '"สวัสดีครับ" แปลว่าอะไร'),
+        ("regex `(ครับ|ค่ะ|คะ)$` ลบคำว่า คะแนน ด้วย ทำไงครับ",
+         "regex (ครับ|ค่ะ|คะ)$ ลบคำว่า คะแนน ด้วย ทำไง"),
+        # apostrophes are not quotes; filler outside the quotes still goes
+        ("what's the difference between 'hi' and 'hey' ครับ",
+         "what's the difference between 'hi' and 'hey'"),
+        ("it's the users' fee ครับ", "it's the users' fee"),
+    ],
+)
+def test_quoted_and_code_text_keeps_its_filler(raw, expected):
+    assert clean(raw) == expected
