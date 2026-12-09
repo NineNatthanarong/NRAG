@@ -177,7 +177,10 @@ def noisy_texts(dataset: str, lang: str, queries: dict, qids: list[str], level: 
 E3_ARMS = ("none", "trigger", "prev", "all", "first_prev", "oracle", "pronoun")
 # shortcut: Thai has no word boundaries, so its words match inside longer ones (เขา in
 # เขาใหญ่); upgrade with a Thai word segmenter if a Thai conversational set appears
-PRONOUN = re.compile(r"\b(?:it|that|this|they|them|those|these|its|their|there)\b"
+PRONOUN = re.compile(r"\b(?:it|that|this|they|them|those|these|its|their|he|she|him|his|her)\b"
+                     # "there" as a place, not the existential "is there" / "there were"
+                     r"|(?<!\bis )(?<!\bare )(?<!\bwas )(?<!\bwere )(?<!\bhas )(?<!\bhave )"
+                     r"\bthere\b(?! (?:is|are|was|were|be|been)\b)"
                      r"|มัน|อันนี้|อันนั้น|ตัวนี้|ตัวนั้น|ที่นี่|เขา", re.IGNORECASE)
 
 

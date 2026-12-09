@@ -470,8 +470,13 @@ def test_history_arms_build_each_e3_query():
 
 
 @pytest.mark.parametrize("text, hit", [
-    ("It was released in 2017", True), ("what about their cast", True), ("is there a sequel", True),
-    ("go with the item list", False), ("Dunkirk release date", False),
+    ("It was released in 2017", True), ("what about their cast", True),
+    ("who is she?", True), ("when was he born", True), ("what did his father do", True),
+    ("who lives there", True), ("what is there to see there", True),
+    # existential "there" points at nothing
+    ("is there a sequel", False), ("Are there any lakes nearby", False),
+    ("there were other films?", False), ("has there been a remake", False),
+    ("go with the item list", False), ("Dunkirk release date", False), ("where is here", False),
     ("มันออกฉายเมื่อไหร่", True), ("ที่นี่เปิดกี่โมง", True), ("หนังเรื่องดันเคิร์ก", False),
 ])
 def test_the_pronoun_trigger_matches_whole_words(text, hit):
