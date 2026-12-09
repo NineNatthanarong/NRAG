@@ -1,0 +1,81 @@
+"""clean_bench.main end to end on a tiny fake dataset, with a fake OpenRouter (no network)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+np = pytest.importorskip("numpy")
+httpx = pytest.importorskip("httpx")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+
+import clean_bench  # noqa: E402
+
+N = 40
+QUERIES = {f"q{i}": f"what is the effect of compound {i} on cells" for i in range(N)}
+CORPUS = {f"d{i}": {"title": f"compound {i}", "text": f"compound {i} changes cells"} for i in range(N)}
+QRELS = {f"q{i}": {f"d{i}": 1} for i in range(N)}
+TE3 = "openai/text-embedding-3-small"
+
+
+def vec(t):
+    return [float(len(t)), float(sum(map(ord, t)) % 101), 1.0]
+
+
+class Resp:
+    status_code, headers, text = 200, {}, "ok"
+
+    def __init__(self, payload):
+        self._payload = payload
+
+    def json(self):
+        return self._payload
+
+
+class Fake:
+    """Stands in for httpx.Client; ``sent`` records every request's input texts."""
+
+    sent: list = []
+
+    def __init__(self, *a, **k):
+        pass
+
+    def post(self, url, headers=None, json=None):
+        Fake.sent.append(json["input"])
+        return Resp({"data": [{"embedding": vec(t)} for t in json["input"]],
+                     "usage": {"cost": 0.0001}})
+
+    def close(self):
+        pass
+
+
+@pytest.fixture
+def bench(tmp_path, monkeypatch):
+    """``bench(*argv)`` runs main() and returns how many embedding requests it made."""
+    Fake.sent = []
+    monkeypatch.setattr(httpx, "Client", Fake)
+    monkeypatch.setattr(clean_bench, "load", lambda *a: (CORPUS, QUERIES, QRELS))
+    monkeypatch.setattr(clean_bench, "RESULTS_JSONL", tmp_path / "results.jsonl")
+    monkeypatch.setattr(clean_bench, "RESULTS_MD", tmp_path / "results.md")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test")
+
+    def run(*argv):
+        monkeypatch.setattr(sys, "argv", ["clean_bench.py", "--cache", str(tmp_path / "cache"),
+                                          *argv])
+        before = len(Fake.sent)
+        assert clean_bench.main() == 0
+        return len(Fake.sent) - before
+
+    run.rows = lambda: [json.loads(x) for x in
+                        (tmp_path / "results.jsonl").read_text(encoding="utf-8").splitlines()]
+    return run
+
+
+def test_a_blank_key_is_refused_before_any_work(bench, monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENROUTER_API_KEY", " \r\n")
+    monkeypatch.setattr(sys, "argv", ["clean_bench.py", "--phase", "0", "--datasets", "scifact",
+                                      "--cache", str(tmp_path / "cache")])
+    assert clean_bench.main() == 2 and Fake.sent == []

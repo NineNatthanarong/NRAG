@@ -158,7 +158,7 @@ def main() -> int:
     ap.add_argument("--cost-cap", type=float, default=COST_CAP_USD)
     args = ap.parse_args()
 
-    key = os.environ.get("OPENROUTER_API_KEY")
+    key = os.environ.get("OPENROUTER_API_KEY", "").strip()  # a pasted key may carry \r or a space
     if not key:
         print("error: OPENROUTER_API_KEY not set — refusing to run (no embedding calls made).",
               file=sys.stderr)

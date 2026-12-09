@@ -29,22 +29,29 @@ class Resp:
 
 
 class Fake:
-    """Stands in for httpx.Client. ``script`` holds canned responses consumed first;
-    ``fail_after`` makes the n-th call raise KeyboardInterrupt (a Ctrl-C mid-run)."""
+    """Stands in for httpx.Client. ``script`` holds canned responses consumed first (a
+    callable gets the request headers; an exception is raised); ``fail_after`` makes the
+    n-th call raise KeyboardInterrupt (a Ctrl-C mid-run)."""
 
     calls = 0
     fail_after = None
     script: list = []
+    headers: dict = {}
 
     def __init__(self, *a, **k):
         pass
 
     def post(self, url, headers=None, json=None):
         Fake.calls += 1
+        Fake.headers = headers
         if Fake.fail_after is not None and Fake.calls > Fake.fail_after:
             raise KeyboardInterrupt
         if Fake.script:
-            return Fake.script.pop(0)
+            item = Fake.script.pop(0)
+            item = item(headers) if callable(item) else item
+            if isinstance(item, BaseException):
+                raise item
+            return item
         return Resp(200, {"data": [{"embedding": vec(t)} for t in json["input"]],
                           "usage": {"cost": 0.01, "prompt_tokens": 5}})
 
@@ -125,3 +132,40 @@ def test_identical_strings_share_one_vector(tmp_path, fake):
                                kind="q_clean_raw", cost_cap=5.0)
     assert (clean[0] == raw[0]).all() and clean[1].tolist() == vec("zz")
     assert fake.calls == calls + 1 and fresh == pytest.approx(0.01)
+
+
+KEY = "sk-or-v1-0123SECRET4567"
+
+
+@pytest.mark.parametrize("pad", [" ", "\r", "\r\n"])
+@pytest.mark.parametrize("error", [
+    # a transport error that quotes the Authorization header it was given: retried
+    lambda h: httpx.ConnectError(f"refused, headers={h!r}"),
+    # h11's own complaint about a header value: our request is malformed, no retry helps
+    lambda h: httpx.LocalProtocolError(f"Illegal header value {h['Authorization'].encode()!r}"),
+    # a server that echoes the key in its error body
+    lambda h: Resp(401, {"error": f"invalid key {h['Authorization']}"}),
+])
+def test_the_api_key_never_reaches_any_output(tmp_path, fake, capsys, pad, error):
+    import traceback
+
+    fake.script = [error] * bench_common.MAX_RETRIES
+    with pytest.raises(RuntimeError) as exc:
+        embed_all("m/x", ["a"], key=KEY + pad, cache=tmp_path, dataset="d", cost_cap=5.0)
+    out = capsys.readouterr()
+    shown = out.out + out.err + "".join(traceback.format_exception(exc.value))
+    assert KEY not in shown and "SECRET" not in shown
+    assert fake.headers["Authorization"] == f"Bearer {KEY}"   # stray whitespace/CR stripped
+
+
+def test_a_malformed_request_fails_fast(tmp_path, fake):
+    fake.script = [httpx.LocalProtocolError("Illegal header value b'Bearer x'")]
+    with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY"):
+        run(tmp_path, ["a", "b"])
+    assert fake.calls == 1 and fake.sleeps == []
+
+
+def test_remote_protocol_errors_are_still_retried(tmp_path, fake):
+    fake.script = [httpx.RemoteProtocolError("peer closed connection")]
+    mat, _ = run(tmp_path, ["a", "b"])
+    assert mat.tolist() == [vec("a"), vec("b")] and len(fake.sleeps) == 1

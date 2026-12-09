@@ -112,6 +112,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
     # is interrupted after its first batch rewrites the meta, the old matrix would match it.
     npy.unlink(missing_ok=True)
     cdir.mkdir(parents=True, exist_ok=True)
+    key = key.strip()  # h11 rejects a header value with stray whitespace/CR and quotes it back
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     n_batches = (len(texts) + batch - 1) // batch
     cost = 0.0
@@ -154,13 +155,17 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 try:
                     r = client.post(API_URL, headers=headers,
                                     json={"model": model, "input": chunk})
+                except httpx.LocalProtocolError:  # our request is malformed: no retry helps
+                    raise RuntimeError(f"embedding request for {model} could not be built: check "
+                                       "OPENROUTER_API_KEY for stray characters") from None
                 except httpx.HTTPError as e:
                     r = None
-                    last = e
+                    last = type(e).__name__  # never str(e): transport errors can quote headers
                 body = ""
                 if r is not None:
-                    try:
-                        body = r.text[:200].replace("\n", " ")
+                    try:  # redact before cutting, so no prefix of the key survives
+                        body = (r.text.replace(key, "***") if key else r.text)[:200]
+                        body = body.replace("\n", " ")
                     except Exception:
                         body = ""
                 if r is not None and r.status_code == 200:
@@ -168,7 +173,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                         d = r.json()
                         rows = [x["embedding"] for x in d["data"]]
                     except (ValueError, KeyError, TypeError) as e:  # a 200 without vectors
-                        last = f"malformed 200 ({e!r})"
+                        last = f"malformed 200 ({type(e).__name__})"
                     else:
                         if dim is None:
                             dim = len(rows[0])
