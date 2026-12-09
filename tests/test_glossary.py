@@ -177,6 +177,26 @@ def test_key_that_normalizes_to_nothing_rejected():
         Cleaner({"\u2122": "trademark"})
 
 
+TITLES = {"Hello I Love You": "song by The Doors", "Good Morning, Vietnam": "1987 film", "HI": "Hawaii", **SLA}
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Hello I Love You lyrics", "Hello I Love You (song by The Doors) lyrics"),
+    ("Good Morning, Vietnam cast", "Good Morning, Vietnam (1987 film) cast"),
+    ("Hello I Love You lyrics. Thanks!", "Hello I Love You (song by The Doors) lyrics."),
+    ("Hi, how much is shipping?", "how much is shipping?"),  # a key no longer than the greeting
+    ("Hello, what is our SLA?", "what is our SLA (service level agreement)?"),
+])
+def test_a_key_that_runs_past_a_greeting_keeps_it(text, expected):
+    """The remedy for titles that open like chat (ledger: accepted title hazards)."""
+    assert Cleaner(TITLES)(text) == expected
+
+
+def test_a_title_key_survives_in_the_carried_turn():
+    out = Cleaner(TITLES)("what about the bass line?", history=["Hello I Love You lyrics"])
+    assert out == "Hello I Love You (song by The Doors) lyrics what about the bass line?"
+
+
 def test_noiser_overlap_under_half():
     """At most half of the benchmark's noise templates may be ones clean() removes entirely.
 

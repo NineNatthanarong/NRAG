@@ -27,7 +27,7 @@ class Cleaner:
         if glossary is not None and not isinstance(glossary, Mapping):
             raise TypeError("glossary must be a mapping of abbreviation to full form, "
                             f"got {type(glossary).__name__}")
-        self._expand = rules.make_glossary(glossary or {})
+        self._expand, self._terms = rules.make_glossary(glossary or {})
 
     def __call__(self, text: str, history: Sequence[str] | None = None) -> str:
         _require_str(text, "clean")
@@ -45,7 +45,7 @@ class Cleaner:
         if not base:
             return ""
         marked = rules.strip_markup(base)
-        out = rules.strip_filler(marked)
+        out = rules.strip_filler(marked, self._terms)
         if not _HAS_WORD.search(out):  # all filler: keep the message rather than return nothing
             out = base
         current = self._expand(out)
@@ -59,7 +59,7 @@ class Cleaner:
 
     def _content(self, turn: str) -> str:
         """A previous turn cleaned by rules 1-4; "" if it is only filler or an acknowledgement."""
-        out = rules.strip_filler(rules.strip_markup(rules.normalize(turn)))
+        out = rules.strip_filler(rules.strip_markup(rules.normalize(turn)), self._terms)
         if not _HAS_WORD.search(out) or rules.is_ack(out):
             return ""
         if len(out) > _CARRY_CHARS:  # a long earlier turn would bury the follow-up: keep its start

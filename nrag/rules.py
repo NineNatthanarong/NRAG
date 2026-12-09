@@ -341,9 +341,13 @@ def _sub_unmentioned(rx: re.Pattern, text: str, drop) -> str:
     return rx.sub(keep_or_drop, text)
 
 
-def strip_filler(text: str) -> str:
+def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
     """Rule 3: greetings and preambles at the start, thanks at the end, Thai particles
-    (never inside quoted or inline-code text), then the inline-code backticks rule 2 kept."""
+    (never inside quoted or inline-code text), then the inline-code backticks rule 2 kept.
+
+    ``keep``: the glossary's pattern. A key at the start that runs past an opener keeps it,
+    so a listed title that opens like chat ("Hello I Love You") is not cut.
+    """
     if _about_words(text):
         s = _EN_THANKS_AFTER_Q.sub("?", _Q_TAIL.sub(r"\1", text))
         return _SPACES.sub(" ", _CODE_TICKS.sub(r"\1", s)).strip()
@@ -352,7 +356,7 @@ def strip_filler(text: str) -> str:
         new = s
         for rx in _LEADING:
             m = rx.match(new)  # anchored: match() never scans past position 0
-            if m:
+            if m and not (keep and (k := keep.match(new)) and k.end() > m.end()):
                 new = new[m.end():]
         if new == s:
             break
@@ -405,8 +409,9 @@ def _trie(words: list[str]) -> str:
     return build(root)
 
 
-def make_glossary(glossary) -> Callable[[str], str]:
-    """Rule 4: return a function that appends " (<full form>)" after each abbreviation.
+def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
+    """Rule 4: return a function that appends " (<full form>)" after each abbreviation, and
+    the pattern that finds the keys (None for an empty glossary), for strip_filler's ``keep``.
 
     Keys and full forms go through rule 1 like the text, so a key typed with an en dash, ™
     or Thai digits still matches. Latin keys match whole tokens, case-insensitively: not
@@ -437,7 +442,7 @@ def make_glossary(glossary) -> Callable[[str], str]:
             table[key.casefold()] = full
             latin.append(key.casefold())
     if not table:
-        return lambda text: text
+        return (lambda text: text), None
     # 1-2 Thai characters (ทร, อย., ม.6) occur inside many words (ทราบ, อร่อย, หน่อย.): such a
     # key must touch no Thai character on either side.
     short = {k for k in thai if len(_THAI_CHAR.findall(k)) <= 2}
@@ -467,7 +472,7 @@ def make_glossary(glossary) -> Callable[[str], str]:
 
         return pattern.sub(repl, text)
 
-    return expand
+    return expand, pattern
 
 
 # ---------------------------------------------------------------- rule 5: history carry-over
