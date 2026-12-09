@@ -481,9 +481,11 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
 # ---------------------------------------------------------------- rule 5: history carry-over
 
 _TH_REF = re.compile(_alt(lex.TH_REF_MARKERS))
-# Thai follow-ups: a leading แล้ว ("and then"; not แล้วแต่, "it depends") or a closing ล่ะ/หละ
-# ("what about ...?": แล้ว…ล่ะ, ถ้า…ล่ะ, สีดำล่ะ).
-_TH_FOLLOW = re.compile(r"^แล้ว(?!แต่)|(?:ล่ะ|หละ)[\s?!.]*$")
+# Thai follow-ups: a leading แล้ว ("and then"; not แล้วแต่, "it depends"), or a closing ล่ะ/หละ
+# ("what about ...?") after a leading ถ้า or after a name with no Thai in it (iPhone 16 Pro Max ล่ะ).
+# Anywhere else a closing ล่ะ is emphasis (ทำไมยังไม่ได้เงินคืนล่ะ, ...เลยล่ะ) and แหละ always is;
+# a short สีดำล่ะ carries anyway.
+_TH_FOLLOW = re.compile(r"^แล้ว(?!แต่)|^(?:(?:แต่)?ถ้า.*(?:ล่ะ|[^แ]หละ)|[^฀-๿]+(?:ล่ะ|หละ))[\s?!.]*$")
 _EN_REF = re.compile(rf"(?i)(?:\b(?:{_alt(lex.EN_REF_MARKERS)})\b(?! of\b)|^and\s)")
 _SHORT_THAI_CHARS = 15
 _SHORT_TOKENS = 4
