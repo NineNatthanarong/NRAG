@@ -10,6 +10,8 @@ from nrag.rules import normalize
     [
         ("มากกกก", "มาก"),
         ("goooood", "good"),
+        ("relaxxxxx", "relaxx"),    # an x run inside a word is a stretch, not a size
+        ("boxxxxes", "boxxes"),
         ("book", "book"),
         ("1000", "1000"),
         ("ERR-0001", "ERR-0001"),
@@ -96,6 +98,10 @@ def test_normalize_more(raw, expected):
         "aaa-battery ราคา",
         "xxxxl hoodie in stock?",          # a run that starts the token is a size or a code, not a stretch
         "is ffffff the same as fff in css",
+        "ไซส์xxxxlมีไหม",                   # a size glued to Thai is still a size
+        "เสื้อไซส์xxxxxlอกกี่นิ้ว",
+        "มีไซส์ Xxxxxl ไหม",
+        "size xxxxs please",
         "ㅋㅋㅠㅠ",          # Korean jamo laughter: NFKC would turn it into conjoining jamo
     ],
 )

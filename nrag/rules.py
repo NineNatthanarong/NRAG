@@ -55,7 +55,8 @@ _THAI_VOWEL_RUN = re.compile("([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\1+")
 # Thai consonants: 4+ only. A run of 3 is usually two words meeting (ถนน+นี้, ใน+นนทบุรี, ยัง+งง).
 _THAI_CONS_RUN = re.compile("([\u0e01-\u0e2e])\\1{3,}")
 # Latin: 4+ only (Schifffahrt, xviii, xxxl, zzzquil keep their triples), collapsed to two.
-_LATIN_RUN = re.compile(r"([a-z])\1{3,}")
+# A size (xxxxl, Xxxxxs, ไซส์xxxxlมีไหม) is matched whole and kept, so no scan restarts inside it.
+_LATIN_RUN = re.compile(r"[Xx](?<![A-Za-z][Xx])[Xx]*[LlSs](?![A-Za-z])|([a-z])\1{3,}")
 _ANY_RUN = re.compile("([a-z\u0e01-\u0e2e])\\1\\1\\1|([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\2")
 # A token with any of these is an ID, URL, path, email, time, hex colour, format code
 # (yyyy-mm-dd) or identifier: no Latin collapse. URL-ish tokens get no collapse at all.
@@ -84,7 +85,7 @@ def _collapse_token(m: re.Match) -> str:
     # "slowwww." is a word, not an ID.
     core = tok.strip(_EDGE_PUNCT)
     if len(core) > 4 and core[0] != core[1] and not _PROTECTED_TOKEN.search(core):
-        tok = _LATIN_RUN.sub(r"\1\1", tok)
+        tok = _LATIN_RUN.sub(lambda r: r[1] * 2 if r[1] else r[0], tok)
     return tok
 
 
