@@ -373,7 +373,9 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
     so a listed title that opens like chat ("Hello I Love You") is not cut.
     """
     if _about_words(text):
-        s = _EN_THANKS_AFTER_Q.sub("?", _Q_TAIL.sub(r"\1", text))
+        s = _Q_TAIL.sub(r"\1", text)
+        if _MENTION.search(s):  # the asked-about words are quoted, so thanks after "?" is the closer;
+            s = _EN_THANKS_AFTER_Q.sub("?", s)  # unquoted, it may be the subject ("...? Kind regards")
         return _SPACES.sub(" ", _CODE_TICKS.sub(r"\1", s)).strip()
     s = text
     for _ in range(4):  # "Hi! Quick question: ..." peels in rounds

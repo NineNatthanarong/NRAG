@@ -376,6 +376,10 @@ def test_heldout_misses(text, expected):
         ("อยากทราบว่า สวัสดี ภาษาญี่ปุ่นพูดว่าอะไร", "อยากทราบว่า สวัสดี ภาษาญี่ปุ่นพูดว่าอะไร"),
         ("Translate to Thai: I received your package. Thank you.",
          "Translate to Thai: I received your package. Thank you."),
+        ("Translate to Japanese: Where is the train station? Thank you.",   # the passage ends in "?"
+         "Translate to Japanese: Where is the train station? Thank you."),
+        ("Is this sign-off too stiff for a client email? Kind regards",
+         "Is this sign-off too stiff for a client email? Kind regards"),
         ("Formal email sign-off: Best regards vs. Thanks", "Formal email sign-off: Best regards vs. Thanks"),
         ("Regards, or Best regards, which sign off is better?",
          "Regards, or Best regards, which sign off is better?"),          # "sign off" as well as "sign-off"
