@@ -213,3 +213,65 @@ def test_markup_rule_leaves_subjects_alone(raw, expected):
 )
 def test_filler_rule_fuzz_cases(raw, expected):
     assert clean(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "hi there is a problem with my order",       # existential "there", not an addressee
+        "hello there are two charges on my card",
+        "hi all my invoices are missing",            # "all" is a quantifier here
+    ],
+)
+def test_addressee_needs_punctuation_after_it(text):
+    assert clean(text) == text
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # Thai: calling the agent ("admin", "พี่") is filler with a polite particle after it
+        ("แอดมินคะ ส่งของกี่วัน", "ส่งของกี่วัน"),
+        ("พี่ครับ ร้านเปิดกี่โมง", "ร้านเปิดกี่โมง"),
+        ("สวัสดีค่ะแอดมิน ส่งของกี่วัน", "ส่งของกี่วัน"),
+        ("แอดมินไม่ตอบแชทเลย", "แอดมินไม่ตอบแชทเลย"),        # the admin is the subject
+        ("สวัสดีครับพี่สาวผมอยากสมัครบัตร", "พี่สาวผมอยากสมัครบัตร"),  # sister, not a call
+        # Thai openers
+        ("ไม่ทราบว่าร้านเปิดกี่โมงคะ", "ร้านเปิดกี่โมง"),
+        ("ขออนุญาตสอบถามค่ะ ส่งต่างประเทศได้ไหมคะ", "ส่งต่างประเทศได้ไหม"),
+        ("สอบถามเรื่องค่าส่งค่ะ", "ค่าส่ง"),
+        ("ขอสอบถามเพิ่มเติมค่ะ ผ่อนได้กี่เดือน", "ผ่อนได้กี่เดือน"),
+        # Thai closers
+        ("ช่วยเช็คพัสดุให้หน่อย รบกวนด้วยนะคะ", "ช่วยเช็คพัสดุให้หน่อย"),
+        ("ผ่อนได้กี่เดือน ขอบพระคุณค่ะ", "ผ่อนได้กี่เดือน"),
+        # English
+        ("how do refunds work? thanks so much!", "how do refunds work?"),
+        ("how do refunds work? thank u", "how do refunds work?"),
+        ("Can you help me with my refund?", "my refund?"),
+        ("i need help with my order", "my order"),
+        ("can you help me reset my password", "can you help me reset my password"),
+    ],
+)
+def test_research_lexicon_additions(text, expected):
+    assert clean(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("สวัสดีค่ะ แอดมิน โอนเงินผิดบัญชีค่ะ", "โอนเงินผิดบัญชี"),
+        ("สวัสดีค่ะ แอดมินไม่ตอบแชทเลย", "แอดมินไม่ตอบแชทเลย"),
+        ("ขอบคุณน้าาา เดือนหน้ามีโปรอะไรอีกไหม", "เดือนหน้ามีโปรอะไรอีกไหม"),
+        ("ผ่อนได้กี่เดือน ขอบคุณน้า", "ผ่อนได้กี่เดือน"),
+        ("แบบว่า แบบฟอร์มขอวีซ่าดาวน์โหลดตรงไหน", "แบบฟอร์มขอวีซ่าดาวน์โหลดตรงไหน"),
+        ("แบบว่างเปล่าใช้ยังไง", "แบบว่างเปล่าใช้ยังไง"),
+        ("Dear Sir/Madam, please stop cheque no. 000412. Regards,", "please stop cheque no. 000412."),
+        ("Dear support team, any Dear Evan Hansen tickets left?", "any Dear Evan Hansen tickets left?"),
+        ("Dear Evan Hansen tickets for Saturday", "Dear Evan Hansen tickets for Saturday"),
+        ("Kindly share the steps to update my KYC online. Thanks & Regards",
+         "Kindly share the steps to update my KYC online."),
+        ("How do I close my account? Best regards", "How do I close my account?"),
+    ],
+)
+def test_heldout_misses(text, expected):
+    assert clean(text) == expected

@@ -206,8 +206,8 @@ def _alt_stretch(words) -> str:
 
 _EN_GREETING = re.compile(
     rf"^(?:{_alt_stretch(lex.EN_GREETINGS)})(?!\s*,?\s*world\b)"   # "Hello, World!" is a program
-    rf"(?:\s+(?:{_alt(lex.EN_GREETING_TAILS)}))?"
-    rf"(?:\s*[,!.:;]+(?=\s|$)|\s*$|\s+{_TH_PART_LOOSE}(?=\s|$)"     # not hello.py
+    rf"(?:(?:\s+(?:{_alt(lex.EN_GREETING_TAILS)}))?"                  # "hi there," not "hi there is"
+    rf"(?:\s*[,!.:;]+(?=\s|$)|\s*$|\s+{_TH_PART_LOOSE}(?=\s|$))"     # not hello.py
     rf"|(?=\s+(?:{_alt(lex.EN_GREETING_NEXT)})\b))",
     re.IGNORECASE,
 )
@@ -217,24 +217,31 @@ _EN_PREAMBLE = re.compile(
     rf"(?=\s+(?:{_alt(lex.EN_PREAMBLE_NEXT)})\b))",
     re.IGNORECASE,
 )
-_TH_GREETING = re.compile(rf"^(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART_LOOSE}|(?=\s|$))")
+_TH_VOCATIVE = f"(?:{_alt(lex.TH_VOCATIVES)})"
+_TH_GREETING = re.compile(
+    rf"^(?:(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART_LOOSE}(?:\s*{_TH_VOCATIVE}(?=\s|$))?|(?=\s|$))"
+    rf"|{_TH_VOCATIVE}{_TH_PART_LOOSE}(?=\s|$))")
 _TH_PREAMBLE = re.compile(
     rf"^(?:(?:{_alt(lex.TH_PREAMBLES)})(?:{_alt(lex.TH_SOFTENERS)})*{_TH_PART_LOOSE}?"
     rf"|(?:{_alt(lex.TH_PREAMBLES_SOFT)})"
-    rf"(?:(?:{_alt(lex.TH_SOFTENERS)})+{_TH_PART_LOOSE}?|{_TH_PART_LOOSE})(?=\s|$))")
+    rf"(?:(?:{_alt(lex.TH_SOFTENERS)})+{_TH_PART_LOOSE}?|{_TH_PART_LOOSE})(?=\s|$)"
+    rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))")
 # Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
 # one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word.
 _EN_THANKS_LEAD = re.compile(
-    rf"^(?:{_alt(lex.EN_THANKS)})(?:\s+for\s+[^.!?,]{{1,60}})?\s*[,.!]+(?=\s|$)", re.IGNORECASE)
-_TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:นะ)?{_TH_PART_LOOSE}(?=\s)")
-_LEADING = (_EN_GREETING, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE, _EN_THANKS_LEAD, _TH_THANKS_LEAD)
+    rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u')})"  # "Thank U, Next" is a song
+    rf"(?:\s+for\s+[^.!?,]{{1,60}})?\s*[,.!]+(?=\s|$)", re.IGNORECASE)
+_TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:(?:นะ)?{_TH_PART_LOOSE}|น้า)(?=\s)")
+# A letter opener: "Dear Sir/Madam," "Dear support team," (not "Dear Evan Hansen tickets").
+_EN_DEAR = re.compile(r"^dear\s+(?:[^\s,]+\s+){0,3}[^\s,]+\s*,(?=\s|$)", re.IGNORECASE)
+_LEADING = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE, _EN_THANKS_LEAD, _TH_THANKS_LEAD)
 # What a removed opener leaves in front; a "." or "-" before a letter or digit stays (.5 mg, -18, .NET).
 _LEAD_PUNCT = re.compile(r"^(?:[\s,!:;]|[.\-](?!\w))+")
 
 # "." needs a space after it: "common.thanks" is an identifier.
 _EN_THANKS = re.compile(
-    rf"([.!?])(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)})[\s.!]*$", re.IGNORECASE)
-_TH_THANKS = re.compile(rf"\s(?:{_alt(lex.TH_THANKS)})(?:นะ)?{_TH_PART_LOOSE}?[\s.!]*$")
+    rf"([.!?])(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
+_TH_THANKS = re.compile(rf"\s(?:{_alt(lex.TH_THANKS)})(?:นะ|น้า)?{_TH_PART_LOOSE}?[\s.!]*$")
 
 
 def _particles() -> str:

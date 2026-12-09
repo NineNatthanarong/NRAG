@@ -7,12 +7,14 @@ message end, after punctuation, never inside a word) is decided by the regexes i
 from __future__ import annotations
 
 # --- English ---------------------------------------------------------------------------
-# Removed only at the very start, and only when followed by punctuation or the end.
+# Removed only at the very start: followed by punctuation, the end, a Thai particle or, for a
+# bare greeting, one of EN_GREETING_NEXT.
 EN_GREETINGS = (
     "hi", "hello", "hey", "hiya", "howdy", "greetings",
     "good morning", "good afternoon", "good evening", "good day",
 )
-# Optional words that may follow a greeting before the punctuation ("hi there,").
+# Optional words that may follow a greeting, only with punctuation after them: "hi there,"
+# is a greeting, "hi there is a problem" is not.
 EN_GREETING_TAILS = ("there", "team", "all", "everyone", "folks", "support")
 # A bare greeting with no punctuation is still a greeting when one of these comes next
 # ("hi how do I ..."); "Hey Jude" is not.
@@ -28,6 +30,8 @@ EN_PREAMBLES = (
     "i wanted to ask", "i would like to ask", "i'd like to ask",
     "quick question:", "i have a question:", "question:",
     "another question:", "and another question:", "one more question:", "one more thing:",
+    "can you help me with", "could you help me with", "i need help with",
+    "i have a question", "quick question",
 )
 # Words that may follow a non-colon preamble for it to be removed.
 EN_PREAMBLE_NEXT = (
@@ -41,6 +45,10 @@ EN_THANKS = (
     "thanks", "thank you", "thanks a lot", "thank you so much", "thank you very much",
     "thanks in advance", "thank you in advance", "thanks again", "many thanks",
     "much appreciated", "appreciate it", "thx", "ty", "cheers",
+    "thanks so much", "thank u", "thanks for your help", "thank you for your help",
+    "thanks for the help", "ok thanks", "okay thanks", "ok thank you",
+    "regards", "best regards", "kind regards", "warm regards", "thanks & regards",
+    "thanks and regards",
 )
 
 # --- Thai ------------------------------------------------------------------------------
@@ -57,25 +65,35 @@ TH_PARTICLE_WORDS = ("โยคะ", "ราคะ", "ยามาฮะ", "แ�
 
 # Removed at the start when followed by a particle or whitespace (not สวัสดีปีใหม่).
 TH_GREETINGS = ("สวัสดี", "หวัดดี")
+# Calling the agent: filler only with a polite particle after it (แอดมินคะ, พี่ครับ) or glued
+# after a greeting and its particle (สวัสดีค่ะแอดมิน). Bare, it may be the subject.
+TH_VOCATIVES = ("แอดมิน", "พี่แอด", "พี่", "น้อง", "เจ้าหน้าที่")
 
 # Removed at the start, together with an optional softener and particle.
 TH_PREAMBLES = (
     "รบกวนสอบถาม", "รบกวนขอสอบถาม", "รบกวนถาม", "ขอสอบถาม", "ขอถาม", "อยากสอบถาม",
     "อยากทราบว่า", "อยากถามว่า",
+    "อยากทราบ", "อยากรู้ว่า", "ไม่ทราบว่า", "ขออนุญาตสอบถาม", "ขอรบกวนสอบถาม", "ทักมาสอบถาม",
+    "มีเรื่องอยากสอบถาม", "ขอสอบถามเพิ่มเติม", "สอบถามเพิ่มเติม", "สอบถามเรื่อง",
 )
+# Hesitation openers, only with a space after them (not แบบว่างเปล่า). คือว่า is left out
+# for now: with it the benchmark's overlap guard (tests/test_glossary.py) fails.
+TH_HESITATIONS = ("แบบว่า",)
 TH_SOFTENERS = ("หน่อย", "นิดนึง", "นิดหน่อย", "นะ")
 # Openers that are only filler with a softener or particle after them: สอบถามค่ะ is filler,
 # สอบถามยอดเงิน (check the balance) is the question.
 TH_PREAMBLES_SOFT = ("สอบถาม", "ถาม")
 
-# Removed only at the very end and only after whitespace (not คำขอบคุณ).
-TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบคุณมากๆ", "ขอบคุณล่วงหน้า", "ขอบใจ")
+# Removed only at the very end and only after whitespace (not คำขอบคุณ); also closing
+# requests ("รบกวนด้วยนะคะ": please see to it).
+TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบคุณมากๆ", "ขอบคุณมากเลย", "ขอบคุณล่วงหน้า", "ขอบใจ",
+             "ขอบพระคุณ", "รบกวนด้วย", "ฝากด้วย")
 
 # --- History carry-over (rule 5) ----------------------------------------------------------
-# A message containing one of these points back at an earlier turn.
 # A previous turn made only of these (after rules 1-3) carries nothing into the next one.
 ACKS = ("ok", "okay", "k", "kk", "got it", "cool", "great", "sure", "yes", "yep", "yeah", "no",
         "nope", "alright", "fine", "noted", "understood", "perfect", "lol", "haha", "hahaha",
         "โอเค", "ได้", "อ๋อ", "เข้าใจแล้ว", "รับทราบ", "นะ")
+# A message containing one of these points back at an earlier turn.
 TH_REF_MARKERS = ("อันนั้น", "อันนี้", "ตัวนั้น", "ตัวนี้", "อันเดิม")
 EN_REF_MARKERS = ("what about", "how about", "that one", "this one", "the other one")
