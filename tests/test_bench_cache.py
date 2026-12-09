@@ -167,6 +167,18 @@ def test_a_malformed_request_fails_fast(tmp_path, fake):
     assert fake.calls == 1 and fake.sleeps == []
 
 
+def test_a_non_ascii_key_gets_the_friendly_error(tmp_path, fake, capsys):
+    import traceback
+
+    # httpx encodes header values as ASCII while it builds the request
+    fake.script = [lambda h: httpx.Request("POST", bench_common.API_URL, headers=h)]
+    with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY") as exc:
+        embed_all("m/x", ["a"], key=KEY + "\u0e01", cache=tmp_path, dataset="d", cost_cap=5.0)
+    out = capsys.readouterr()
+    assert KEY not in out.out + out.err + "".join(traceback.format_exception(exc.value))
+    assert fake.calls == 1 and fake.sleeps == []
+
+
 def test_remote_protocol_errors_are_still_retried(tmp_path, fake):
     fake.script = [httpx.RemoteProtocolError("peer closed connection")]
     mat, _ = run(tmp_path, ["a", "b"])

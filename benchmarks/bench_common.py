@@ -218,7 +218,8 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 try:
                     r = client.post(API_URL, headers=headers,
                                     json={"model": model, "input": chunk})
-                except httpx.LocalProtocolError:  # our request is malformed: no retry helps
+                except (httpx.LocalProtocolError, UnicodeEncodeError):  # a malformed request
+                    # (bad header, non-ASCII key): no retry helps; ``from None`` drops the value
                     raise RuntimeError(f"embedding request for {model} could not be built: check "
                                        "OPENROUTER_API_KEY for stray characters") from None
                 except httpx.HTTPError as e:
