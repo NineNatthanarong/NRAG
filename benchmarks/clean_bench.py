@@ -582,10 +582,12 @@ def main() -> int:
         # vector within a level, and a level's cache never depends on which others ran
         by_level: dict = {}
         setup = setup_fingerprint(job["data_fp"], model)
+        noisy = {level: texts for arm, level, texts, _ in job["arms"] if arm == "noisy"}
         for arm, level, texts, kind in job["arms"]:
             known = by_level.setdefault(level, dict(by_level.get(None, {})))
             run = score(texts, known, kind)
-            raw = job["arms"][0][2]
+            # the arm's own input: clean(noisy) cleans that level's noisy queries
+            src = noisy[level] if arm == "clean_noisy" else job["arms"][0][2]
             qrels, n_queries, extra = job["qrels"], len(job["qids"]), {}
             if arm.startswith("e3_"):  # turns after the first, split by topic
                 qrels = {q: job["qrels"][q] for q in job["e3"]["later"]}
@@ -598,7 +600,7 @@ def main() -> int:
                   "arm": arm, "n_queries": n_queries, "n_docs": len(job["doc_ids"]),
                   "limited": job["limited"], "metrics": evaluate_run(qrels, run, METRICS),
                   "setup": setup, "date": today,
-                  "changed": sum(t != r for t, r in zip(texts, raw, strict=True)) / len(raw),
+                  "changed": sum(t != r for t, r in zip(texts, src, strict=True)) / len(src),
                   **extra}, job["noise_fp"], per_query(qrels, run))
 
     # limited smoke runs never feed the report or the gates

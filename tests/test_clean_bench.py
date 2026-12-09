@@ -460,6 +460,18 @@ def test_each_noise_type_gets_its_own_noisy_and_clean_arms(bench, monkeypatch):
     assert md.count("verdict:**") == 2                     # still judged at medium only
 
 
+def test_changed_is_the_share_an_arm_changed_of_its_own_input(bench, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    monkeypatch.setattr(clean_bench, "DATASETS", ("scifact",))
+    monkeypatch.setattr(clean_bench, "noise",  # clean() undoes every other one: back to raw
+                        lambda q, level, lang, rng: f"hey {q}" if len(q) % 2 else q)
+    bench("--phase", "2", "--datasets", "scifact", "--models", "bm25", "--levels", "medium")
+    changed = {r["arm"]: r["changed"] for r in bench.rows()}
+    share = sum(len(q) % 2 for q in QUERIES.values()) / N
+    assert 0 < share < 1
+    assert changed == {"raw": 0, "noisy": share, "clean_noisy": share, "clean_raw": 0}
+
+
 def test_noise_types_never_re_embed_a_cached_arm(bench):
     run = ("--phase", "2", "--datasets", "scifact", "--models", TE3, "--levels", "medium")
     bench(*run, "--noise-types", *TYPES)
