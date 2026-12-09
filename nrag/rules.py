@@ -318,9 +318,10 @@ def _particles() -> str:
     return "|".join(out)
 
 
-# A run of particles; _drop_particle keeps it unless a clause ends right after it. (As a
-# lookahead here, a long glued run was rescanned from each of its particles: quadratic.)
-_TH_PARTICLE_END = re.compile(f"(?:{_particles()})+")
+# A run of particles, with any tilde after it (ส่งกี่วันคะ~); _drop_particle keeps it unless a
+# clause ends right after it. (As a lookahead here, a long glued run was rescanned from each of
+# its particles: quadratic.)
+_TH_PARTICLE_END = re.compile(f"(?:{_particles()})+~*")
 _CLAUSE_END = ",.!?;:)]\"'"
 
 

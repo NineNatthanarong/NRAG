@@ -249,6 +249,9 @@ def test_markup_rule_leaves_subjects_alone(raw, expected):
         ("แดดจ้าค่ะ", "แดดจ้า"),
         # จ๊ะ closes a question when glued to it; alone it may be a name (จ๊ะ อาร์สยาม, a singer)
         ("ไปวัดใส่กางเกงขาสั้นได้ไหมจ๊ะ", "ไปวัดใส่กางเกงขาสั้นได้ไหม"),
+        ("ส่งกี่วันคะ~", "ส่งกี่วัน"),                 # a tilde after the particle goes with it
+        ("ราคาเท่าไหร่คะ~~ ส่งฟรีไหมคะ~", "ราคาเท่าไหร่ ส่งฟรีไหม"),
+        ("git checkout HEAD~ ค่ะ", "git checkout HEAD~"),
         ("จ๊ะ อาร์สยาม เพลงใหม่", "จ๊ะ อาร์สยาม เพลงใหม่"),
         ("เพลงใหม่ของ จ๊ะ อาร์สยาม", "เพลงใหม่ของ จ๊ะ อาร์สยาม"),
         # ผม after a greeting is hair when a Thai word follows it
