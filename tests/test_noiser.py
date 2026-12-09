@@ -73,3 +73,12 @@ def test_templates_shape():
 def test_bad_level_raises(level, lang):
     with pytest.raises(ValueError):
         noise("q", level, lang, random.Random(0))
+
+
+def test_elongation_never_lands_inside_ids():
+    """People stretch expressive words ("sooo"), not IDs, versions or URLs."""
+    q = "covid-19 brca1 mir-21 v2.10 a@b.co snake_case 10:30 api"
+    for seed in range(200):
+        out = noise(q, "heavy", "en", random.Random(seed))
+        for tok in ("covid-19", "brca1", "mir-21", "v2.10", "a@b.co", "snake_case", "10:30"):
+            assert tok in out, (seed, out)

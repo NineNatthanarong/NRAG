@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from nrag import Cleaner, clean
-from nrag import lexicon as lex
 
 KYS = {"กยศ": "กองทุนเงินให้กู้ยืมเพื่อการศึกษา"}
 SLA = {"SLA": "service level agreement"}
@@ -59,24 +58,19 @@ def test_bad_glossary_rejected(bad):
 
 
 def test_noiser_overlap_under_half():
-    """At most half the benchmark's noise templates may appear verbatim in the cleaner's lists.
+    """At most half of the benchmark's noise templates may be ones clean() removes entirely.
 
-    Keeps the benchmark measuring generalization, not the cleaner undoing its own noiser.
+    Keeps the benchmark measuring generalization, not the cleaner undoing its own noiser
+    (spec §7). Judged by behaviour, not string equality: " ขอบคุณครับ" counts as known
+    because the thanks rule removes it, though no list holds that exact string.
     """
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
     from noiser import TEMPLATES
 
-    def norm(s):
-        return s.strip(" ,!?").lower()
-
-    pairs = {
-        ("en", "greeting"): lex.EN_GREETINGS + lex.EN_PREAMBLES,
-        ("en", "trailing"): lex.EN_THANKS,
-        ("th", "greeting"): lex.TH_GREETINGS + lex.TH_PREAMBLES,
-        ("th", "trailing"): lex.TH_THANKS + lex.TH_PARTICLES,
-    }
-    for (lang, kind), words in pairs.items():
-        known = {norm(w) for w in words}
-        templates = [norm(t) for t in TEMPLATES[lang][kind]]
-        share = sum(t in known for t in templates) / len(templates)
-        assert share <= 0.5, (lang, kind, share)
+    query = {"en": "how do refunds work?", "th": "ค่าธรรมเนียมเท่าไหร่"}
+    for lang, kinds in TEMPLATES.items():
+        q = query[lang]
+        for kind in ("greeting", "trailing"):
+            temps = kinds[kind]
+            removed = [t for t in temps if clean(t + q if kind == "greeting" else q + t) == clean(q)]
+            assert len(removed) / len(temps) <= 0.5, (lang, kind, removed)

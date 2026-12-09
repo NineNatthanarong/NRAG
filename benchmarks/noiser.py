@@ -29,8 +29,8 @@ TEMPLATES: dict[str, dict[str, tuple[str, ...]]] = {
             "แอดคะ อยากทราบว่า ", "สอบถามหน่อยครับ ",
         ),
         "trailing": (
-            "ครับ", "ค่ะ", "คะ", "นะคะ", "ครับผม", " ขอบคุณมากค่ะ", " ขอบคุณครับ", "จ้า",
-            "ฮะ", "คร้าบ", "ค่า", " รบกวนด้วยนะคะ", "งับ",
+            "ครับ", "ค่ะ", "คะ", "นะคะ", "คับ", " ขอบคุณมากค่ะ", " ขอบคุณครับ", "ค้าบ",
+            "อ่ะ", "คร้าบ", "ค่า", " รบกวนด้วยนะคะ", "งับ",
         ),
         "emoji": ("🙏", "😅", "😊", "👍", "🤔", "😭", "✨", "❤️"),
     },
@@ -46,7 +46,9 @@ def _stretchable(ch: str) -> bool:
 def _elongate(text: str, rng: random.Random) -> str:
     """Repeat one letter 3-5 extra times inside a word of 3+ letters ("sooooo", "มากกกก")."""
     words = text.split(" ")
+    # people stretch expressive words, not IDs, versions, URLs or snake_case names
     spots = [(wi, ci) for wi, w in enumerate(words) if sum(c.isalpha() for c in w) >= 3
+             and not any(c.isdigit() or c in "./_@:" for c in w)
              for ci, c in enumerate(w) if _stretchable(c)]
     if not spots:
         return text
