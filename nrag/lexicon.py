@@ -33,6 +33,10 @@ EN_PREAMBLES = (
     "can you help me with", "could you help me with", "i need help with",
     "i have a question", "quick question",
 )
+# "Dear <these>," opens a letter (Dear Sir/Madam, Dear support team). Any other word may be
+# the subject: "Dear Amazon Customer," in a pasted phishing e-mail, "Dear John,".
+EN_DEAR_ADDRESSEES = ("sir", "sirs", "madam", "ma'am", "sir/madam", "sir or madam", "team", "support",
+                      "admin", "all", "everyone", "customer", "valued", "service", "care", "staff")
 # Words that may follow a non-colon preamble for it to be removed.
 EN_PREAMBLE_NEXT = (
     "how", "what", "why", "when", "where", "which", "who", "whom", "whose", "if",

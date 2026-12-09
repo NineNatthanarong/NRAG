@@ -263,8 +263,10 @@ _EN_THANKS_LEAD = re.compile(
     rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u')})"  # "Thank U, Next" is a song
     rf"(?:\s+for\s+[^.!?,]{{1,60}})?\s*[,.!]+(?=\s|$)", re.IGNORECASE)
 _TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:(?:นะ)?{_TH_PART_LOOSE}|น้า)(?=\s)")
-# A letter opener: "Dear Sir/Madam," "Dear support team," (not "Dear Evan Hansen tickets").
-_EN_DEAR = re.compile(r"^dear\s+(?:[^\s,]+\s+){0,3}[^\s,]+\s*,(?=\s|$)", re.IGNORECASE)
+# A letter opener to a generic addressee: "Dear Sir/Madam," "Dear support team," (not "Dear Evan
+# Hansen tickets", "Dear Amazon Customer,").
+_DEAR_WHO = f"(?:{_alt(lex.EN_DEAR_ADDRESSEES)})"
+_EN_DEAR = re.compile(rf"^dear\s+(?:{_DEAR_WHO}\s+){{0,3}}{_DEAR_WHO}\s*,(?=\s|$)", re.IGNORECASE)
 _LEADING = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE, _EN_THANKS_LEAD, _TH_THANKS_LEAD)
 # What a removed opener leaves in front: separators glued to it, then spaces and stand-alone
 # separators. A run glued to the next token starts it (:= --force ./gradlew !=); a "." or "-"
@@ -515,7 +517,7 @@ _LONG_TOKENS = 12
 # Letters outside Latin and Thai. The length rule is tuned for English and Thai: Chinese has no
 # spaces (any message is one token) and a short Russian question is complete.
 _OTHER_LETTER = re.compile("[^\\W\\d_A-Za-z\u00c0-\u024f\u0e00-\u0e7f]")  # é in Pokémon is Latin
-_OPENERS = (_EN_GREETING, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
+_OPENERS = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
 # particles too: rule 3 keeps one glued to ๆ (ครับๆ, ค่ะๆ), and is_ack reads it without the ๆ
 _ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES
 # Each piece must read one way only, or a failed match backtracks over every split (exponential):

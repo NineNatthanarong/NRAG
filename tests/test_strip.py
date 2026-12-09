@@ -296,6 +296,13 @@ def test_research_lexicon_additions(text, expected):
         ("Dear Sir/Madam, please stop cheque no. 000412. Regards,", "please stop cheque no. 000412."),
         ("Dear support team, any Dear Evan Hansen tickets left?", "any Dear Evan Hansen tickets left?"),
         ("Dear Evan Hansen tickets for Saturday", "Dear Evan Hansen tickets for Saturday"),
+        # only a generic addressee goes; a brand, name or department may be the subject
+        ("Dear Amazon Customer, your order has been cancelled. Is this email legit?",
+         "Dear Amazon Customer, your order has been cancelled. Is this email legit?"),
+        ("Dear Billing Department, why was I charged twice?", "Dear Billing Department, why was I charged twice?"),
+        ("Dear Valued Customer, is this real?", "is this real?"),
+        ("Dear Sir or Madam, please close my account.", "please close my account."),
+        ("Dear Ma'am, where is my refund?", "where is my refund?"),
         ("Kindly share the steps to update my KYC online. Thanks & Regards",
          "Kindly share the steps to update my KYC online."),
         ("How do I close my account? Best regards", "How do I close my account?"),
