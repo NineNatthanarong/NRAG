@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import math
+import sys
+from pathlib import Path
 
-from nrag.eval.ir_metrics import evaluate_run, ndcg_at_k, recall_at_k, reciprocal_rank
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+
+from ir_metrics import evaluate_run, ndcg_at_k, recall_at_k, reciprocal_rank
 
 
 def test_perfect_ranking():

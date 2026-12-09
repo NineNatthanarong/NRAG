@@ -1,0 +1,331 @@
+"""Shared helpers for the query-cleaning benchmarks.
+
+Dataset loaders (BEIR, MIRACL-th, TopiOCQA), the OpenRouter embedding client with its disk
+cache, and cosine retrieval scored with ``ir_metrics``. Nothing here imports ``nrag``:
+the benchmark must keep working after the v0.1 code is deleted.
+
+Bench-only dependencies: numpy, httpx, huggingface_hub (``pip install "nrag[bench]"``).
+"""
+
+from __future__ import annotations
+
+import gzip
+import io
+import json
+import os
+import random
+import sys
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+import numpy as np
+from ir_metrics import evaluate_run
+
+MODELS = [
+    ("openai/text-embedding-3-small", "te3-small"),
+    ("qwen/qwen3-embedding-4b", "qwen3-4b"),
+]
+METRICS = ("ndcg@10", "recall@10", "recall@100", "mrr")
+
+API_URL = "https://openrouter.ai/api/v1/embeddings"
+MAX_DOC_CHARS = 6000          # truncation guard (≈1500 tokens; both models have ≥8k ctx)
+BATCH = 128
+MAX_RETRIES = 6
+COST_CAP_USD = 5.0
+BEIR_URL = "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/{name}.zip"
+
+Corpus = Dict[str, dict]           # doc_id -> {"title": str, "text": str}
+Queries = Dict[str, str]           # query_id -> text
+Qrels = Dict[str, Dict[str, int]]  # query_id -> {doc_id: relevance}
+
+
+def slug(model_id: str) -> str:
+    return model_id.replace("/", "_")
+
+
+def cache_dir(base: Path, model_id: str, dataset: str) -> Path:
+    return base / slug(model_id) / dataset
+
+
+def _sha(texts: list[str]) -> str:
+    import hashlib
+
+    return hashlib.sha256("\x1f".join(texts).encode("utf-8")).hexdigest()[:16]
+
+
+# ------------------------------------------------------------------ OpenRouter client
+def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
+              dataset: str, cost_cap: float, kind: str = "corpus",
+              batch: int = BATCH) -> tuple[np.ndarray, dict]:
+    """Embed ``texts`` (batched, retried, disk-cached). Returns (matrix, meta).
+
+    Cache is written per batch (``shard_{kind}_NNN.npy`` + ``meta_{kind}.json``), so a
+    crash or a cost-cap abort resumes from where it stopped instead of re-paying for
+    work. ``kind`` separates the corpus and each query arm in the same model/dataset dir.
+    A cached matrix is reused only when the exact texts match (``texts_sha``), so editing
+    the noiser or the cleaner can never serve stale vectors.
+    """
+    import httpx
+
+    cdir = cache_dir(cache, model, dataset)
+    npy = cdir / f"matrix_{kind}.npy"
+    meta = cdir / f"meta_{kind}.json"
+    sha = _sha(texts)
+    if npy.exists() and meta.exists():
+        m = json.loads(meta.read_text())
+        if m.get("n") == len(texts) and m.get("texts_sha") == sha:
+            print(f"  [cache] {model} / {dataset} [{kind}]: {len(texts)} vectors, "
+                  f"${m['cost']:.4f} spent previously", file=sys.stderr)
+            return np.load(npy), m
+
+    cdir.mkdir(parents=True, exist_ok=True)
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    n_batches = (len(texts) + batch - 1) // batch
+    cost = 0.0
+    tokens = 0
+    dim = None
+    n_done = 0
+
+    # resume: load any completed shards and their recorded cost
+    shards: dict[int, np.ndarray] = {}
+    if meta.exists():
+        m = json.loads(meta.read_text())
+        if m.get("n") == len(texts) and m.get("texts_sha") == sha:
+            cost, tokens = m["cost"], m["tokens"]
+            for p in sorted(cdir.glob(f"shard_{kind}_*.npy")):
+                idx = int(p.stem.rsplit("_", 1)[1])
+                arr = np.load(p)
+                shards[idx] = arr
+                n_done += len(arr)
+            dim = m["dim"]
+            print(f"  [resume] {model} / {dataset} [{kind}]: {n_done}/{len(texts)} vectors cached, "
+                  f"${cost:.4f} already spent", file=sys.stderr)
+        else:  # stale shards from different texts must not be mixed in
+            for p in cdir.glob(f"shard_{kind}_*.npy"):
+                p.unlink()
+
+    client = httpx.Client(timeout=120.0)
+    last: object = None
+    try:
+        for i in range(0, len(texts), batch):
+            idx = i // batch
+            if idx in shards:
+                continue
+            chunk = []
+            for t in texts[i:i + batch]:
+                txt = t[:MAX_DOC_CHARS].strip()
+                if not txt:  # empty inputs -> 400 "too_small" on OpenRouter; use a neutral vector
+                    txt = " "
+                chunk.append(txt)
+            for attempt in range(1, MAX_RETRIES + 1):
+                try:
+                    r = client.post(API_URL, headers=headers,
+                                    json={"model": model, "input": chunk})
+                except httpx.HTTPError as e:
+                    r = None
+                    last = e
+                if r is not None and r.status_code == 200:
+                    d = r.json()
+                    rows = [x["embedding"] for x in d["data"]]
+                    if dim is None:
+                        dim = len(rows[0])
+                    if len(rows) != len(chunk) or any(len(x) != dim for x in rows):
+                        raise RuntimeError(f"bad embedding batch from {model}: "
+                                           f"{len(rows)} rows for {len(chunk)} inputs")
+                    shards[idx] = np.asarray(rows, dtype=np.float32)
+                    np.save(cdir / f"shard_{kind}_{idx:03d}.npy", shards[idx])
+                    u = d.get("usage") or {}
+                    cost += float(u.get("cost") or 0.0)
+                    tokens += int(u.get("prompt_tokens") or 0)
+                    n_done += len(rows)
+                    m = {"model": model, "dataset": dataset, "kind": kind, "n": len(texts),
+                         "dim": dim, "cost": cost, "tokens": tokens,
+                         "texts_sha": sha, "done": n_done,
+                         "date": time.strftime("%Y-%m-%d")}
+                    meta.write_text(json.dumps(m, indent=2))
+                    break
+                last = r.status_code if r is not None else last
+                body = ""
+                if r is not None:
+                    try:
+                        body = r.text[:200].replace("\n", " ")
+                    except Exception:
+                        body = ""
+                wait = min(30.0, 1.5 ** attempt * (0.5 + 0.5 * random.random()))
+                if r is not None and r.status_code == 429:
+                    wait = max(wait, float(r.headers.get("retry-after", wait)))
+                print(f"  [retry {attempt}/{MAX_RETRIES}] {model} {last}: {body} — wait {wait:.1f}s",
+                      file=sys.stderr)
+                time.sleep(wait)
+            else:
+                raise RuntimeError(f"embedding failed for {model} after {MAX_RETRIES} tries: {last}")
+            if n_done % (batch * 25) == 0:
+                print(f"  {model} / {dataset}: {n_done}/{len(texts)} "
+                      f"(~${cost:.3f})", file=sys.stderr)
+            if cost > cost_cap:
+                raise RuntimeError(f"cost cap ${cost_cap:.2f} exceeded (spent ${cost:.3f}); aborting. "
+                                   f"Rerun to resume from cache.")
+    finally:
+        client.close()
+
+    mat = np.concatenate([shards[i] for i in range(n_batches)], axis=0)
+    m = {"model": model, "dataset": dataset, "kind": kind, "n": len(texts), "dim": dim,
+         "cost": cost, "tokens": tokens, "texts_sha": sha, "done": len(texts),
+         "date": time.strftime("%Y-%m-%d")}
+    np.save(npy, mat)
+    for p in cdir.glob(f"shard_{kind}_*.npy"):
+        p.unlink()
+    meta.write_text(json.dumps(m, indent=2))
+    return mat, m
+
+
+def dense_run(emb_corpus: np.ndarray, emb_queries: np.ndarray,
+              doc_ids: list[str], query_ids: list[str], qrels, *, k: int = 100) -> dict:
+    """Cosine top-k retrieval scored with ``METRICS``."""
+    q = emb_queries / np.maximum(np.linalg.norm(emb_queries, axis=1, keepdims=True), 1e-12)
+    d = emb_corpus / np.maximum(np.linalg.norm(emb_corpus, axis=1, keepdims=True), 1e-12)
+    run: dict[str, dict[str, float]] = {}
+    for start in range(0, len(query_ids), 256):  # bounded memory on large corpora
+        sims = q[start:start + 256] @ d.T
+        for row, qid in enumerate(query_ids[start:start + 256]):
+            top = np.argpartition(-sims[row], min(k, len(doc_ids) - 1))[:k]
+            top = top[np.argsort(-sims[row][top])]
+            run[qid] = {doc_ids[j]: float(sims[row, j]) for j in top}
+    return evaluate_run(qrels, run, METRICS)
+
+
+# ------------------------------------------------------------------ datasets
+def load_beir_stdlib(dataset: str, data_dir: str = "datasets",
+                     split: str = "test") -> Tuple[Corpus, Queries, Qrels]:
+    """Download + parse a BEIR dataset with the standard library only."""
+    root = os.path.join(data_dir, dataset)
+    if not os.path.exists(os.path.join(root, "corpus.jsonl")):
+        os.makedirs(data_dir, exist_ok=True)
+        url = BEIR_URL.format(name=dataset)
+        print(f"downloading {url} ...", file=sys.stderr)
+        with urllib.request.urlopen(url) as resp:
+            data = resp.read()
+        zipfile.ZipFile(io.BytesIO(data)).extractall(data_dir)
+
+    corpus: Corpus = {}
+    with open(os.path.join(root, "corpus.jsonl"), encoding="utf-8") as fh:
+        for line in fh:
+            d = json.loads(line)
+            corpus[str(d["_id"])] = {"title": d.get("title", ""), "text": d.get("text", "")}
+
+    queries: Queries = {}
+    with open(os.path.join(root, "queries.jsonl"), encoding="utf-8") as fh:
+        for line in fh:
+            d = json.loads(line)
+            queries[str(d["_id"])] = d["text"]
+
+    qrels: Qrels = {}
+    with open(os.path.join(root, "qrels", f"{split}.tsv"), encoding="utf-8") as fh:
+        next(fh)  # header
+        for line in fh:
+            qid, did, score = line.rstrip("\n").split("\t")
+            qrels.setdefault(qid, {})[did] = int(score)
+    queries = {qid: q for qid, q in queries.items() if qid in qrels}
+    return corpus, queries, qrels
+
+
+def _hf_file(repo: str, filename: str, data_dir: str) -> str:
+    from huggingface_hub import hf_hub_download
+
+    return hf_hub_download(repo_id=repo, repo_type="dataset", filename=filename,
+                           local_dir=os.path.join(data_dir, repo.replace("/", "__")))
+
+
+def load_miracl_th(data_dir: str = "datasets", n_distractors: int = 50_000,
+                   seed: int = 0) -> Tuple[Corpus, Queries, Qrels]:
+    """MIRACL Thai dev: topics + qrels, corpus = every judged passage + sampled distractors.
+
+    shortcut: the full Thai corpus is ~540k passages; embedding it twice blows the cost cap.
+    Judged passages (relevant and judged-non-relevant) plus ``n_distractors`` sampled ones
+    inflate absolute scores but keep arm-vs-arm deltas comparable. Upgrade: full corpus.
+    """
+    topics = _hf_file("miracl/miracl", "miracl-v1.0-th/topics/topics.miracl-v1.0-th-dev.tsv", data_dir)
+    qrel_f = _hf_file("miracl/miracl", "miracl-v1.0-th/qrels/qrels.miracl-v1.0-th-dev.tsv", data_dir)
+
+    queries: Queries = {}
+    with open(topics, encoding="utf-8") as fh:
+        for line in fh:
+            qid, text = line.rstrip("\n").split("\t", 1)
+            queries[qid] = text
+
+    qrels: Qrels = {}
+    judged: set[str] = set()
+    with open(qrel_f, encoding="utf-8") as fh:
+        for line in fh:
+            qid, _, did, rel = line.split()
+            judged.add(did)
+            if int(rel) > 0:
+                qrels.setdefault(qid, {})[did] = int(rel)
+    queries = {q: t for q, t in queries.items() if q in qrels}
+
+    rng = random.Random(seed)
+    corpus: Corpus = {}
+    reservoir: List[Tuple[str, dict]] = []
+    seen = 0
+    for part in ("docs-0.jsonl.gz", "docs-1.jsonl.gz"):
+        path = _hf_file("miracl/miracl-corpus", f"miracl-corpus-v1.0-th/{part}", data_dir)
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            for line in fh:
+                d = json.loads(line)
+                did = str(d["docid"])
+                doc = {"title": d.get("title", ""), "text": d.get("text", "")}
+                if did in judged:
+                    corpus[did] = doc
+                    continue
+                seen += 1  # reservoir sampling keeps memory at n_distractors docs
+                if len(reservoir) < n_distractors:
+                    reservoir.append((did, doc))
+                else:
+                    j = rng.randrange(seen)
+                    if j < n_distractors:
+                        reservoir[j] = (did, doc)
+    corpus.update(reservoir)
+    return corpus, queries, qrels
+
+
+def load_topiocqa(data_dir: str = "datasets", n_corpus: int = 20_000,
+                  seed: int = 0) -> Tuple[Corpus, Dict[str, Tuple[str, List[str]]], Qrels]:
+    """TopiOCQA dev turns with their user history; corpus = gold passages (+ train padding).
+
+    shortcut: the real corpus is ~25M Wikipedia passages. Gold passages of dev turns padded
+    with train gold passages up to ``n_corpus`` keep with-vs-without-history comparable at a
+    tiny cost. Absolute scores are inflated. Upgrade: the full wiki corpus.
+    """
+    def read(split: str) -> List[dict]:
+        path = _hf_file("McGill-NLP/TopiOCQA", f"data/topiocqa_{split}.jsonl", data_dir)
+        with open(path, encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh]
+
+    corpus: Corpus = {}
+    turns: Dict[str, Tuple[str, List[str]]] = {}
+    qrels: Qrels = {}
+    for t in read("valid"):
+        gold = t.get("Gold_passage") or {}
+        did = str(gold.get("id") or "")
+        if not did:
+            continue
+        qid = f"{t['Conversation_no']}_{t['Turn_no']}"
+        history = [str(x) for x in t.get("Context", [])[0::2]]  # Context alternates Q, A
+        turns[qid] = (t["Question"], history)
+        qrels[qid] = {did: 1}
+        corpus[did] = {"title": gold.get("title", ""), "text": gold.get("text", "")}
+
+    pad = []
+    for t in read("train"):
+        gold = t.get("Gold_passage") or {}
+        did = str(gold.get("id") or "")
+        if did and did not in corpus:
+            pad.append((did, {"title": gold.get("title", ""), "text": gold.get("text", "")}))
+    pad = list(dict(pad).items())
+    random.Random(seed).shuffle(pad)
+    for did, doc in pad[: max(0, n_corpus - len(corpus))]:
+        corpus[did] = doc
+    return corpus, turns, qrels
