@@ -40,6 +40,7 @@ from bench_common import (
     load_topiocqa,
 )
 from gates import CLEAN_ARMS, build_cells, conv_verdict, latest_cleaner, verdict_lines
+from lexical import LEXICAL, LexicalIndex
 from noiser import noise
 
 HERE = Path(__file__).resolve().parent
@@ -157,7 +158,9 @@ def main() -> int:
     ap.add_argument("--phase", type=int, choices=(0, 2), required=True)
     ap.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS))
     ap.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))
-    ap.add_argument("--models", nargs="+", default=[m for m, _ in MODELS])
+    ap.add_argument("--models", nargs="+", default=[m for m, _ in MODELS],
+                    help="OpenRouter embedding model ids, or the free local retrievers "
+                         f"{' / '.join(LEXICAL)}")
     ap.add_argument("--verdict-models", nargs="+", default=None,
                     help="embedders the verdicts judge (default: --models)")
     ap.add_argument("--limit-docs", type=int, default=None)
@@ -169,7 +172,7 @@ def main() -> int:
     args = ap.parse_args()
 
     key = os.environ.get("OPENROUTER_API_KEY", "").strip()  # a pasted key may carry \r or a space
-    if not key:
+    if not key and any(m not in LEXICAL for m in args.models):
         print("error: OPENROUTER_API_KEY not set — refusing to run (no embedding calls made).",
               file=sys.stderr)
         return 2
@@ -191,6 +194,24 @@ def main() -> int:
     spent = 0.0
     new_rows: list[dict] = []
     noise_fp: dict = {}  # level -> sha of this dataset's noisy queries, set per dataset below
+
+    def scorer(model, dataset, doc_texts, doc_ids, qids, qrels, corpus_kind):
+        """``score(texts, known, kind) -> metrics`` against this corpus, lexical or dense."""
+        nonlocal spent
+        if model in LEXICAL:  # free and local: no key, no cache
+            index = LexicalIndex(model, doc_texts)
+            return lambda texts, known, kind: index.run(texts, doc_ids, qids, qrels)
+        emb_c, meta = embed_all(model, doc_texts, key=key, cache=cache, dataset=dataset,
+                                kind=corpus_kind, cost_cap=args.cost_cap - spent)
+        spent += meta["fresh_cost"]
+
+        def score(texts, known, kind):
+            nonlocal spent
+            emb_q, fresh = embed_texts(model, texts, known, key=key, cache=cache,
+                                       dataset=dataset, kind=kind, cost_cap=args.cost_cap - spent)
+            spent += fresh
+            return dense_run(emb_c, emb_q, doc_ids, qids, qrels)
+        return score
 
     def emit(row: dict) -> None:
         if row["arm"] in CLEAN_ARMS:
@@ -223,25 +244,18 @@ def main() -> int:
             arms.append(("clean_raw", None, [cleaner(queries[q]) for q in qids]))
 
         for model in args.models:
-            emb_c, meta = embed_all(model, [doc_text(corpus[d]) for d in doc_ids], key=key,
-                                    cache=cache, dataset=dataset, kind=f"corpus{doc_tag}",
-                                    cost_cap=args.cost_cap - spent)
-            spent += meta["fresh_cost"]
+            score = scorer(model, dataset, [doc_text(corpus[d]) for d in doc_ids], doc_ids,
+                           qids, qrels, f"corpus{doc_tag}")
             # text -> vector per level, each seeded with the raw arm's: identical strings share a
             # vector within a level, and a level's cache never depends on which others ran
             by_level: dict = {}
             for arm, level, texts in arms:
                 known = by_level.setdefault(level, dict(by_level.get(None, {})))
-                kind = f"q_{arm}{'_' + level if level else ''}{limit_tag}"
-                emb_q, fresh = embed_texts(model, texts, known, key=key, cache=cache,
-                                           dataset=dataset, kind=kind,
-                                           cost_cap=args.cost_cap - spent)
-                spent += fresh
+                metrics = score(texts, known, f"q_{arm}{'_' + level if level else ''}{limit_tag}")
                 emit({"phase": args.phase, "dataset": dataset, "lang": lang,
                       "embedder": names.get(model, model), "model": model, "level": level,
                       "arm": arm, "n_queries": len(qids), "n_docs": len(doc_ids),
-                      "limited": bool(limit_tag),
-                      "metrics": dense_run(emb_c, emb_q, doc_ids, qids, qrels), "date": today})
+                      "limited": bool(limit_tag), "metrics": metrics, "date": today})
 
     if args.conv:
         corpus, turns, qrels = load_topiocqa(args.data_dir)
@@ -254,21 +268,15 @@ def main() -> int:
                      ("clean_hist", [cleaner(turns[q][0], history=turns[q][1]) for q in qids])]
         sub_qrels = {q: qrels[q] for q in qids}
         for model in args.models:
-            emb_c, meta = embed_all(model, [doc_text(corpus[d]) for d in doc_ids], key=key,
-                                    cache=cache, dataset="topiocqa", kind="corpus",
-                                    cost_cap=args.cost_cap - spent)
-            spent += meta["fresh_cost"]
+            score = scorer(model, "topiocqa", [doc_text(corpus[d]) for d in doc_ids], doc_ids,
+                           qids, sub_qrels, "corpus")
             known = {}
             for arm, texts in conv_arms:
-                emb_q, fresh = embed_texts(model, texts, known, key=key, cache=cache,
-                                           dataset="topiocqa", kind=f"q_{arm}_n{len(qids)}",
-                                           cost_cap=args.cost_cap - spent)
-                spent += fresh
+                metrics = score(texts, known, f"q_{arm}_n{len(qids)}")
                 emit({"phase": 2, "dataset": "topiocqa", "lang": "en",
                       "embedder": names.get(model, model), "model": model, "level": None,
                       "arm": arm, "n_queries": len(qids), "n_docs": len(doc_ids),
-                      "limited": bool(args.limit_queries),
-                      "metrics": dense_run(emb_c, emb_q, doc_ids, qids, sub_qrels), "date": today})
+                      "limited": bool(args.limit_queries), "metrics": metrics, "date": today})
 
     # limited smoke runs never feed the report or the gates
     rows = [r for r in read_rows() if not r.get("limited")]

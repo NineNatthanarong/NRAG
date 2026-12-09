@@ -152,3 +152,25 @@ def test_changing_levels_never_re_embeds_a_cached_arm(bench, monkeypatch):
         assert bench(*run, "medium") == 0
         assert bench(*run, "light", "medium", "heavy") == 0
         assert bench(*run, "heavy", "light") == 0
+
+
+def test_lexical_models_run_free_without_a_key(bench, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    assert bench("--phase", "2", "--datasets", "scifact", "--models", "bm25", "tfidf") == 0
+    rows = bench.rows()
+    assert {r["embedder"] for r in rows} == {"bm25", "tfidf"}
+    assert {r["arm"] for r in rows} == {"raw", "noisy", "clean_noisy", "clean_raw"}
+    raw = [r for r in rows if r["arm"] == "raw"]
+    assert all(r["metrics"]["ndcg@10"] > 0.9 and r["metrics"]["recall@100"] == 1.0 for r in raw)
+    md = clean_bench.RESULTS_MD.read_text(encoding="utf-8")
+    assert "| scifact | bm25 |" in md and "| scifact | tfidf |" in md
+
+
+def test_lexical_models_run_the_history_arm(bench, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    turns = {q: (t, ["what is compound 7"]) for q, t in QUERIES.items()}
+    monkeypatch.setattr(clean_bench, "load_topiocqa", lambda *a: (CORPUS, turns, QRELS))
+    bench("--phase", "2", "--datasets", "scifact", "--models", "bm25", "--conv")
+    conv = [r for r in bench.rows() if r["dataset"] == "topiocqa"]
+    assert {(r["embedder"], r["arm"]) for r in conv} == {
+        ("bm25", "raw"), ("bm25", "clean_nohist"), ("bm25", "clean_hist")}
