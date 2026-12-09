@@ -99,7 +99,8 @@ They run in this order. Every rule is a precompiled module-level regex or a dict
 - Compile one alternation regex per `Cleaner`.
 
 **Rule 5: History carry-over (only when `history` is passed)**
-- Trigger: the cleaned message is short (builder picks a threshold, about ≤ 4 words or ≤ 15 Thai characters) **or** it contains a reference marker. Thai: อันนั้น, อันนี้, ตัวนั้น, แล้ว…ล่ะ. English: "it", "that one", "what about", "and …?".
+- Trigger, Thai: the cleaned message is short (≤ 15 Thai characters) **or** it contains a reference marker (อันนั้น, อันนี้, ตัวนั้น, แล้ว…ล่ะ).
+- Trigger, English (changed 2026-12-10 on measurement, see the ledger): a reference marker ("that one", "what about", "and …?") in ≤ 12 words, **or** a pronoun (it, they, this, that, …; "there" as a place) in ≤ 8 words, **or** ≤ 4 function words only ("how much?"). A short English message with a word of its own ("refund policy?") does not carry: on TopiOCQA this beats the length rule on BM25, TF-IDF and six embedders, and with unrelated history it cuts the harm from −0.069 to −0.0004 nDCG@10 (nfcorpus).
 - When triggered, prepend the cleaned **last** user turn: `"<last turn> <current>"`.
 - This is the riskiest rule because the topic may have changed. Its benchmark is separate (§7), and it is dropped if it does not pay off.
 

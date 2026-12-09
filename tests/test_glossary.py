@@ -221,8 +221,9 @@ def test_the_carry_cut_never_shortens_a_key_into_another():
 ])
 def test_a_glossary_term_turn_is_not_an_ack(glossary, turn):
     """A turn that is only a listed term ("HMM") says something, though it reads like "hmm"."""
-    out = Cleaner(glossary)("python library?", history=["How do I reset my router password?", turn])
-    assert out == f"{turn} ({glossary[turn]}) python library?"
+    out = Cleaner(glossary)("is there a python library for it?",
+                            history=["How do I reset my router password?", turn])
+    assert out == f"{turn} ({glossary[turn]}) is there a python library for it?"
 
 
 def test_noiser_overlap_under_half():

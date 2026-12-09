@@ -91,7 +91,7 @@ def test_any_sequence_history_works_like_a_list(box):
         ("โอเค ทำไมยังไม่ได้รับเงินคืนเลยล่ะ", False),
         ("ได้ แล้วจะได้รับของภายในกี่วันแหละ", False),
         ("ราคา", True),                       # short Thai
-        ("refund policy?", True),             # 2 tokens
+        ("refund policy?", False),            # short, but a topic of its own (TopiOCQA + unrelated-history check)
         ("what about the pro plan?", True),
         ("And for students?", True),
         ("how about weekends", True),
@@ -236,8 +236,9 @@ def test_is_not_ack(text):
          "Does my plan cover physio? and the copay?"),  # a whole thanks-for turn is still an ack
         ("and the copay?", ["Does my plan cover physio?", "Thanks for the update on ticket #4821. Thanks again!"],
          "Does my plan cover physio? and the copay?"),
+        # known cost: a pronoun that points inside its own message still carries (needs_history)
         ("Thanks for rebooking flight UA857, is it delayed?", ["How do I change the email address on my account?"],
-         "Thanks for rebooking flight UA857, is it delayed?"),  # the clause is content: not short
+         "How do I change the email address on my account? Thanks for rebooking flight UA857, is it delayed?"),
         # ... but an ack that goes on to say something is that turn's content
         ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "yes, the black one"],
          "yes, the black one how much is it?"),
@@ -299,16 +300,17 @@ def test_bad_history_item_is_named():
 
 
 def test_accented_names_are_still_english():
-    assert clean("who created Pokémon?", history=["what does Nintendo make"]) == (
-        "what does Nintendo make who created Pokémon?")
+    # é is a Latin letter: the English pronoun rule still applies
+    assert clean("who created Pokémon and when did it launch", history=["what does Nintendo make"]) == (
+        "what does Nintendo make who created Pokémon and when did it launch")
 
 
 def test_a_long_previous_turn_is_cut_to_its_start():
     prev = "I have been trying to verify my business account since Monday and nothing arrives. " * 6
-    out = clean("opening hours on Sunday?", history=[prev])
+    out = clean("is it open on Sunday?", history=[prev])
     assert out.startswith("I have been trying to verify my business account")
-    assert out.endswith(" opening hours on Sunday?")
-    assert len(out) <= 200 + len(" opening hours on Sunday?")
+    assert out.endswith(" is it open on Sunday?")
+    assert len(out) <= 200 + len(" is it open on Sunday?")
 
 
 def test_the_carry_limit_counts_the_users_words_not_glossary_expansions():
@@ -318,3 +320,35 @@ def test_the_carry_limit_counts_the_users_words_not_glossary_expansions():
     out = Cleaner(g)("and for Bangkok?", history=[prev])
     assert out.endswith("for the Enterprise Gold plan in Singapore? and for Bangkok?")
     assert "SSO (single sign-on)" in out
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # English: a pronoun in a short message (≤ 8 words) points back at an earlier turn
+        ("is it waterproof?", True),
+        ("who directed it?", True),
+        ("what was their first album", True),
+        ("how do I get there", True),           # there as a place
+        # a message of function words only cannot stand alone
+        ("how much?", True),
+        ("why?", True),
+        ("and?", True),
+        # a short message with a word of its own is a new question
+        ("vitamin d deficiency", False),
+        ("price of the pro plan", False),
+        ("is there a fee", False),               # existential there
+        ("Is it possible to export data to CSV from the dashboard", False),  # past 8 words
+    ],
+)
+def test_english_trigger_is_a_pronoun_or_a_function_word_follow_up(text, expected):
+    assert needs_history(text) is expected
+
+
+@pytest.mark.parametrize("text", ["is it waterproof?", "how much?"])
+def test_a_greeting_opens_a_new_question(text):
+    assert needs_history(text, opened=True) is False
+
+
+def test_short_topic_after_unrelated_history_is_untouched():
+    assert clean("vitamin d deficiency", history=["how do I renew my passport?"]) == "vitamin d deficiency"

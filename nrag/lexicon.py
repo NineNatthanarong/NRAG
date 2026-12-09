@@ -140,6 +140,17 @@ ACKS = ("ok", "okay", "k", "kk", "got it", "cool", "great", "sure", "yes", "yep"
 # A message containing one of these points back at an earlier turn.
 TH_REF_MARKERS = ("อันนั้น", "อันนี้", "ตัวนั้น", "ตัวนี้", "อันเดิม")
 EN_REF_MARKERS = ("what about", "how about", "that one", "this one", "the other one")
+# Rule 5, English: a pronoun in a short message points back at an earlier turn ("who directed
+# it?"); "there" counts as a place only (rules.py drops "is there"). A short message of these
+# function words only cannot stand alone ("how much?", "why?").
+EN_PRONOUNS = ("it", "its", "they", "them", "their", "this", "that", "these", "those", "he",
+               "she", "him", "his", "her")
+EN_FUNCTION_WORDS = frozenset((
+    "how", "much", "many", "what", "whats", "what's", "when", "where", "why", "who", "which",
+    "whom", "whose", "is", "are", "was", "were", "do", "does", "did", "can", "could", "would",
+    "should", "will", "may", "might", "the", "a", "an", "of", "for", "to", "in", "on", "at", "by",
+    "with", "about", "so", "then", "and", "or", "ok", "okay", "yes", "no", "really", "more",
+    "else", "too", "also", "again", "one", "ones"))
 
 # Common English words spelled with a double letter (general English, not taken from any
 # benchmark). Rule 1 collapses a stretched run (3+ of a letter) to two letters only when that

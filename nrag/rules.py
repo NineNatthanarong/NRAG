@@ -654,6 +654,12 @@ _SHORT_TOKENS = 4
 # Past these a message stands on its own, marker or not ("this is the error I get: ...").
 _LONG_THAI_CHARS = 40
 _LONG_TOKENS = 12
+_PRONOUN_TOKENS = 8
+_EN_PRONOUN = re.compile(rf"(?i)\b(?:{_alt(lex.EN_PRONOUNS)})(?![\w-])"
+                         # "there" as a place, not the existential "is there" / "there were"
+                         r"|(?<!\bis )(?<!\bare )(?<!\bwas )(?<!\bwere )(?<!\bhas )(?<!\bhave )"
+                         r"\bthere\b(?! (?:is|are|was|were|be|been)\b)")
+_EN_WORD = re.compile(r"[a-z']+")
 # Letters outside Latin and Thai. The length rule is tuned for English and Thai: Chinese has no
 # spaces (any message is one token) and a short Russian question is complete.
 _OTHER_LETTER = re.compile("[^\\W\\d_A-Za-z\u00c0-\u024f\u0e00-\u0e7f]")  # é in Pokémon is Latin
@@ -718,12 +724,17 @@ def _ack_then_follow(text: str) -> bool:
 
 
 def needs_history(text: str, *, opened: bool = False) -> bool:
-    """Rule 5 trigger: the cleaned message is too short or points back at an earlier turn.
+    """Rule 5 trigger: the cleaned message points back at an earlier turn.
+
+    Thai: a reference marker or follow-up form, or a short message. English: a reference
+    marker, a pronoun in a message of at most 8 words ("who directed it?"), or at most 4
+    function words ("how much?"). A short English message with a word of its own ("refund
+    policy?") is a question of its own: measured on TopiOCQA and with unrelated history (spec §7).
 
     ``opened``: the message began with a greeting or opener, so only a marker counts.
 
-    shortcut: length and marker heuristics only; a topic change after a short message still
-    pulls in the previous turn. Upgrade: measure per corpus (TopiOCQA arm of clean_bench).
+    shortcut: word heuristics only; a pronoun that points inside its own message ("... UA857,
+    is it delayed?") still pulls in the previous turn. Upgrade: a conversational Thai set.
     """
     if _THAI_CHAR.search(text):
         text = _without_bare_filler(text, opened)
@@ -735,5 +746,11 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
     tokens = len(text.split())
     if tokens > _LONG_TOKENS:
         return False
-    short = tokens <= _SHORT_TOKENS and not _OTHER_LETTER.search(text)
-    return bool(_EN_REF.search(text)) or text.startswith(_EN_AND) or (not opened and short)
+    if _EN_REF.search(text) or text.startswith(_EN_AND):
+        return True
+    if opened or _OTHER_LETTER.search(text):
+        return False
+    if tokens <= _PRONOUN_TOKENS and _EN_PRONOUN.search(text):
+        return True
+    words = _EN_WORD.findall(text.lower())
+    return tokens <= _SHORT_TOKENS and bool(words) and all(w in lex.EN_FUNCTION_WORDS for w in words)
