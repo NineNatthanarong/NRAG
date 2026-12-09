@@ -261,19 +261,22 @@ _TH_THANKS = re.compile(rf"\s(?<!กับ\s)(?<!หรือ\s)(?<!\band\s)(?<!
 
 
 def _particles() -> str:
-    """The particle alternation, each particle guarded against the words that end with it."""
+    """The particle alternation, each particle guarded against the words that end with it and
+    against a leading vowel right before it (เจ้า is a word)."""
     out = []
     for p in sorted(lex.TH_PARTICLES, key=len, reverse=True):
         # checked after the literal, so every branch starts with one (fast to rule out)
         guard = "".join(f"(?<!{re.escape(w)})" for w in lex.TH_PARTICLE_WORDS
                         if w.endswith(p) and len(w) > len(p))
-        out.append(re.escape(p) + guard + ("บ*" if p == "ครับ" else ""))
+        out.append(re.escape(p) + f"(?<![\u0e40-\u0e44]{re.escape(p)})" + guard
+                   + ("บ*" if p == "ครับ" else ""))
     return "|".join(out)
 
 
-# Particles at the end of a clause; never right after a leading vowel (เจ้า is a word).
-_TH_PARTICLE_END = re.compile(
-    rf"(?<![\u0e40-\u0e44])(?:{_particles()})+(?=$|[\s,.!?;:)\]\"'])")
+# A run of particles; _drop_particle keeps it unless a clause ends right after it. (As a
+# lookahead here, a long glued run was rescanned from each of its particles: quadratic.)
+_TH_PARTICLE_END = re.compile(f"(?:{_particles()})+")
+_CLAUSE_END = ",.!?;:)]\"'"
 
 
 # Quoted or inline-code text is mentioned, not used ('ตอบว่า "ครับ"', `(ครับ|ค่ะ)$`): its
@@ -295,6 +298,9 @@ _COORD_BEFORE = re.compile(rf"(?:{_alt(lex.TH_PARTICLES)})\s*{_COORD}\s*(?:น�
 
 def _drop_particle(m: re.Match) -> str:
     s, a, b = m.string, m.start(), m.end()
+    nxt = s[b:b + 1]
+    if nxt and not (nxt.isspace() or nxt in _CLAUSE_END):
+        return m.group()  # glued to a word: not at the end of a clause
     if _COORD_AFTER.match(s, b) or _COORD_BEFORE.search(s, max(0, a - 24), a):
         return m.group()
     return ""

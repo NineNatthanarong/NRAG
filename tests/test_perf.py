@@ -27,6 +27,11 @@ PATHOLOGICAL = {
     "code_particles": "`x` ครับ " * 11_111,
     "quoted_then_particle": "'a' ครับ " * 8_000,
     "quoted_replies": "[" + ", ".join(['"ได้ค่ะ"', '"ขอบคุณค่ะ"', '"เรียบร้อยครับ"'] * 2_000) + "]",
+    # a run of glued particles with no space or punctuation after it
+    "glued_particles": "ครับ" * 25_000 + "x",
+    "glued_kha": "คะ" * 25_000 + "x",
+    "glued_mixed": "ครับค่ะจ้า" * 6_000 + "ๆ",
+    "quoted_glued": '"a" ' * 12_000 + "ครับก" * 10_000,
 }
 
 
