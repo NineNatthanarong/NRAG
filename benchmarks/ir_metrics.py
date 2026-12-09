@@ -118,6 +118,12 @@ def evaluate_run(
     return {m: (totals[m] / n if n else 0.0) for m in metrics}
 
 
+def per_query(qrels: Qrels, run: Run, metric: str = "ndcg@10") -> Dict[str, float]:
+    """``metric`` per judged query: the values ``evaluate_run`` averages (for paired stats)."""
+    return {qid: _eval_one(metric, _ranked_docs(run.get(qid, {})), rel)
+            for qid, rel in qrels.items() if rel}
+
+
 def _evaluate_external(qrels, run, metrics, backend):  # pragma: no cover - optional deps
     if backend == "ranx":
         from ranx import Qrels as RQ

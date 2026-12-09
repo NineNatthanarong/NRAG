@@ -365,9 +365,9 @@ def embed_texts(model: str, texts: list[str], known: dict, *, key: str, cache: P
     return np.stack([known[t] for t in texts]), fresh
 
 
-def dense_run(emb_corpus: np.ndarray, emb_queries: np.ndarray,
-              doc_ids: list[str], query_ids: list[str], qrels, *, k: int = 100) -> dict:
-    """Cosine top-k retrieval scored with ``METRICS``."""
+def dense_search(emb_corpus: np.ndarray, emb_queries: np.ndarray, doc_ids: list[str],
+                 query_ids: list[str], *, k: int = 100) -> dict[str, dict[str, float]]:
+    """Cosine top-k: {query_id: {doc_id: score}}."""
     q = emb_queries / np.maximum(np.linalg.norm(emb_queries, axis=1, keepdims=True), 1e-12)
     d = emb_corpus / np.maximum(np.linalg.norm(emb_corpus, axis=1, keepdims=True), 1e-12)
     run: dict[str, dict[str, float]] = {}
@@ -377,7 +377,25 @@ def dense_run(emb_corpus: np.ndarray, emb_queries: np.ndarray,
             top = np.argpartition(-sims[row], min(k, len(doc_ids) - 1))[:k]
             top = top[np.argsort(-sims[row][top])]
             run[qid] = {doc_ids[j]: float(sims[row, j]) for j in top}
-    return evaluate_run(qrels, run, METRICS)
+    return run
+
+
+def dense_run(emb_corpus: np.ndarray, emb_queries: np.ndarray,
+              doc_ids: list[str], query_ids: list[str], qrels, *, k: int = 100) -> dict:
+    """Cosine top-k retrieval scored with ``METRICS``."""
+    return evaluate_run(qrels, dense_search(emb_corpus, emb_queries, doc_ids, query_ids, k=k),
+                        METRICS)
+
+
+def paired_ci(a: dict[str, float], b: dict[str, float], *, n_boot: int = 1000,
+              seed: int = 0) -> tuple[float, float, float]:
+    """Mean of a - b over the queries both score, and its paired-bootstrap 95% CI
+    (``n_boot`` resamples of the queries, fixed ``seed``)."""
+    qs = sorted(a.keys() & b.keys())
+    d = np.array([a[q] - b[q] for q in qs])
+    means = d[np.random.default_rng(seed).integers(0, len(d), (n_boot, len(d)))].mean(axis=1)
+    lo, hi = np.percentile(means, [2.5, 97.5])
+    return float(d.mean()), float(lo), float(hi)
 
 
 # ------------------------------------------------------------------ datasets

@@ -378,3 +378,43 @@ def test_rows_of_an_older_setup_are_never_paired(bench, monkeypatch, capsys, mod
         edit(monkeypatch)          # a config edit, then only the cheap phase 0 is re-run
     bench("--phase", "0", *run)
     assert bool(judged.search(capsys.readouterr().out)) == (edit is None)
+
+
+def _ci_cols(md, dataset, embedder):
+    """{column header: cell text} for the first table row of (dataset, embedder)."""
+    lines = md.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith(f"| {dataset} | {embedder} |"):
+            head = next(lines[j] for j in range(i, -1, -1) if lines[j].startswith("| dataset"))
+            return dict(zip([h.strip() for h in head.split("|")],
+                            [c.strip() for c in line.split("|")]))
+    raise AssertionError(f"no row for {dataset}/{embedder}")
+
+
+def _noise_hurts(q, level, lang, rng):   # half the queries get a term pointing at d0
+    return f"{q} compound 0 compound 0" if len(q) % 2 else f"hi {q}"
+
+
+def test_per_query_scores_back_paired_cis_in_the_report(bench, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    monkeypatch.setattr(clean_bench, "DATASETS", ("scifact",))
+    monkeypatch.setattr(clean_bench, "noise", _noise_hurts)
+    bench("--phase", "2", "--datasets", "scifact", "--models", "bm25", "--levels", "medium")
+    rows = bench.rows()
+    side = clean_bench.read_perq(clean_bench.RESULTS_JSONL.with_suffix(".perq.jsonl"))
+    for r in rows:
+        per = side[r["pq"]]
+        assert len(per) == r["n_queries"]
+        assert sum(per.values()) / len(per) == pytest.approx(r["metrics"]["ndcg@10"])
+    cols = _ci_cols(clean_bench.RESULTS_MD.read_text(encoding="utf-8"), "scifact", "bm25")
+    raw, noisy, cn = (float(cols[k]) for k in ("raw", "noisy", "clean(noisy)"))
+    cis = {}
+    for col, delta in (("noisy−raw (95% CI)", noisy - raw), ("clean(noisy)−noisy (95% CI)", cn - noisy)):
+        point, lo, hi = map(float, re.match(r"(\S+) \[(\S+), (\S+)\]", cols[col]).groups())
+        assert point == pytest.approx(delta, abs=1e-4) and lo <= point <= hi
+        cis[col] = lo, hi
+    lo, hi = cis["noisy−raw (95% CI)"]
+    assert noisy < raw and lo < hi
+    # rows written before the sidecar existed still render, without CIs
+    old = [{k: v for k, v in r.items() if k != "pq"} for r in rows]
+    assert _ci_cols(clean_bench.render_md(old, ["bm25"]), "scifact", "bm25")["noisy−raw (95% CI)"] == "—"

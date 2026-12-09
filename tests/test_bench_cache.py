@@ -345,3 +345,16 @@ def test_over_long_inputs_are_cut_and_resent_not_fatal(tmp_path, fake):
     assert out.shape[0] == 2
     assert all(len(t) <= 900 for t in sent[-1])
     assert sent[-1][1] == "short"  # short inputs are never cut
+
+
+def test_paired_ci_is_a_seeded_bootstrap_of_the_paired_deltas():
+    a = {f"q{i}": i % 3 / 2 for i in range(50)}
+    assert bench_common.paired_ci(a, a) == (0.0, 0.0, 0.0)
+    shifted = {q: v + 0.25 for q, v in a.items()}
+    d, lo, hi = bench_common.paired_ci(shifted, a)
+    assert d == lo == hi == pytest.approx(0.25)
+    noisy = {q: v + (0.3 if int(q[1:]) % 2 else -0.1) for q, v in a.items()}
+    d, lo, hi = bench_common.paired_ci(noisy, a)
+    assert lo < d < hi and d == pytest.approx(0.1)
+    assert bench_common.paired_ci(noisy, a) == (d, lo, hi)            # fixed seed
+    assert bench_common.paired_ci(noisy, {"q0": 0.0, "zz": 1.0})[0] == pytest.approx(-0.1)  # common qids

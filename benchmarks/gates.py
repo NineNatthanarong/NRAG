@@ -99,6 +99,10 @@ def build_cells(rows: list[dict], level: str) -> list[dict]:
         c = acc.setdefault((r["dataset"], r["embedder"]),
                            {"dataset": r["dataset"], "embedder": r["embedder"], "lang": r["lang"]})
         c[arm] = r["metrics"]["ndcg@10"]
+        if r.get("pq"):  # the row's per-query scores (clean_bench sidecar), for paired CIs
+            c.setdefault("pq", {})[arm] = r["pq"]
+        elif "pq" in c:  # a newer row without them: never pair an older row's scores
+            c["pq"].pop(arm, None)
     return [c for c in acc.values() if "raw" in c and "noisy" in c]
 
 

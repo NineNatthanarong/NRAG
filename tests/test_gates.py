@@ -167,3 +167,12 @@ def test_rows_of_an_older_setup_are_never_paired():
     cells = build_cells(old + new, "medium")
     assert {(c["raw"], "clean_noisy" in c, "clean_raw" in c) for c in cells} == {(0.65, False, False)}
     assert verdict_lines(cells, EXPECTED) == ["**Phase 0 verdict:** `continue`"]   # no phase 2
+
+
+def test_build_cells_carries_the_per_query_id_of_the_rows_it_picks():
+    rows = [dict(_row("scifact", "raw", 0.7), pq="r1"), dict(_row("scifact", "noisy", 0.5), pq="n1"),
+            dict(_row("scifact", "noisy", 0.6), pq="n2"), _row("scifact", "clean_raw", 0.7)]
+    (cell,) = build_cells(rows, "medium")
+    assert cell["noisy"] == 0.6 and cell["pq"] == {"raw": "r1", "noisy": "n2"}
+    (cell,) = build_cells(rows + [_row("scifact", "noisy", 0.4)], "medium")   # no sidecar id
+    assert cell["noisy"] == 0.4 and cell["pq"] == {"raw": "r1"}

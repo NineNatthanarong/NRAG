@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 
-from ir_metrics import evaluate_run, ndcg_at_k, recall_at_k, reciprocal_rank
+from ir_metrics import evaluate_run, ndcg_at_k, per_query, recall_at_k, reciprocal_rank
 
 
 def test_perfect_ranking():
@@ -34,3 +34,11 @@ def test_evaluate_run_aggregates():
     out = evaluate_run(qrels, run, ["recall@10", "mrr", "ndcg@10"])
     assert out["recall@10"] == 1.0
     assert math.isclose(out["mrr"], (1.0 + 0.5) / 2)
+
+
+def test_per_query_scores_average_to_evaluate_run():
+    qrels = {"q1": {"a": 1}, "q2": {"b": 1}, "q3": {}}   # q3 has no judgments: left out
+    run = {"q1": {"a": 3.0, "z": 1.0}, "q2": {"x": 2.0, "b": 1.0}}
+    per = per_query(qrels, run, "ndcg@10")
+    assert set(per) == {"q1", "q2"} and per["q1"] == 1.0
+    assert math.isclose(sum(per.values()) / 2, evaluate_run(qrels, run, ["ndcg@10"])["ndcg@10"])
