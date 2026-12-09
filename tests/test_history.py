@@ -92,6 +92,8 @@ def test_any_sequence_history_works_like_a_list(box):
         ("this one is cheaper right", True),
         ("is this one cheaper than the one I bought last month", True),
         ("and the pro plan?", True),
+        ("and is there a student discount on the yearly plan", True),  # past 4 tokens: only "and" says so
+        ("And does it come with a charger", True),
         # a marker inside a hyphenated word, or AND the operator, points nowhere
         ("why was I charged this one-time fee of $25", False),
         ("the other one-way ticket was cheaper, why", False),
