@@ -92,10 +92,16 @@ def test_particle_after_word_ending_in_na_keeps_the_word():
 
 
 def test_all_filler_not_empty():
+    """Review Focus #2: stripped to nothing word-like -> the normalized original, never ""."""
     assert clean("สวัสดีครับ") == "สวัสดีครับ"
     assert clean("thanks!") == "thanks!"
     assert clean("🙏") == "🙏"
     assert clean("Hi!") == "Hi!"
+    assert clean("Hi, I have a question:") == "Hi, I have a question:"
+    # ... but filler that a rule keeps on purpose leaves words behind, so the result is partial
+    assert clean("thanks 🙏") == "thanks"  # thanks is stripped only after sentence punctuation
+    assert clean("ขอบคุณนะครับ") == "ขอบคุณนะ"  # Thai thanks only after whitespace; bare นะ stays
+    assert clean("Hi, I have a question") == "I have a question"
 
 
 def test_strip_filler_is_idempotent():
