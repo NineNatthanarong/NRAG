@@ -163,6 +163,10 @@ def test_emoji_named_as_the_subject_is_kept(raw, expected):
         ("what does # mean in python", "what does # mean in python"),
         ("เครื่องหมาย # ใน Python ใช้ทำอะไร", "เครื่องหมาย # ใน Python ใช้ทำอะไร"),
         ("## Problem my app crashes", "Problem my app crashes"),
+        # "#" before a lowercase word is not a heading: "number of", the # key, the ## operator
+        ("# of failed logins before lockout", "# of failed logins before lockout"),
+        ("# key not working on my keyboard", "# key not working on my keyboard"),
+        ("## operator in C macros", "## operator in C macros"),
         ("should I use <br> or <br />", "should I use <br> or <br />"),       # tags as the subject
         ("why does the tokenizer add <s> at the start and </s> at the end",
          "why does the tokenizer add <s> at the start and </s> at the end"),
