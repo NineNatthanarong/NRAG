@@ -4,8 +4,7 @@ import time
 
 import pytest
 
-from nrag import clean
-from nrag import lexicon as lex
+from nrag import clean, rules
 from nrag.rules import is_ack, needs_history
 
 UNIT = "สวัสดีครับ รบกวนสอบถาม **ค่าธรรมเนียม** <b>card</b> `code` 😅 how much? thanks! "
@@ -22,6 +21,7 @@ PATHOLOGICAL = {
     "then_what": "แล้ว" + "ก" * 50_000 + "ล",
     "laughter": "5" * 100_000 + " ขำมาก",       # as an earlier turn: one run of 5s, split many ways
     "ok_thanks": "ok thanks " * 10_000 + "x",   # as an earlier turn: "ok thanks" or "ok" + "thanks"
+    "k_laughter": "kkkkk kkkkkkk " * 4_000 + "x",  # as an earlier turn: each run read whole
     # quoted or inline-code text next to particles: each particle is checked against the quotes
     "quoted_particles": '"x" ครับ ' * 11_111,
     "code_particles": "`x` ครับ " * 11_111,
@@ -31,14 +31,23 @@ PATHOLOGICAL = {
     "glued_particles": "ครับ" * 25_000 + "x",
     "glued_kha": "คะ" * 25_000 + "x",
     "glued_mixed": "ครับค่ะจ้า" * 6_000 + "ๆ",
+    "particle_commas": "กค่ะ," * 30_000,  # each particle is checked for a compared twin
+    "particle_bangs": "กคะ!" * 50_000,
+    "glued_tildes": "ค่ะ~" * 15_000 + "x" + "~" * 20_000 + "ค่ะ",
     "quoted_glued": '"a" ' * 12_000 + "ครับก" * 10_000,
     # patterns the inputs above never reach
     "about_words": "how do you say สวัสดีครับ in English อะไรครับ? thanks! " * 1_800,
     "emoticons": "^_^ ^^ hello ^ " * 6_000,
     "dear": "dear " + "sir " * 25_000,
+    "dear_comma": "dear sir, " * 5_000,           # _EN_DEAR matches (the "dear" input never does)
+    "closed_strike": "~~ab~~ " * 8_000,           # _EMPHASIS's strike branch matches every pair
+    "q_tail": "แปลว่าอะไรครับ " * 3_500,           # _Q_TAIL is tried at each question word and matches the last
     "coordinated_particles": "ค่ะ กับ คะ หรือ ครับ and ค่ะ " * 2_500,
     "thai_thanks": "ราคา ขอบคุณครับ " * 6_000,
+    "en_thanks_in_thai": "ราคาครับ thanks ครับ " * 3_000 + " " * 20_000 + "x",
     "unclosed_far": ("**" + "word " * 59 + " ") * 335,  # each opener scans its full 300-char span
+    "size_like": "aaaa " + "xX" * 25_000 + " " + "ไซส์x" * 10_000,  # every x could start a size
+    "lead_separators": "Hi, " + "!-" * 25_000 + "x",  # after an opener: one glued run, read back to front
 }
 
 
@@ -58,6 +67,8 @@ HISTORY_TURNS = {
     "laughter": "5" * 1_000 + " ขำมาก",
     "laughter_bursts": "5555555555 " * 90 + "ตลกมาก",
     "ok_thanks": "ok thanks " * 100 + "x",
+    "ok_emoticons": "ok^^ thanks^_^ " * 70 + "x",  # rule 2 keeps ^^ glued to ASCII; is_ack reads past it
+    "thanks_for": "Thanks for the update on ticket 4821, " * 30 + "x",  # is_ack peels a kept thanks-for clause
 }
 
 
@@ -81,7 +92,7 @@ def test_long_earlier_turn_linear(name):
 
 def test_every_ack_phrase_reads_one_way():
     """A phrase that also reads as two ("ok thanks" = "ok" + "thanks") doubles is_ack's work per repeat."""
-    words = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES  # what rules._ACK_ONLY reads
+    words = rules._ACK_WORDS  # what rules._ACK_ONLY reads
     for a in words:
         for b in words:
             for sep in ("", " "):

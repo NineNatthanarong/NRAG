@@ -80,7 +80,7 @@ They run in this order. Every rule is a precompiled module-level regex or a dict
 - Unicode NFKC, then remove zero-width and control characters.
 - Thai digits ๐–๙ → 0–9.
 - Fix duplicated Thai vowel and tone marks; compose the split sara am (ํ + า → ำ).
-- Collapse repeated **letters only**: a run of 3 or more → 1 for Thai and → 2 for Latin ("มากกกก" → "มาก", "goooood" → "good"). Never touch digits, IDs or codes ("1000", "A111", "ERR-0001"). Legitimate doubles stay ("รร", "good", "book").
+- Collapse repeated **letters only**: a run of 3 or more → 1 for Thai. For Latin, a run of 4 or more (or of 3 on a vowel or at the end of a word) → 1, or → 2 where that spells a common English word with a double letter ("มากกกก" → "มาก", "pleeease" → "please", "goooood" → "good"). Never touch digits, IDs, codes or Roman numerals ("1000", "A111", "ERR-0001", "xviii"). Legitimate doubles and triples stay ("รร", "good", "book", "Schifffahrt").
 - Collapse whitespace.
 
 **Rule 2: Strip markup noise**
@@ -89,7 +89,7 @@ They run in this order. Every rule is a precompiled module-level regex or a dict
 
 **Rule 3: Strip chat filler**
 - **Leading** greetings and preambles. Thai: "สวัสดีครับ/ค่ะ", "รบกวนสอบถาม(หน่อย)", "ขอถามหน่อย". English: "hi", "hello", "hey", "quick question", "can you tell me".
-- **Trailing** thanks: "ขอบคุณครับ", "thanks", "thank you".
+- **Trailing** thanks: "ขอบคุณครับ", "thanks", "thank you"; in English also a request or sign-off after the question's punctuation ("? help pls", ". Please advise", "? tia"), never one that is the question ("What does lmk mean").
 - Thai polite particles (ครับ, ค่ะ, คะ, นะคะ, นะครับ, จ้า, จ้ะ, ฮะ) are removed **only at the end of the message or immediately before punctuation or whitespace that ends a clause**. They are never removed mid-string: "คะ" in "คะแนน" and "นะ" in "ชนะ" must survive.
 - Word lists are module-level tuples. The builder curates them; they are not configurable in v0.2.
 
@@ -99,7 +99,8 @@ They run in this order. Every rule is a precompiled module-level regex or a dict
 - Compile one alternation regex per `Cleaner`.
 
 **Rule 5: History carry-over (only when `history` is passed)**
-- Trigger: the cleaned message is short (builder picks a threshold, about ≤ 4 words or ≤ 15 Thai characters) **or** it contains a reference marker. Thai: อันนั้น, อันนี้, ตัวนั้น, แล้ว…ล่ะ. English: "it", "that one", "what about", "and …?".
+- Trigger, Thai: the cleaned message is short (≤ 15 Thai characters) **or** it contains a reference marker (อันนั้น, อันนี้, ตัวนั้น, แล้ว…ล่ะ).
+- Trigger, English (changed 2026-12-10 on measurement, see the ledger): a reference marker ("that one", "what about", "and …?") in ≤ 12 words, **or** a pronoun (it, they, this, that, …; "there" as a place) in ≤ 8 words, **or** ≤ 4 function words only ("how much?"). A short English message with a word of its own ("refund policy?") does not carry: on TopiOCQA this beats the length rule on BM25, TF-IDF and six embedders, and with unrelated history it cuts the harm from −0.069 to −0.0004 nDCG@10 (nfcorpus).
 - When triggered, prepend the cleaned **last** user turn: `"<last turn> <current>"`.
 - This is the riskiest rule because the topic may have changed. Its benchmark is separate (§7), and it is dropped if it does not pay off.
 

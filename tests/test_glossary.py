@@ -71,6 +71,8 @@ FDA = {"อย": "สำนักงานคณะกรรมการอา�
     (FDA, "ขอดูหน่อย. ได้ไหม"),
     ({"ม.": "มหาวิทยาลัย"}, "ม.ค. ปีหน้า"),  # inside another dotted abbreviation
     ({"ม.6": "มัธยมศึกษาปีที่ 6"}, "ม.6เรียนกี่วิชา"),  # glued: a miss, not a split
+    ({"ต.": "ตำบล"}, "ต.ค. นี้ส่งของได้ไหม"),
+    ({"อ.": "อำเภอ"}, "ผอ.โรงเรียนชื่ออะไร"),
 ])
 def test_short_thai_key_never_splits_a_word(glossary, text):
     """A key of 1-2 Thai characters is everywhere inside longer words: it must stand alone."""
@@ -84,6 +86,11 @@ def test_short_thai_key_never_splits_a_word(glossary, text):
     ({"สป": "สำนักงานปลัด", "สปส": "สำนักงานประกันสังคม"}, "สปส กับ สป ต่างกันไหม ไปสปาได้ไหม",
      "สปส (สำนักงานประกันสังคม) กับ สป (สำนักงานปลัด) ต่างกันไหม ไปสปาได้ไหม"),
     (KYS, "สมัครกยศได้ถึงวันไหน", "สมัครกยศ (กองทุนเงินให้กู้ยืมเพื่อการศึกษา)ได้ถึงวันไหน"),  # 3+ letters: glued is fine
+    # a dotted key may touch the name after it (จ.เชียงใหม่), just not another dotted letter (ม.ค.)
+    ({"จ.": "จังหวัด"}, "จ.เชียงใหม่ ส่งกี่วัน", "จ. (จังหวัด)เชียงใหม่ ส่งกี่วัน"),
+    ({"รพ.": "โรงพยาบาล"}, "รพ.ศิริราช เปิดกี่โมง", "รพ. (โรงพยาบาล)ศิริราช เปิดกี่โมง"),
+    ({"ชม.": "ชั่วโมง"}, "จอดรถชม.ละเท่าไหร่", "จอดรถชม.ละเท่าไหร่"),  # glued on the left: left alone
+    ({"ชม.": "ชั่วโมง"}, "จอดรถ ชม.ละเท่าไหร่", "จอดรถ ชม. (ชั่วโมง)ละเท่าไหร่"),
 ])
 def test_short_thai_key_standing_alone_expands(glossary, text, expected):
     assert Cleaner(glossary)(text) == expected
@@ -195,6 +202,28 @@ def test_a_key_that_runs_past_a_greeting_keeps_it(text, expected):
 def test_a_title_key_survives_in_the_carried_turn():
     out = Cleaner(TITLES)("what about the bass line?", history=["Hello I Love You lyrics"])
     assert out == "Hello I Love You (song by The Doors) lyrics what about the bass line?"
+
+
+def test_the_carry_cut_never_shortens_a_key_into_another():
+    """An unspaced earlier turn is cut at 200 characters; cut through สปสช, it would read สปส."""
+    g = {"สปส": "สำนักงานประกันสังคม", "สปสช": "สำนักงานหลักประกันสุขภาพแห่งชาติ"}
+    body = "รายละเอียดเพิ่มเติมเกี่ยวกับสิทธิการรักษาพยาบาลของผู้ประกันตนและครอบครัว" * 5
+    turn = body[:197] + "สปสชคุ้มครองไหม" + "เพิ่มเติมอีกนิด" * 5
+    assert clean(turn) == turn
+    assert Cleaner(g)("แล้วอันนั้นล่ะ", history=[turn]) == body[:197] + " แล้วอันนั้นล่ะ"
+
+
+@pytest.mark.parametrize("glossary,turn", [
+    ({"HMM": "hidden Markov model"}, "HMM"),
+    ({"Sure Thing": "Duke Ellington album"}, "Sure Thing"),
+    ({"Gotcha": "1985 film"}, "Gotcha"),
+    ({"ตกลง": "ข้อตกลงการค้า"}, "ตกลง"),
+])
+def test_a_glossary_term_turn_is_not_an_ack(glossary, turn):
+    """A turn that is only a listed term ("HMM") says something, though it reads like "hmm"."""
+    out = Cleaner(glossary)("is there a python library for it?",
+                            history=["How do I reset my router password?", turn])
+    assert out == f"{turn} ({glossary[turn]}) is there a python library for it?"
 
 
 def test_noiser_overlap_under_half():

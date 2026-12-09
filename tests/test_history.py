@@ -84,8 +84,14 @@ def test_any_sequence_history_works_like_a_list(box):
         ("จะได้เงินคืนเมื่อไหร่ล่ะ", False),
         ("รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะ", False),
         ("แอปเด้งออกทุกครั้งที่เปิดเลยแหละ", False),
+        # an ack in front of a what-about follow-up (rule 3 leaves it there)
+        ("โอเค แล้วถ้าส่งไปต่างประเทศล่ะ", True),
+        ("อืมๆ แล้วถ้าผ่อนเป็นรายเดือนล่ะ", True),
+        ("ok แล้วไซส์ XXL สีกรมท่าล่ะ", True),
+        ("โอเค ทำไมยังไม่ได้รับเงินคืนเลยล่ะ", False),
+        ("ได้ แล้วจะได้รับของภายในกี่วันแหละ", False),
         ("ราคา", True),                       # short Thai
-        ("refund policy?", True),             # 2 tokens
+        ("refund policy?", False),            # short, but a topic of its own (TopiOCQA + unrelated-history check)
         ("what about the pro plan?", True),
         ("And for students?", True),
         ("how about weekends", True),
@@ -98,6 +104,7 @@ def test_any_sequence_history_works_like_a_list(box):
         ("why was I charged this one-time fee of $25", False),
         ("the other one-way ticket was cheaper, why", False),
         ("AND operator not working in my Excel IF formula", False),
+        ("that one-- is it waterproof and does it fold?", True),   # a double hyphen is a dash
         ("บัตรเครดิตมีค่าธรรมเนียมรายปีไหม", False),
         ("How do I reset my password on the mobile app", False),
         ("Is it possible to export data to CSV from the dashboard", False),
@@ -116,7 +123,10 @@ def test_needs_history(text, expected):
                                   "oh I see", "Thanks for the info", "Thank you very much for your help",
                                   "thx a lot", "no worries", "got it, thanks", "hmm", "fair enough",
                                   "ได้เลย", "ใช่", "ตกลง", "ไม่เป็นไร", "อืม", "อืมม", "ฮ่าๆ", "โอเคค่า", "ค่ะๆ",
-                                  "ครับๆ", "โอเคๆ", "อ่อ", "เข้าใจ", "ทราบแล้ว", "ขอบคุณสำหรับข้อมูล"])
+                                  "ครับๆ", "โอเคๆ", "อ่อ", "เข้าใจ", "ทราบแล้ว", "ขอบคุณสำหรับข้อมูล",
+                                  "ok^^", "555^^", "thanks^_^",  # rule 2 keeps ^^ glued to ASCII
+                                  "ok ✔", "noted ✔", "got it ✓", "thanks ✓✓", "รับทราบ ✔",  # ... and check marks
+                                  "kkkkk", "kkkkkk ok"])  # laughter, which rule 1 no longer shortens
 def test_is_ack(text):
     assert is_ack(text)
 
@@ -132,7 +142,8 @@ def test_is_ack(text):
                                   "ใช่ไหม", "ตกลงราคาเท่าไหร่", "ได้เลยไหม", "เลย", "ค่าส่ง", "ไร้ค่า", "คับ",
                                   "ไม่ได้", "ไม่เป็นไรใช่ไหม", "อืมแพงไป", "ฮ่าๆ แพงจัง", "ฮานะ", "ฮาร์ดดิสก์",
                                   "คะแนน", "จ้าง", "ครับผมร่วง", "ดีๆ", "เข้าใจผิด", "เคลมประกัน", "ดีเลย์ไหม",
-                                  "เยี่ยมไข้ได้กี่โมง", "ทราบแล้วว่าต้องไปสาขา", "HN 0457821", "ๆ"])
+                                  "เยี่ยมไข้ได้กี่โมง", "ทราบแล้วว่าต้องไปสาขา", "HN 0457821", "ๆ", "จ๊ะ", "KKK", "kkkk",
+                                  "ร้านอยู่ไหม", "ใช้ได้อยู่ไหม", "รอสักครู่ได้ของเลยไหม"])
 def test_is_not_ack(text):
     assert not is_ack(text)
 
@@ -145,6 +156,10 @@ def test_is_not_ack(text):
          "your refund policy?"),
         ("Hi! What's the refund policy? Thanks!", ["Do you ship to Canada?"], "What's the refund policy?"),
         ("สวัสดีค่ะ ขอสอบถามค่าส่งค่ะ", ["วิธีเปลี่ยนรหัสผ่านแอป"], "ค่าส่ง"),
+        ("สอบถามค่า GP ค่ะ", ["วิธีเปลี่ยนรหัสผ่านแอป"], "ค่า GP"),  # ค่า is the fee; สอบถาม still opens
+        ("สอบถามคับ ส่งไหม", ["วิธีเปลี่ยนรหัสผ่านแอป"], "ส่งไหม"),
+        ("Dear support team, any update?", ["How do I change my delivery address?"], "any update?"),
+        ("hey are refunds possible", ["my order 123 never arrived"], "hey are refunds possible"),  # kept, still opens
         ("And another question: how do I update my billing address?",
          ["Can I get a refund on a sale item?"], "how do I update my billing address?"),
         # ... unless it points back explicitly
@@ -153,6 +168,36 @@ def test_is_not_ack(text):
         # a turn that is only filler or an acknowledgement carries nothing
         ("อายัดบัตรค่ะ", ["สวัสดีค่ะ \U0001f64f"], "อายัดบัตร"),
         ("ราคา iPhone 16 คะ", ["สวัสดีค่ะ"], "ราคา iPhone 16"),
+        ("ราคาเท่าไหร่", ["iPhone 16 Pro", "สวัสดี"], "iPhone 16 Pro ราคาเท่าไหร่"),  # a bare greeting too
+        ("หวัดดี ส่งฟรีไหม", ["วิธีเปลี่ยนรหัสผ่านแอป"], "หวัดดี ส่งฟรีไหม"),  # kept, still opens
+        # a bare greeting or thanks that rule 3 keeps does not change whether the message carries
+        ("ราคาเท่าไหร่ ขอบคุณ", ["iPhone 16 Pro"], "iPhone 16 Pro ราคาเท่าไหร่ ขอบคุณ"),
+        ("ส่งไปเกาหลีล่ะ ขอบคุณ", ["ส่งของไปญี่ปุ่นกี่วัน"], "ส่งของไปญี่ปุ่นกี่วัน ส่งไปเกาหลีล่ะ ขอบคุณ"),
+        ("สวัสดี แล้วไปเกาหลีกี่วัน", ["ส่งของไปญี่ปุ่นกี่วัน"], "ส่งของไปญี่ปุ่นกี่วัน สวัสดี แล้วไปเกาหลีกี่วัน"),
+        # ... but one that rule 3 keeps as the subject still counts toward the message's length
+        ("ภาษาจีนพูดว่า ขอบคุณ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"], "ภาษาจีนพูดว่า ขอบคุณ"),
+        ("จีนเขียนยังไง ขอบคุณ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"], "จีนเขียนยังไง ขอบคุณ"),
+        ("ใช้ ขอบใจ หรือ ขอบคุณ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"], "ใช้ ขอบใจ หรือ ขอบคุณ"),
+        ("thanks หรือ ขอบคุณ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"], "thanks หรือ ขอบคุณ"),
+        ("สวัสดี แล้วสวัสดีตอนเย็นพูดว่าอะไร", ["iPhone 15 Pro ราคาเท่าไหร่คะ"], "สวัสดี แล้วสวัสดีตอนเย็นพูดว่าอะไร"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีค่ะ พี่"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีครับพี่"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีค่ะ พี่ ขอถามหน่อยค่ะ"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีครับพี่ ขอสอบถามหน่อยครับ"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "หวัดดีค้าบ น้อง"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        # a greeting, a vocative and an ack: the vocative left over says nothing either
+        ("แล้วสีดำล่ะ", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีค่ะ พี่ ขอบคุณค่ะ"], "iPhone 15 Pro ราคาเท่าไหร่ แล้วสีดำล่ะ"),
+        ("แล้วสีดำล่ะ", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีครับ น้อง โอเคครับ"], "iPhone 15 Pro ราคาเท่าไหร่ แล้วสีดำล่ะ"),
+        ("แล้วสีดำล่ะ", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีค่ะ เจ้าหน้าที่ 555"], "iPhone 15 Pro ราคาเท่าไหร่ แล้วสีดำล่ะ"),
+        ("and the black one?", ["How much is the iPhone 15 Pro?", "สวัสดีครับพี่ ขอบคุณครับ"],
+         "How much is the iPhone 15 Pro? and the black one?"),
+        # a vocative that rule 3 keeps after a greeting does not hide a follow-up marker
+        ("สวัสดีครับพี่ แล้วสีดำล่ะ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"], "iPhone 15 Pro ราคาเท่าไหร่ พี่ แล้วสีดำล่ะ"),
+        ("สวัสดีครับพี่ แล้วส่งกี่วันคะ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"], "iPhone 15 Pro ราคาเท่าไหร่ พี่ แล้วส่งกี่วัน"),
+        ("สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม ทำไงดีคะ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"],
+         "น้อง 3 เดือน ไม่ยอมกินนม ทำไงดี"),
+        ("แล้วกินยาอะไรได้บ้าง", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม ทำไงดีคะ"],
+         "น้อง 3 เดือน ไม่ยอมกินนม ทำไงดี แล้วกินยาอะไรได้บ้าง"),  # ... but the baby is that turn's subject
         ("what about the pro plan?", ["How much is the basic plan?", "ok thanks"],
          "How much is the basic plan? what about the pro plan?"),
         ("แล้วสีดำล่ะคะ", ["เสื้อตัวนี้มีไซส์ XL ไหมคะ", "555 โอเคค่ะ"],
@@ -168,12 +213,32 @@ def test_is_not_ack(text):
         ("กี่วันได้คะ", ["ขอเปลี่ยนชื่อบัญชีพร้อมเพย์", "ได้เลยค่ะ"], "ขอเปลี่ยนชื่อบัญชีพร้อมเพย์ กี่วันได้"),
         ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ใช่ค่ะ"],
          "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "รอสักครู่นะคะ"],
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),  # "hold on", "anyone there?" say nothing either
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "แอดมินอยู่ไหมคะ"],
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "มีใครอยู่ไหมคะ"],
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
         ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ครับๆ"],
          "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
         ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ฮ่าๆๆ"],
          "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
         ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ครับ ๆ"],  # rule 3 leaves an orphan ๆ
          "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("and the fee?", ["Can I transfer money abroad with this card?", "ok ✔️"],
+         "Can I transfer money abroad with this card? and the fee?"),  # a check mark after an ack
+        ("แล้วค่าธรรมเนียมล่ะคะ", ["บัตรนี้โอนเงินไปต่างประเทศได้ไหมคะ", "รับทราบค่ะ ✔️"],
+         "บัตรนี้โอนเงินไปต่างประเทศได้ไหม แล้วค่าธรรมเนียมล่ะ"),
+        ("what about email?", ["how do I reset my password", "ok^^"],
+         "how do I reset my password what about email?"),
+        ("hi^^ how much?", ["my order 123 never arrived"], "hi^^ how much?"),  # still a greeting
+        ("and the copay?", ["Does my plan cover physio?", "Thank you for checking on that!"],
+         "Does my plan cover physio? and the copay?"),  # a whole thanks-for turn is still an ack
+        ("and the copay?", ["Does my plan cover physio?", "Thanks for the update on ticket #4821. Thanks again!"],
+         "Does my plan cover physio? and the copay?"),
+        # known cost: a pronoun that points inside its own message still carries (needs_history)
+        ("Thanks for rebooking flight UA857, is it delayed?", ["How do I change the email address on my account?"],
+         "How do I change the email address on my account? Thanks for rebooking flight UA857, is it delayed?"),
         # ... but an ack that goes on to say something is that turn's content
         ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "yes, the black one"],
          "yes, the black one how much is it?"),
@@ -183,6 +248,11 @@ def test_is_not_ack(text):
         ("แล้วสมัครออนไลน์ได้ไหมคะ", ["บัตรเครดิตสำหรับนักศึกษามีไหมคะ"],
          "บัตรเครดิตสำหรับนักศึกษามีไหม แล้วสมัครออนไลน์ได้ไหม"),
         ("ขอบคุณค่ะ แล้วไปเกาหลีล่ะคะ", ["ส่งของไปญี่ปุ่นกี่วัน"], "ส่งของไปญี่ปุ่นกี่วัน แล้วไปเกาหลีล่ะ"),
+        ("โอเคค่ะ แล้วถ้าส่งไปต่างประเทศล่ะคะ", ["ส่งของไปญี่ปุ่นกี่วันคะ"],
+         "ส่งของไปญี่ปุ่นกี่วัน โอเค แล้วถ้าส่งไปต่างประเทศล่ะ"),
+        ("ใช่ค่ะ ถ้าเป็นบัตรเดบิตล่ะคะ", ["บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหมคะ"],
+         "บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหม ใช่ ถ้าเป็นบัตรเดบิตล่ะ"),
+        ("โอเคค่ะ ทำไมยังไม่ได้รับเงินคืนล่ะคะ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "โอเค ทำไมยังไม่ได้รับเงินคืนล่ะ"),
         ("แต่ถ้าเป็นบัตรเดบิตของธนาคารอื่นล่ะคะ", ["บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหมคะ"],
          "บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหม แต่ถ้าเป็นบัตรเดบิตของธนาคารอื่นล่ะ"),
         ("iPhone 16 Pro Max ล่ะคะ", ["iPhone 16 Pro ราคาเท่าไหร่คะ"], "iPhone 16 Pro ราคาเท่าไหร่ iPhone 16 Pro Max ล่ะ"),
@@ -193,6 +263,8 @@ def test_is_not_ack(text):
         ("สวัสดีค่ะ ทำไมสั่งของแล้วยังไม่ได้ของล่ะคะ", ["ต่อทะเบียนรถออนไลน์ได้ไหมคะ"], "ทำไมสั่งของแล้วยังไม่ได้ของล่ะ"),
         ("รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะค่ะ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะ"),
         ("แอปเด้งออกทุกครั้งที่เปิดเลยแหละครับ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "แอปเด้งออกทุกครั้งที่เปิดเลยแหละ"),
+        ("Refund status? Thank you for your time.", ["How do I change the email address on my account?"],
+         "Refund status? Thank you for your time."),  # the closing stays after "?", so the message is not short
         ("why was I charged this one-time fee of $25", ["How do I change the email address on my account?"],
          "why was I charged this one-time fee of $25"),
         ("AND operator not working in my Excel IF formula", ["How do I reset my Outlook password?"],
@@ -228,16 +300,17 @@ def test_bad_history_item_is_named():
 
 
 def test_accented_names_are_still_english():
-    assert clean("who created Pokémon?", history=["what does Nintendo make"]) == (
-        "what does Nintendo make who created Pokémon?")
+    # é is a Latin letter: the English pronoun rule still applies
+    assert clean("who created Pokémon and when did it launch", history=["what does Nintendo make"]) == (
+        "what does Nintendo make who created Pokémon and when did it launch")
 
 
 def test_a_long_previous_turn_is_cut_to_its_start():
     prev = "I have been trying to verify my business account since Monday and nothing arrives. " * 6
-    out = clean("opening hours on Sunday?", history=[prev])
+    out = clean("is it open on Sunday?", history=[prev])
     assert out.startswith("I have been trying to verify my business account")
-    assert out.endswith(" opening hours on Sunday?")
-    assert len(out) <= 200 + len(" opening hours on Sunday?")
+    assert out.endswith(" is it open on Sunday?")
+    assert len(out) <= 200 + len(" is it open on Sunday?")
 
 
 def test_the_carry_limit_counts_the_users_words_not_glossary_expansions():
@@ -247,3 +320,35 @@ def test_the_carry_limit_counts_the_users_words_not_glossary_expansions():
     out = Cleaner(g)("and for Bangkok?", history=[prev])
     assert out.endswith("for the Enterprise Gold plan in Singapore? and for Bangkok?")
     assert "SSO (single sign-on)" in out
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # English: a pronoun in a short message (≤ 8 words) points back at an earlier turn
+        ("is it waterproof?", True),
+        ("who directed it?", True),
+        ("what was their first album", True),
+        ("how do I get there", True),           # there as a place
+        # a message of function words only cannot stand alone
+        ("how much?", True),
+        ("why?", True),
+        ("and?", True),
+        # a short message with a word of its own is a new question
+        ("vitamin d deficiency", False),
+        ("price of the pro plan", False),
+        ("is there a fee", False),               # existential there
+        ("Is it possible to export data to CSV from the dashboard", False),  # past 8 words
+    ],
+)
+def test_english_trigger_is_a_pronoun_or_a_function_word_follow_up(text, expected):
+    assert needs_history(text) is expected
+
+
+@pytest.mark.parametrize("text", ["is it waterproof?", "how much?"])
+def test_a_greeting_opens_a_new_question(text):
+    assert needs_history(text, opened=True) is False
+
+
+def test_short_topic_after_unrelated_history_is_untouched():
+    assert clean("vitamin d deficiency", history=["how do I renew my passport?"]) == "vitamin d deficiency"

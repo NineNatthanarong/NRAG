@@ -60,11 +60,19 @@ class Cleaner:
     def _content(self, turn: str) -> str:
         """A previous turn cleaned by rules 1-4; "" if it is only filler or an acknowledgement."""
         out = rules.strip_filler(rules.strip_markup(rules.normalize(turn)), self._terms)
-        if not _HAS_WORD.search(out) or rules.is_ack(out):
+        # a glossary term ("HMM", a title) is content even when it reads like an ack ("hmm")
+        if not _HAS_WORD.search(out) or (rules.is_ack(out) and self._expand(out) == out):
             return ""
         if len(out) > _CARRY_CHARS:  # a long earlier turn would bury the follow-up: keep its start
             cut = out.rfind(" ", 0, _CARRY_CHARS + 1)
-            out = out[:cut] if cut > 0 else out[:_CARRY_CHARS]
+            if cut <= 0:
+                cut = _CARRY_CHARS
+            # not through a glossary key: its cut-off start may be another key (สปสช -> สปส)
+            for m in self._terms.finditer(out) if self._terms else ():
+                if m.end() > cut:
+                    cut = m.start() if 0 < m.start() < cut else cut
+                    break
+            out = out[:cut]
         return self._expand(out)  # after the cut: the limit counts the user's own words
 
 

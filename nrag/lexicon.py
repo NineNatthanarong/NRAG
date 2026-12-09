@@ -18,8 +18,12 @@ EN_GREETINGS = (
 EN_GREETING_TAILS = ("there", "team", "all", "everyone", "folks", "support")
 # A bare greeting with no punctuation is still a greeting when one of these comes next
 # ("hi how do I ..."); "Hey Jude" is not.
-EN_GREETING_NEXT = ("how", "what", "why", "when", "where", "which", "who", "can", "could", "would",
-                    "will", "do", "does", "did", "is", "are", "i", "i'm", "my", "please")
+EN_GREETING_NEXT = ("how", "what", "why", "when", "where", "which", "who", "i", "i'm", "my", "please")
+# ... or one of these with a subject after it ("hi is it possible"). Without one the greeting
+# word may be the subject itself ("Hiya does not show caller names", "hello is not defined").
+EN_GREETING_AUX = ("can", "could", "would", "will", "do", "does", "did", "is", "are")
+EN_GREETING_SUBJ = ("i", "u", "you", "we", "they", "he", "she", "it", "there", "anyone", "anybody",
+                    "someone", "somebody", "the", "my", "your", "our", "this", "that")
 
 # Removed at the start. Entries ending in ":" go with whatever follows; the others only
 # when the next word starts a question or a noun phrase (see rules._EN_PREAMBLE).
@@ -33,6 +37,10 @@ EN_PREAMBLES = (
     "can you help me with", "could you help me with", "i need help with",
     "i have a question", "quick question",
 )
+# "Dear <these>," opens a letter (Dear Sir/Madam, Dear support team). Any other word may be
+# the subject: "Dear Amazon Customer," in a pasted phishing e-mail, "Dear John,".
+EN_DEAR_ADDRESSEES = ("sir", "sirs", "madam", "ma'am", "sir/madam", "sir or madam", "team", "support",
+                      "admin", "all", "everyone", "customer", "valued", "service", "care", "staff")
 # Words that may follow a non-colon preamble for it to be removed.
 EN_PREAMBLE_NEXT = (
     "how", "what", "why", "when", "where", "which", "who", "whom", "whose", "if",
@@ -50,6 +58,30 @@ EN_THANKS = (
     "regards", "best regards", "kind regards", "warm regards", "thanks & regards",
     "thanks and regards",
 )
+# Formal closings: removed at the very end only after a full stop ("Please cancel my subscription.
+# Thank you for your time."); after a question they may be what it asks about ("Is it ok to end a
+# cover letter like this? Yours sincerely").
+# A request or sign-off after the question, removed like EN_THANKS: only at the very end and
+# only after sentence punctuation ("Where is my parcel? Please advise."). Elsewhere it may be
+# the question ("What does lmk mean", "How do I say please in French?"). Not "please", "pls help"
+# or "any help appreciated" for now: with them the benchmark's overlap guard (tests/test_glossary.py)
+# fails, and so do the openers "excuse me" and "sorry to bother you".
+EN_SIGNOFFS = (
+    "pls", "plz", "please help", "plz help", "help please", "help pls",
+    "help plz", "please advise", "pls advise", "let me know", "please let me know",
+    "pls let me know", "lmk", "tia", "thx in advance", "ty in advance", "tysm", "ty so much",
+    "any help is appreciated", "any help would be appreciated",
+    "appreciate any help", "appreciate the help", "hope you can help", "hope u can help",
+)
+EN_CLOSINGS = ("thank you for your time", "thanks for your time", "sincerely", "yours sincerely")
+# "Thanks for <these>," at the start is filler, and so is a single lowercase word ("thanks for
+# everything!"). Any other "for" clause may name the subject and stays: "Thanks for the update on
+# ticket #4821, is there an ETA?", "Thank you for flying Delta, why was my bag fee $35?".
+EN_THANKS_FOR = ("the reply", "your reply", "the quick reply", "the fast reply", "the response",
+                 "your response", "the quick response", "the help", "your help", "all your help",
+                 "all the help", "the info", "the information", "the update", "the answer",
+                 "your answer", "the explanation", "your time", "your patience", "getting back to me",
+                 "explaining that", "letting me know", "the heads up", "the advice")
 
 # --- Thai ------------------------------------------------------------------------------
 # Polite particles: removed at the end of the message or of a clause (before whitespace or
@@ -57,17 +89,26 @@ EN_THANKS = (
 # The compounds นะคะ / นะครับ are deliberately absent: matching them would eat the นะ of
 # ชนะ in "ชนะคะ". Only the final particle goes; a leftover นะ is harmless.
 TH_PARTICLES = ("ครับผม", "ครับ", "ค่ะ", "คะ", "จ้า", "จ้ะ", "ฮะ")
+# Particles that are also a name (จ๊ะ อาร์สยาม, a singer): cut only glued to the message's last
+# word (ได้ไหมจ๊ะ); never a greeting's, vocative's or acknowledgement's particle.
+TH_PARTICLES_END_ONLY = ("จ๊ะ",)
 # Playful spellings, only right after a greeting, opener or thanks and before a space:
 # alone, ค่า is a word (ค่าส่ง) and คับ means tight.
 TH_PARTICLE_VARIANTS = ("ค่า", "คร้าบ", "ค้าบ", "คับ", "ฮับ", "งับ")
-# Words that end like a particle: the particle rule never cuts them.
-TH_PARTICLE_WORDS = ("โยคะ", "ราคะ", "ยามาฮะ", "แสงจ้า")
+# Words that end like a particle: the particle rule never cuts them. A list, not a rule: as a
+# particle จ้า/ฮะ/คะ follows any word. Each entry also shields its ending after any word that
+# ends like it (นาฮะ keeps the ฮะ of ทำนาฮะ: a miss).
+TH_PARTICLE_WORDS = ("โยคะ", "ราคะ", "โภคะ", "มัคคะ", "ยามาฮะ", "นาฮะ", "ฟาติฮะ",
+                     "แสงจ้า", "แดดจ้า", "สว่างจ้า", "เจิดจ้า")
 
-# Removed at the start when followed by a particle or whitespace (not สวัสดีปีใหม่).
+# Removed at the start with a particle after them (not สวัสดีปีใหม่). Bare, a greeting still opens
+# a new question but stays: "สวัสดี ภาษาจีน" asks about the word.
 TH_GREETINGS = ("สวัสดี", "หวัดดี")
-# Calling the agent: filler only with a polite particle after it (แอดมินคะ, พี่ครับ) or glued
-# after a greeting and its particle (สวัสดีค่ะแอดมิน). Bare, it may be the subject.
-TH_VOCATIVES = ("แอดมิน", "พี่แอด", "พี่", "น้อง", "เจ้าหน้าที่")
+# Calling the agent: filler with a polite particle after it (แอดมินคะ, พี่ครับ). After a greeting
+# and its particle the admin always goes (สวัสดีค่ะแอดมิน), the others only at the end or before
+# an opener: bare, พี่/น้อง/เจ้าหน้าที่ may be the subject (a sibling, a baby, the officer).
+TH_VOCATIVES_AGENT = ("แอดมิน", "พี่แอด")
+TH_VOCATIVES = (*TH_VOCATIVES_AGENT, "พี่", "น้อง", "เจ้าหน้าที่")
 
 # Removed at the start, together with an optional softener and particle.
 TH_PREAMBLES = (
@@ -84,8 +125,9 @@ TH_SOFTENERS = ("หน่อย", "นิดนึง", "นิดหน่อ�
 # สอบถามยอดเงิน (check the balance) is the question.
 TH_PREAMBLES_SOFT = ("สอบถาม", "ถาม")
 
-# Removed only at the very end and only after whitespace (not คำขอบคุณ); also closing
-# requests ("รบกวนด้วยนะคะ": please see to it).
+# Removed only at the very end, only after whitespace (not คำขอบคุณ) and with a particle or
+# นะ/น้า after them (bare, "คำว่า ขอบคุณ" asks about the word); also closing requests
+# ("รบกวนด้วยนะคะ": please see to it).
 TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบคุณมากๆ", "ขอบคุณมากเลย", "ขอบคุณล่วงหน้า", "ขอบใจ",
              "ขอบพระคุณ", "รบกวนด้วย", "ฝากด้วย")
 
@@ -106,7 +148,104 @@ ACKS = ("ok", "okay", "k", "kk", "got it", "cool", "great", "sure", "yes", "yep"
         "โอเค", "ได้", "อ๋อ", "เข้าใจแล้ว", "รับทราบ", "นะ",
         "ได้เลย", "โอเคเลย", "ใช่", "ใช่เลย", "ตกลง", "ไม่เป็นไร", "ดีเลย", "เยี่ยม", "เยี่ยมเลย",
         "อ่อ", "อ้อ", "อืม", "อืมม", "อืมมม", "ฮ่า", "เค", "ค่า", "เข้าใจ", "ทราบแล้ว", "แต๊งกิ้ว",
-        "ขอบคุณสำหรับข้อมูล")
+        "ขอบคุณสำหรับข้อมูล", "รอสักครู่", "อยู่ไหม", "มีใครอยู่ไหม")
 # A message containing one of these points back at an earlier turn.
 TH_REF_MARKERS = ("อันนั้น", "อันนี้", "ตัวนั้น", "ตัวนี้", "อันเดิม")
 EN_REF_MARKERS = ("what about", "how about", "that one", "this one", "the other one")
+# Rule 5, English: a pronoun in a short message points back at an earlier turn ("who directed
+# it?"); "there" counts as a place only (rules.py drops "is there"). A short message of these
+# function words only cannot stand alone ("how much?", "why?").
+EN_PRONOUNS = ("it", "its", "they", "them", "their", "this", "that", "these", "those", "he",
+               "she", "him", "his", "her")
+EN_FUNCTION_WORDS = frozenset((
+    "how", "much", "many", "what", "whats", "what's", "when", "where", "why", "who", "which",
+    "whom", "whose", "is", "are", "was", "were", "do", "does", "did", "can", "could", "would",
+    "should", "will", "may", "might", "the", "a", "an", "of", "for", "to", "in", "on", "at", "by",
+    "with", "about", "so", "then", "and", "or", "ok", "okay", "yes", "no", "really", "more",
+    "else", "too", "also", "again", "one", "ones"))
+
+# Common English words spelled with a double letter (general English, not taken from any
+# benchmark). Rule 1 collapses a stretched run (3+ of a letter) to two letters only when that
+# spells one of these, with an -s/-es/-ed/-ing/-er/-ly ending or none: "goooood" -> good,
+# "coffeeee" -> coffee; anything else gets one letter ("pleeease" -> please).
+EN_DOUBLE_LETTER_WORDS = frozenset({
+    "abbreviation", "accelerate", "accent", "accept", "accepted", "access", "accessories",
+    "accessory", "accident", "accommodate", "accommodation", "accompany", "accomplish",
+    "according", "account", "accounts", "accumulate", "accumulation", "accuracy", "accurate",
+    "actually", "add", "added", "addict", "addiction", "adding", "addition", "additional",
+    "address", "admission", "admitted", "affair", "affect", "afford", "affordable", "afternoon",
+    "aggregate", "aggressive", "agree", "all", "allergic", "allergy", "allow", "allowed", "ally",
+    "anniversary", "announce", "announcement", "annoy", "annoying", "annual", "antenna", "app",
+    "appear", "appetite", "apple", "apples", "appliance", "application", "applications", "applied",
+    "apply", "appointment", "appreciate", "approach", "appropriate", "approval", "approve",
+    "approximately", "apps", "arrange", "arrangement", "array", "arrest", "arrival", "arrive",
+    "arrow", "assess", "asset", "assets", "assignment", "assist", "assistant", "associate",
+    "associated", "assume", "attach", "attached", "attachment", "attack", "attempt", "attend",
+    "attention", "attitude", "attorney", "attract", "attractive", "attribute", "baggage", "ball",
+    "balloon", "banned", "banner", "barrel", "barrier", "basically", "bathroom", "batteries",
+    "battery", "battle", "bazaar", "bedroom", "beef", "beer", "beginner", "beginning", "belly",
+    "berries", "berry", "better", "between", "bigger", "biggest", "bill", "billion", "bills",
+    "bitter", "bladder", "bleed", "bless", "blizzard", "blogger", "blood", "bluetooth", "book",
+    "booking", "books", "boom", "boost", "boot", "booth", "boots", "borrow", "boss", "bottle",
+    "bottom", "breed", "broccoli", "bubble", "bubbles", "buddy", "buffer", "bunny", "burrito",
+    "business", "butter", "button", "buttons", "buzz", "cabbage", "call", "called", "calls",
+    "cannot", "career", "carrier", "carrot", "carry", "cartoon", "cell", "cells", "channel",
+    "channels", "cheek", "cheese", "cherry", "chess", "chill", "choose", "cigarette", "cinnamon",
+    "class", "classes", "classic", "classroom", "cliff", "coffee", "collect", "collection",
+    "college", "comma", "command", "comment", "comments", "commerce", "commercial", "commission",
+    "commit", "commitment", "committed", "committee", "common", "communicate", "communication",
+    "community", "congress", "connect", "connected", "connection", "cook", "cookie", "cookies",
+    "cooking", "cool", "cooler", "cooperate", "coordinate", "copper", "correct", "correctly",
+    "corrupt", "cottage", "cotton", "cross", "currency", "current", "currently", "daddy", "deep",
+    "degree", "dell", "depression", "differ", "difference", "different", "diffusion", "dinner",
+    "discuss", "dizzy", "dollar", "dollars", "door", "doors", "dress", "drill", "drizzle",
+    "dropped", "dull", "dummy", "dwell", "effect", "effective", "effects", "efficiency",
+    "efficient", "effort", "egg", "eggs", "eighteen", "embarrass", "embassy", "embedded",
+    "employee", "employees", "engineer", "engineering", "err", "error", "errors", "especially",
+    "essay", "essential", "exaggerate", "exceed", "excess", "express", "expression", "facebook",
+    "fall", "falls", "fee", "feed", "feedback", "feel", "feeling", "feels", "fees", "feet",
+    "ferry", "fifteen", "fill", "filled", "finally", "fitness", "fizz", "fleet", "flood", "floor",
+    "foggy", "follow", "following", "food", "foodpanda", "foods", "fool", "foot", "football",
+    "free", "freedom", "full", "fully", "funny", "fuzzy", "gallery", "generally", "getting",
+    "glass", "goggles", "good", "goodbye", "goods", "google", "grammar", "grass", "green", "greet",
+    "grill", "guarantee", "guess", "hammer", "happen", "happened", "happening", "happiness",
+    "happy", "hello", "hidden", "hill", "hmm", "hobbies", "hobby", "hood", "horrible", "horror",
+    "hurry", "illness", "immediately", "immense", "immigration", "immune", "immunity",
+    "impossible", "impression", "indeed", "inner", "innocent", "install", "intelligence",
+    "interrupt", "irregular", "irrelevant", "irritate", "issue", "issues", "jazz", "jelly",
+    "jogging", "keep", "keeps", "kerry", "kill", "killed", "kiss", "kitten", "kitty", "knee",
+    "ladder", "less", "lesson", "letter", "letters", "lettuce", "literally", "little", "lobby",
+    "logged", "logging", "look", "looking", "looks", "loop", "loose", "loss", "lottery", "luggage",
+    "mall", "manner", "married", "marry", "mass", "massive", "matter", "mattress", "meet",
+    "meeting", "mess", "message", "messages", "messenger", "middle", "million", "mirror", "miss",
+    "missed", "missing", "mission", "mood", "moon", "muffin", "narrow", "necessary", "need",
+    "needed", "needs", "nissan", "noodle", "noodles", "noon", "nozzle", "nugget", "null",
+    "occasion", "occupation", "occupy", "occur", "occurred", "odd", "off", "offer", "offers",
+    "office", "officer", "official", "offline", "offset", "offspring", "oppo", "opponent",
+    "opportunity", "oppose", "opposite", "overall", "parallel", "pass", "passed", "passenger",
+    "passing", "passion", "password", "pattern", "penny", "pepper", "permission", "personnel",
+    "pill", "pills", "pizza", "planned", "planner", "poll", "pool", "poor", "possess", "possible",
+    "preferred", "press", "pressure", "pretty", "princess", "proceed", "process", "profession",
+    "professional", "programme", "programmer", "programming", "progress", "proof", "pudding",
+    "puff", "pull", "puppy", "putting", "puzzle", "puzzles", "queen", "questionnaire", "rabbit",
+    "really", "recommend", "recommendation", "referee", "referral", "ribbon", "robbery", "roll",
+    "roof", "room", "rooms", "root", "rotten", "rubber", "rubbish", "runner", "running", "savvy",
+    "scammed", "scammer", "scanner", "school", "schools", "scoop", "screen", "see", "seed",
+    "seeds", "seek", "seem", "seems", "seen", "sees", "sell", "selling", "session", "setting",
+    "settings", "settle", "settlement", "shampoo", "sheet", "shell", "shipped", "shipping",
+    "shoot", "shopee", "shopping", "silly", "sitting", "sixteen", "skiing", "skill", "skills",
+    "skinny", "skipped", "sleep", "sleeping", "sleeve", "small", "smaller", "smell", "smooth",
+    "soccer", "soon", "sorry", "speech", "speed", "spell", "spill", "spoon", "staff", "stall",
+    "steel", "stiff", "still", "stopped", "strawberry", "street", "stress", "struggle", "stubborn",
+    "stuff", "submitted", "succeed", "success", "successful", "sudden", "suddenly", "suffer",
+    "sufficient", "suggest", "suggestion", "summary", "summer", "summit", "sunny", "supplement",
+    "supplements", "supplier", "supply", "support", "supported", "suppose", "suppress", "surround",
+    "sweet", "swell", "swimming", "tariff", "tattoo", "teddy", "teen", "teens", "teeth", "tell",
+    "tennis", "terrible", "territory", "terror", "thirteen", "three", "till", "tissue", "tobacco",
+    "tomorrow", "too", "took", "tool", "tools", "tooth", "totally", "traffic", "transferred",
+    "tree", "trees", "trigger", "tummy", "tunnel", "tweet", "twitter", "unless", "upper",
+    "usually", "vaccination", "vaccine", "vacuum", "valley", "volunteer", "wall", "warranty",
+    "warrior", "watt", "weakness", "wedding", "week", "weekend", "weekly", "weeks", "well",
+    "wellness", "whatsapp", "wheel", "will", "winner", "witness", "wood", "wooden", "worried",
+    "worry", "wrapped", "wrapper", "written", "yahoo", "yellow", "yummy", "zipper", "zoo", "zoom",
+})
