@@ -32,12 +32,11 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import numpy as np
+from bench_common import dense_run, embed_all  # one hardened client: key redaction, hard cap
+from lexical_grid import documents, evaluate, load_beir_stdlib
 
-from lexical_grid import METRICS, documents, evaluate, load_beir_stdlib
 from nrag import Nrag
 from nrag._types import FieldWeights
-from nrag.eval.ir_metrics import evaluate_run
 
 # (openrouter id, short display name). qwen3-4b is the README's claimed tie — kept in.
 MODELS = [
@@ -52,156 +51,7 @@ MODELS = [
 PRIOR_DOC2QUERY_SCIFACT = 0.7291
 PUBLISHED_BM25 = {"scifact": 0.665, "nfcorpus": 0.325, "fiqa": 0.236}
 
-API_URL = "https://openrouter.ai/api/v1/embeddings"
-MAX_DOC_CHARS = 6000          # truncation guard (≈1500 tokens; all four models have ≥8k ctx)
-BATCH = 128
-MAX_RETRIES = 6
 COST_CAP_USD = 5.0
-
-
-def slug(model_id: str) -> str:
-    return model_id.replace("/", "_")
-
-
-def cache_dir(base: Path, model_id: str, dataset: str) -> Path:
-    return base / slug(model_id) / dataset
-
-
-# ------------------------------------------------------------------ OpenRouter client
-def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
-              dataset: str, cost_cap: float, kind: str = "corpus",
-              batch: int = BATCH) -> tuple[np.ndarray, dict]:
-    """Embed ``texts`` (batched, retried, disk-cached). Returns (matrix, meta).
-
-    Cache is written per batch (``shard_{kind}_NNN.npy`` + ``meta_{kind}.json``), so a
-    crash or a cost-cap abort resumes from where it stopped instead of re-paying for
-    work. ``kind`` separates the corpus and query matrices in the same model/dataset dir
-    (they have different lengths and must never overwrite each other).
-    """
-    import httpx
-
-    cdir = cache_dir(cache, model, dataset)
-    npy = cdir / f"matrix_{kind}.npy"
-    meta = cdir / f"meta_{kind}.json"
-    if npy.exists() and meta.exists():
-        m = json.loads(meta.read_text())
-        if m.get("n") == len(texts):
-            print(f"  [cache] {model} / {dataset} [{kind}]: {len(texts)} vectors, "
-                  f"${m['cost']:.4f} spent previously", file=sys.stderr)
-            return np.load(npy), m
-
-    cdir.mkdir(parents=True, exist_ok=True)
-    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-    n_batches = (len(texts) + batch - 1) // batch
-    cost = 0.0
-    tokens = 0
-    dim = None
-    n_done = 0
-
-    # resume: load any completed shards and their recorded cost
-    shards: dict[int, np.ndarray] = {}
-    if meta.exists():
-        m = json.loads(meta.read_text())
-        if m.get("n") == len(texts) and m.get("texts_sha") == _sha(texts):
-            cost, tokens = m["cost"], m["tokens"]
-            for p in sorted(cdir.glob(f"shard_{kind}_*.npy")):
-                idx = int(p.stem.split("_")[2])
-                arr = np.load(p)
-                shards[idx] = arr
-                n_done += len(arr)
-            dim = m["dim"]
-            print(f"  [resume] {model} / {dataset} [{kind}]: {n_done}/{len(texts)} vectors cached, "
-                  f"${cost:.4f} already spent", file=sys.stderr)
-
-    client = httpx.Client(timeout=120.0)
-    try:
-        for i in range(0, len(texts), batch):
-            idx = i // batch
-            if idx in shards:
-                continue
-            chunk = []
-            for t in texts[i:i + batch]:
-                txt = t[:MAX_DOC_CHARS].strip()
-                if not txt:  # empty inputs -> 400 "too_small" on OpenRouter; use a neutral vector
-                    txt = " "
-                chunk.append(txt)
-            for attempt in range(1, MAX_RETRIES + 1):
-                try:
-                    r = client.post(API_URL, headers=headers,
-                                    json={"model": model, "input": chunk})
-                except httpx.HTTPError as e:
-                    r = None
-                    last = e
-                if r is not None and r.status_code == 200:
-                    d = r.json()
-                    rows = [x["embedding"] for x in d["data"]]
-                    if dim is None:
-                        dim = len(rows[0])
-                    assert all(len(x) == dim for x in rows), "inconsistent dims in batch"
-                    shards[idx] = np.asarray(rows, dtype=np.float32)
-                    np.save(cdir / f"shard_{kind}_{idx:03d}.npy", shards[idx])
-                    u = d.get("usage") or {}
-                    cost += float(u.get("cost") or 0.0)
-                    tokens += int(u.get("prompt_tokens") or 0)
-                    n_done += len(rows)
-                    m = {"model": model, "dataset": dataset, "kind": kind, "n": len(texts),
-                         "dim": dim, "cost": cost, "tokens": tokens,
-                         "texts_sha": _sha(texts), "done": n_done,
-                         "date": time.strftime("%Y-%m-%d")}
-                    meta.write_text(json.dumps(m, indent=2))
-                    break
-                last = r.status_code if r is not None else last
-                body = ""
-                if r is not None:
-                    try:
-                        body = r.text[:200].replace("\n", " ")
-                    except Exception:
-                        body = ""
-                wait = min(30.0, 1.5 ** attempt * (0.5 + 0.5 * np.random.random()))
-                if r is not None and r.status_code == 429:
-                    wait = max(wait, float(r.headers.get("retry-after", wait)))
-                print(f"  [retry {attempt}/{MAX_RETRIES}] {model} {last}: {body} — wait {wait:.1f}s",
-                      file=sys.stderr)
-                time.sleep(wait)
-            else:
-                raise RuntimeError(f"embedding failed for {model} after {MAX_RETRIES} tries: {last}")
-            if n_done % (batch * 25) == 0:
-                print(f"  {model} / {dataset}: {n_done}/{len(texts)} "
-                      f"(~${cost:.3f})", file=sys.stderr)
-            if cost > cost_cap:
-                raise RuntimeError(f"cost cap ${cost_cap:.2f} exceeded (spent ${cost:.3f}); aborting. "
-                                   f"Rerun to resume from cache.")
-    finally:
-        client.close()
-
-    mat = np.concatenate([shards[i] for i in range(n_batches)], axis=0)
-    m = {"model": model, "dataset": dataset, "kind": kind, "n": len(texts), "dim": dim,
-         "cost": cost, "tokens": tokens, "texts_sha": _sha(texts), "done": len(texts),
-         "date": time.strftime("%Y-%m-%d")}
-    np.save(npy, mat)
-    for p in cdir.glob(f"shard_{kind}_*.npy"):
-        p.unlink()
-    meta.write_text(json.dumps(m, indent=2))
-    return mat, m
-
-
-def _sha(texts: list[str]) -> str:
-    import hashlib
-
-    return hashlib.sha256("\x1f".join(texts).encode("utf-8")).hexdigest()[:16]
-
-
-def dense_run(emb_corpus: np.ndarray, emb_queries: np.ndarray,
-              doc_ids: list[str], query_ids: list[str], qrels, *, k: int = 100) -> dict:
-    """Cosine top-k retrieval + the same metrics as the lexical side."""
-    q = emb_queries / np.maximum(np.linalg.norm(emb_queries, axis=1, keepdims=True), 1e-12)
-    d = emb_corpus / np.maximum(np.linalg.norm(emb_corpus, axis=1, keepdims=True), 1e-12)
-    sims = q @ d.T  # (n_queries, n_docs), in [-1, 1]
-    run: dict[str, dict[str, float]] = {}
-    for qi, qid in enumerate(query_ids):
-        top = np.argsort(-sims[qi])[:k]
-        run[qid] = {doc_ids[j]: float(sims[qi, j]) for j in top}
-    return evaluate_run(qrels, run, METRICS)
 
 
 # ------------------------------------------------------------------ report
@@ -357,13 +207,14 @@ def main() -> int:
             # preserve the user's --models order (cheap models can run first)
             by_id = dict(MODELS)
             chosen = [(m, by_id[m]) for m in args.models if m in by_id]
-            for mid, short in chosen:
+            for mid, short in chosen:  # each call gets what is left of the run's cap
                 emb_c, mc = embed_all(mid, texts, key=key, cache=cache, dataset=ds,
-                                      cost_cap=args.cost_cap, kind="corpus")
+                                      cost_cap=args.cost_cap - total_spend, kind="corpus")
+                total_spend += mc["fresh_cost"]
                 emb_q, mq = embed_all(mid, qtexts, key=key, cache=cache, dataset=ds,
-                                      cost_cap=args.cost_cap, kind="queries")
-                spend = mc["cost"] + mq["cost"]
-                total_spend += spend
+                                      cost_cap=args.cost_cap - total_spend, kind="queries")
+                total_spend += mq["fresh_cost"]
+                spend = mc["cost"] + mq["cost"]   # what these vectors cost, cached or not
                 scores = dense_run(emb_c, emb_q, doc_ids, query_ids, qrels)
                 upsert({"dataset": ds, "system": f"{short} (dense)", "emb": "✔",
                              "dims": mc["dim"], "query_cost": "embed/query",

@@ -290,3 +290,33 @@ def test_a_dataset_file_already_on_disk_never_contacts_the_hub(tmp_path, monkeyp
     assert bench_common._hf_file("org/repo", "data/x.jsonl", str(tmp_path)) == str(f)
     with pytest.raises(AssertionError, match=r"hub for data/y\.jsonl"):
         bench_common._hf_file("org/repo", "data/y.jsonl", str(tmp_path))    # missing: download
+
+
+def test_dense_bench_spends_through_the_hardened_client(tmp_path, fake, capsys):
+    import traceback
+
+    dense_bench = pytest.importorskip("dense_bench")      # the v0.1 script (spec §8 deletes it)
+    with pytest.raises(RuntimeError, match="cost cap"):
+        dense_bench.embed_all("m/x", ["a"], key=KEY, cache=tmp_path, dataset="d", cost_cap=0.0)
+    assert fake.calls == 0                                # the cap gates the first request
+    fake.script = [lambda h: Resp(401, {"error": f"invalid key {h['Authorization']}"})]
+    with pytest.raises(RuntimeError) as exc:
+        dense_bench.embed_all("m/x", ["a"], key=KEY, cache=tmp_path, dataset="d", cost_cap=5.0)
+    out = capsys.readouterr()
+    assert KEY not in out.out + out.err + "".join(traceback.format_exception(exc.value))
+
+
+def test_dense_bench_runs_on_one_budget(tmp_path, fake, monkeypatch):
+    dense_bench = pytest.importorskip("dense_bench")
+    corpus = {f"d{i}": {"title": "", "text": f"doc {i}"} for i in range(4)}
+    monkeypatch.setattr(dense_bench, "load_beir_stdlib",
+                        lambda ds: (corpus, {"q": "doc 1"}, {"q": {"d1": 1}}))
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(sys, "argv", [
+        "dense_bench.py", "--datasets", "scifact", "--skip-nrag", "--cost-cap", "0.025",
+        "--models", "openai/text-embedding-3-small", "qwen/qwen3-embedding-4b",
+        "--cache-dir", str(tmp_path / "c"), "--out", str(tmp_path / "r.jsonl"),
+        "--report", str(tmp_path / "r.md")])
+    with pytest.raises(RuntimeError, match="cost cap"):
+        dense_bench.main()
+    assert fake.calls == 3      # te3's corpus and queries at $0.01 each; qwen's corpus crosses
