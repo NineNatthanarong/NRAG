@@ -128,8 +128,10 @@ _HTML_TAG = re.compile(
 _EMPHASIS = re.compile(r"\*\*(?<![A-Za-z0-9]\*\*)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])\*\*(?![A-Za-z0-9])"
                        r"|~~(?<!\w~~)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])~~(?!\w)")
 _HEADING = re.compile(r"^#{1,6}(?=\s)")  # "# Title" at the start; "what does # mean" asks about it
+# Not \u266d \u266e \u266f (U+266D-266F) or \u2713 \u2714 \u2715 \u2716 \u2717 \u2718 (U+2713-2718): notation, often the subject (B\u266d, \u2713 vs \u2717).
 _EMOJI = re.compile(
-    "[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\u231a\u231b\u2328\u23cf\u23e9-\u23f3\u23f8-\u23fa"
+    "[\U0001f000-\U0001faff\u2600-\u266c\u2670-\u2712\u2719-\u27bf\u2b00-\u2bff"
+    "\u231a\u231b\u2328\u23cf\u23e9-\u23f3\u23f8-\u23fa"
     "\ufe0e\ufe0f\u20e3\u3030\u303d\u3297\u3299]+"
 )
 _EMOTICON = re.compile(r"\^_?\^")  # ^^ ^_^

@@ -173,6 +173,11 @@ def test_emoji_named_as_the_subject_is_kept(raw, expected):
         ("how to escape a ` in markdown", "how to escape a ` in markdown"),
         ("**Note:** refunds take 5 days", "Note: refunds take 5 days"),
         ("⌚ watch band size", "watch band size"),
+        # music accidentals and check/cross marks are notation, not emoji; ♪ is decoration
+        ("B♭ major scale fingering for piano", "B♭ major scale fingering for piano"),
+        ("is F♯ the same as G♭", "is F♯ the same as G♭"),
+        ("✓ vs ✗ unicode", "✓ vs ✗ unicode"),
+        ("ร้านเปิดกี่โมง♪", "ร้านเปิดกี่โมง"),
     ],
 )
 def test_markup_rule_leaves_subjects_alone(raw, expected):
