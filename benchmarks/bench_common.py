@@ -57,6 +57,21 @@ PRICES_PER_M = {
     "openai/text-embedding-3-large": 0.130,
     "google/gemini-embedding-001": 0.150,
 }
+# (query prefix, document prefix) the model card asks for. The prefix is part of the text
+# sent, so it is in every cache key, and it is applied alike to every arm.
+_QWEN_Q = ("Instruct: Given a web search query, retrieve relevant passages that answer the "
+           "query\nQuery: ")
+PREFIXES = {
+    "intfloat/e5-base-v2": ("query: ", "passage: "),
+    "intfloat/multilingual-e5-large": ("query: ", "passage: "),
+    "baai/bge-base-en-v1.5": ("Represent this sentence for searching relevant passages: ", ""),
+    "qwen/qwen3-embedding-4b": (_QWEN_Q, ""),
+    "qwen/qwen3-embedding-8b": (_QWEN_Q, ""),
+}
+# Languages a model was trained for; a model not listed handles both.
+LANGS = {m: ("en",) for m in ("sentence-transformers/all-minilm-l6-v2",
+                              "sentence-transformers/all-mpnet-base-v2",
+                              "intfloat/e5-base-v2", "baai/bge-base-en-v1.5")}
 BEIR_URL = "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/{name}.zip"
 
 Corpus = Dict[str, dict]           # doc_id -> {"title": str, "text": str}
@@ -70,6 +85,10 @@ def slug(model_id: str) -> str:
 
 def cache_dir(base: Path, model_id: str, dataset: str) -> Path:
     return base / slug(model_id) / dataset
+
+
+def supports(model: str, lang: str) -> bool:
+    return lang in LANGS.get(model, ("en", "th"))
 
 
 def _sha(texts: list[str]) -> str:

@@ -174,3 +174,36 @@ def test_lexical_models_run_the_history_arm(bench, monkeypatch):
     conv = [r for r in bench.rows() if r["dataset"] == "topiocqa"]
     assert {(r["embedder"], r["arm"]) for r in conv} == {
         ("bm25", "raw"), ("bm25", "clean_nohist"), ("bm25", "clean_hist")}
+
+
+E5 = "intfloat/e5-base-v2"
+QWEN = "qwen/qwen3-embedding-4b"
+
+
+def _sent():
+    return [t for batch in Fake.sent for t in batch]
+
+
+def test_model_card_prefixes_reach_every_embedded_text(bench):
+    bench("--phase", "2", "--datasets", "scifact", "--models", E5, "--levels", "medium")
+    sent = _sent()
+    docs = {clean_bench.doc_text(d) for d in CORPUS.values()}
+    assert {t[len("passage: "):] for t in sent if t.startswith("passage: ")} == docs
+    assert all(t.startswith(("passage: ", "query: ")) for t in sent)
+    assert {f"query: {q}" for q in QUERIES.values()} <= set(sent)
+
+
+def test_qwen_gets_its_instruction_on_queries_only(bench):
+    bench("--phase", "0", "--datasets", "scifact", "--models", QWEN, "--levels", "medium")
+    sent = _sent()
+    inst = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: "
+    assert {f"{inst}{q}" for q in QUERIES.values()} <= set(sent)
+    assert {clean_bench.doc_text(d) for d in CORPUS.values()} <= set(sent)
+
+
+def test_english_only_models_skip_thai_datasets(bench):
+    assert bench("--phase", "0", "--datasets", "miracl-th", "--models", E5, "bm25",
+                 "--levels", "medium") == 0
+    assert {r["embedder"] for r in bench.rows()} == {"bm25"}
+    assert ("miracl-th", E5) not in clean_bench.expected_cells([E5])
+    assert ("scifact", E5) in clean_bench.expected_cells([E5])

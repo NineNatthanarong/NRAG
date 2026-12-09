@@ -31,6 +31,7 @@ from pathlib import Path
 from bench_common import (
     COST_CAP_USD,
     MODELS,
+    PREFIXES,
     _sha,
     dense_run,
     embed_all,
@@ -38,6 +39,7 @@ from bench_common import (
     load_beir_stdlib,
     load_miracl_th,
     load_topiocqa,
+    supports,
 )
 from gates import CLEAN_ARMS, build_cells, conv_verdict, latest_cleaner, verdict_lines
 from lexical import LEXICAL, LexicalIndex
@@ -54,7 +56,7 @@ PLAN = tuple(short for _, short in MODELS)  # spec §7: the verdict is on both e
 
 def expected_cells(judged) -> set[tuple[str, str]]:
     """The (dataset, embedder) cells a verdict on ``judged`` embedders needs."""
-    return {(d, e) for d in DATASETS for e in judged}
+    return {(d, e) for d in DATASETS for e in judged if supports(e, lang_of(d))}
 
 
 def lang_of(dataset: str) -> str:
@@ -201,13 +203,16 @@ def main() -> int:
         if model in LEXICAL:  # free and local: no key, no cache
             index = LexicalIndex(model, doc_texts)
             return lambda texts, known, kind: index.run(texts, doc_ids, qids, qrels)
-        emb_c, meta = embed_all(model, doc_texts, key=key, cache=cache, dataset=dataset,
-                                kind=corpus_kind, cost_cap=args.cost_cap - spent)
+        q_pre, d_pre = PREFIXES.get(model, ("", ""))
+        emb_c, meta = embed_all(model, [d_pre + t for t in doc_texts], key=key, cache=cache,
+                                dataset=dataset, kind=corpus_kind,
+                                cost_cap=args.cost_cap - spent)
         spent += meta["fresh_cost"]
 
         def score(texts, known, kind):
             nonlocal spent
-            emb_q, fresh = embed_texts(model, texts, known, key=key, cache=cache,
+            emb_q, fresh = embed_texts(model, [q_pre + t for t in texts], known, key=key,
+                                       cache=cache,
                                        dataset=dataset, kind=kind, cost_cap=args.cost_cap - spent)
             spent += fresh
             return dense_run(emb_c, emb_q, doc_ids, qids, qrels)
@@ -244,6 +249,9 @@ def main() -> int:
             arms.append(("clean_raw", None, [cleaner(queries[q]) for q in qids]))
 
         for model in args.models:
+            if not supports(model, lang):
+                print(f"  skip {model} on {dataset}: not trained for {lang}", file=sys.stderr)
+                continue
             score = scorer(model, dataset, [doc_text(corpus[d]) for d in doc_ids], doc_ids,
                            qids, qrels, f"corpus{doc_tag}")
             # text -> vector per level, each seeded with the raw arm's: identical strings share a
