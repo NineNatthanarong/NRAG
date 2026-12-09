@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 
 from . import lexicon as lex
 
@@ -131,3 +132,46 @@ def strip_filler(text: str) -> str:
     s = _TH_THANKS.sub("", s)
     s = _TH_PARTICLE_END.sub("", s)
     return _SPACES.sub(" ", s).strip()
+
+
+# ---------------------------------------------------------------- rule 4: glossary
+
+_THAI_CHAR = re.compile("[฀-๿]")
+
+
+def make_glossary(glossary) -> Callable[[str], str]:
+    """Rule 4: return a function that appends " (<full form>)" after each abbreviation.
+
+    Latin keys match whole tokens, case-insensitively; Thai keys match as substrings (Thai
+    has no spaces). Longest key wins. A match is left alone when its full form is already
+    in the message. The abbreviation itself is kept: documents may use either form.
+    """
+    table: dict[str, str] = {}
+    parts: list[tuple[int, str]] = []
+    for key, full in glossary.items():
+        if not isinstance(key, str) or not isinstance(full, str):
+            raise TypeError("glossary keys and values must be str")
+        key, full = key.strip(), full.strip()
+        if not key or not full:
+            raise ValueError("glossary keys and values must be non-empty")
+        if _THAI_CHAR.search(key):
+            table[key] = full
+            parts.append((len(key), re.escape(key)))
+        else:
+            table[key.casefold()] = full
+            parts.append((len(key), rf"(?i:(?<!\w){re.escape(key)}(?!\w))"))
+    if not parts:
+        return lambda text: text
+    pattern = re.compile("|".join(p for _, p in sorted(parts, key=lambda x: -x[0])))
+
+    def expand(text: str) -> str:
+        folded = text.casefold()
+
+        def repl(m: re.Match) -> str:
+            hit = m.group(0)
+            full = table.get(hit) or table[hit.casefold()]
+            return hit if full.casefold() in folded else f"{hit} ({full})"
+
+        return pattern.sub(repl, text)
+
+    return expand

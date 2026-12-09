@@ -23,7 +23,7 @@ class Cleaner:
     """A reusable cleaner. Build one per glossary and call it per message."""
 
     def __init__(self, glossary: Mapping[str, str] | None = None) -> None:
-        self._glossary = dict(glossary or {})
+        self._expand = rules.make_glossary(glossary or {})
 
     def __call__(self, text: str, history: Sequence[str] | None = None) -> str:
         _require_str(text, "clean")
@@ -33,7 +33,7 @@ class Cleaner:
         out = rules.strip_filler(rules.strip_markup(base))
         if not _HAS_WORD.search(out):  # all filler: keep the message rather than return nothing
             out = base
-        return out
+        return self._expand(out)
 
 
 _DEFAULT = Cleaner()
