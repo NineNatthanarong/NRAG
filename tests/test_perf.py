@@ -5,6 +5,8 @@ import time
 import pytest
 
 from nrag import clean
+from nrag import lexicon as lex
+from nrag.rules import is_ack, needs_history
 
 UNIT = "สวัสดีครับ รบกวนสอบถาม **ค่าธรรมเนียม** <b>card</b> `code` 😅 how much? thanks! "
 
@@ -18,6 +20,25 @@ PATHOLOGICAL = {
     "particles": "ได้ไหมครับ " * 9_000,
     "thanks_tail": ". thanks" * 12_000,
     "then_what": "แล้ว" + "ก" * 50_000 + "ล",
+    "laughter": "5" * 100_000 + " ขำมาก",       # as an earlier turn: one run of 5s, split many ways
+    "ok_thanks": "ok thanks " * 10_000 + "x",   # as an earlier turn: "ok thanks" or "ok" + "thanks"
+    # quoted or inline-code text next to particles: each particle is checked against the quotes
+    "quoted_particles": '"x" ครับ ' * 11_111,
+    "code_particles": "`x` ครับ " * 11_111,
+    "quoted_then_particle": "'a' ครับ " * 8_000,
+    "quoted_replies": "[" + ", ".join(['"ได้ค่ะ"', '"ขอบคุณค่ะ"', '"เรียบร้อยครับ"'] * 2_000) + "]",
+    # a run of glued particles with no space or punctuation after it
+    "glued_particles": "ครับ" * 25_000 + "x",
+    "glued_kha": "คะ" * 25_000 + "x",
+    "glued_mixed": "ครับค่ะจ้า" * 6_000 + "ๆ",
+    "quoted_glued": '"a" ' * 12_000 + "ครับก" * 10_000,
+    # patterns the inputs above never reach
+    "about_words": "how do you say สวัสดีครับ in English อะไรครับ? thanks! " * 1_800,
+    "emoticons": "^_^ ^^ hello ^ " * 6_000,
+    "dear": "dear " + "sir " * 25_000,
+    "coordinated_particles": "ค่ะ กับ คะ หรือ ครับ and ค่ะ " * 2_500,
+    "thai_thanks": "ราคา ขอบคุณครับ " * 6_000,
+    "unclosed_far": ("**" + "word " * 59 + " ") * 335,  # each opener scans its full 300-char span
 }
 
 
@@ -29,6 +50,44 @@ def test_long_input_linear(name):
     out = clean(text, history=["previous question about fees"])
     assert time.perf_counter() - t0 < 0.5, name
     assert out
+
+
+FOLLOW_UP = "ราคาล่ะ"  # short and ends in ล่ะ: rule 5 always reads the earlier turn
+# Rule 5 runs is_ack on the whole cleaned earlier turn, before cutting it to 200 characters.
+HISTORY_TURNS = {
+    "laughter": "5" * 1_000 + " ขำมาก",
+    "laughter_bursts": "5555555555 " * 90 + "ตลกมาก",
+    "ok_thanks": "ok thanks " * 100 + "x",
+}
+
+
+@pytest.mark.parametrize("name", sorted(HISTORY_TURNS))
+def test_earlier_turn_is_fast(name):
+    assert needs_history(FOLLOW_UP)
+    t0 = time.perf_counter()
+    out = clean(FOLLOW_UP, history=[HISTORY_TURNS[name]])
+    assert time.perf_counter() - t0 < 0.05, name
+    assert out.endswith(" " + FOLLOW_UP)  # the earlier turn was read and carried
+
+
+@pytest.mark.parametrize("name", sorted(PATHOLOGICAL))
+def test_long_earlier_turn_linear(name):
+    assert needs_history(FOLLOW_UP)
+    t0 = time.perf_counter()
+    out = clean(FOLLOW_UP, history=[PATHOLOGICAL[name]])
+    assert time.perf_counter() - t0 < 0.5, name
+    assert out.endswith(FOLLOW_UP)
+
+
+def test_every_ack_phrase_reads_one_way():
+    """A phrase that also reads as two ("ok thanks" = "ok" + "thanks") doubles is_ack's work per repeat."""
+    words = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES  # what rules._ACK_ONLY reads
+    for a in words:
+        for b in words:
+            for sep in ("", " "):
+                t0 = time.perf_counter()
+                is_ack((a + sep + b + " ") * 18 + "x")
+                assert time.perf_counter() - t0 < 0.05, (a, b)
 
 
 def test_big_glossary_stays_linear():
@@ -50,3 +109,15 @@ def test_big_glossary_stays_linear():
     out = c(text)
     assert time.perf_counter() - t0 < 0.5
     assert out.endswith("sla (service level agreement)?")
+
+
+@pytest.mark.parametrize("key,full", [("ID", "identifier"), ("a", "b c"), ("กทม", "กรุงเทพมหานคร")])
+def test_glossary_many_hits_linear(key, full):
+    """Each hit checks whether its full form is already in the message: once per form, not per hit."""
+    from nrag import Cleaner
+
+    text = (key + " ") * (100_000 // (len(key) + 1))
+    t0 = time.perf_counter()
+    out = Cleaner({key: full})(text)
+    assert time.perf_counter() - t0 < 0.5
+    assert out.count(f"{key} ({full})") == text.count(key)

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from collections import UserList, deque
+
 import pytest
 
 from nrag import Cleaner, clean
-from nrag.rules import needs_history
+from nrag.rules import is_ack, needs_history
 
 
 def test_thai_reference():
@@ -53,8 +55,20 @@ def test_glossary_applies_to_both_turns():
 
 @pytest.mark.parametrize("bad", ["a single string", b"bytes", 42, [None]])
 def test_bad_history_rejected(bad):
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="history"):
         clean("what about it?", history=bad)
+
+
+@pytest.mark.parametrize("box", [list, tuple, UserList, deque, lambda h: deque(h, maxlen=10)])
+def test_any_sequence_history_works_like_a_list(box):
+    """deque(maxlen=N) is the usual chat-history buffer; it is a Sequence but cannot slice."""
+    h = ["Do you ship to Japan?", "How much is the basic plan?", "ok", "thanks"]
+    assert clean("what about the pro plan?", history=box(h)) == (
+        "How much is the basic plan? what about the pro plan?")
+    assert clean("what about the pro plan?", history=box([h[0], "ok", "thanks", "ok"])) == (
+        "what about the pro plan?")  # 4 turns back: outside the window
+    with pytest.raises(TypeError, match="history items must be str, got int"):
+        clean("and that one?", history=box(["ok", 3]))
 
 
 @pytest.mark.parametrize(
@@ -63,12 +77,27 @@ def test_bad_history_rejected(bad):
         ("แล้วอันนั้นล่ะ", True),
         ("ตัวนี้ราคาเท่าไหร่", True),
         ("แล้วถ้าเป็นนักศึกษาหละ", True),
+        ("แต่ถ้าเป็นบัตรเดบิตของธนาคารอื่นล่ะ", True),
+        ("iPhone 16 Pro Max ล่ะ", True),        # a name, then ล่ะ: "what about ...?"
+        # a closing ล่ะ in a question or statement of its own is emphasis, and แหละ always is
+        ("ทำไมยังไม่ได้รับเงินคืนล่ะ", False),
+        ("จะได้เงินคืนเมื่อไหร่ล่ะ", False),
+        ("รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะ", False),
+        ("แอปเด้งออกทุกครั้งที่เปิดเลยแหละ", False),
         ("ราคา", True),                       # short Thai
         ("refund policy?", True),             # 2 tokens
         ("what about the pro plan?", True),
         ("And for students?", True),
         ("how about weekends", True),
         ("this one is cheaper right", True),
+        ("is this one cheaper than the one I bought last month", True),
+        ("and the pro plan?", True),
+        ("and is there a student discount on the yearly plan", True),  # past 4 tokens: only "and" says so
+        ("And does it come with a charger", True),
+        # a marker inside a hyphenated word, or AND the operator, points nowhere
+        ("why was I charged this one-time fee of $25", False),
+        ("the other one-way ticket was cheaper, why", False),
+        ("AND operator not working in my Excel IF formula", False),
         ("บัตรเครดิตมีค่าธรรมเนียมรายปีไหม", False),
         ("How do I reset my password on the mobile app", False),
         ("Is it possible to export data to CSV from the dashboard", False),
@@ -77,6 +106,35 @@ def test_bad_history_rejected(bad):
 )
 def test_needs_history(text, expected):
     assert needs_history(text) is expected
+
+
+@pytest.mark.parametrize("text", ["555 โอเค", "ok thanks", "OK Thanks!", "ok thank you", "okay thanks.",
+                                  "ok thanks again", "5555", "555 lol", "55555 lol", "555ok", "ok555",
+                                  "555 ขอบคุณ", "haha 555",
+                                  # common acknowledgements, as rules 1-3 leave them
+                                  "sounds good", "Awesome, thanks!", "yes please", "makes sense", "I see",
+                                  "oh I see", "Thanks for the info", "Thank you very much for your help",
+                                  "thx a lot", "no worries", "got it, thanks", "hmm", "fair enough",
+                                  "ได้เลย", "ใช่", "ตกลง", "ไม่เป็นไร", "อืม", "อืมม", "ฮ่าๆ", "โอเคค่า", "ค่ะๆ",
+                                  "ครับๆ", "โอเคๆ", "อ่อ", "เข้าใจ", "ทราบแล้ว", "ขอบคุณสำหรับข้อมูล"])
+def test_is_ack(text):
+    assert is_ack(text)
+
+
+@pytest.mark.parametrize("text", ["55", "555 so funny", "5555 baht", "5000", "the price is 555",
+                                  "ok thanksgiving", "took", "okay thanks x",
+                                  # an ack word that opens a turn with content, or a word that only looks like one
+                                  "Sounds good, does it come in white?", "yes, the black one", "no, the pro plan",
+                                  "oh and do you ship to Japan?", "I see an error 403 on checkout", "OH", "Nice",
+                                  "right", "hmm is the XM5 waterproof", "awesome mix vol 2 vinyl", "Oh Canada lyrics",
+                                  "That helps but what about refunds?", "Thanks for the info about the gold card",
+                                  "no problem with the delivery but the box was damaged", "Bye Bye Bye", "WoW",
+                                  "ใช่ไหม", "ตกลงราคาเท่าไหร่", "ได้เลยไหม", "เลย", "ค่าส่ง", "ไร้ค่า", "คับ",
+                                  "ไม่ได้", "ไม่เป็นไรใช่ไหม", "อืมแพงไป", "ฮ่าๆ แพงจัง", "ฮานะ", "ฮาร์ดดิสก์",
+                                  "คะแนน", "จ้าง", "ครับผมร่วง", "ดีๆ", "เข้าใจผิด", "เคลมประกัน", "ดีเลย์ไหม",
+                                  "เยี่ยมไข้ได้กี่โมง", "ทราบแล้วว่าต้องไปสาขา", "HN 0457821", "ๆ"])
+def test_is_not_ack(text):
+    assert not is_ack(text)
 
 
 @pytest.mark.parametrize(
@@ -99,12 +157,46 @@ def test_needs_history(text, expected):
          "How much is the basic plan? what about the pro plan?"),
         ("แล้วสีดำล่ะคะ", ["เสื้อตัวนี้มีไซส์ XL ไหมคะ", "555 โอเคค่ะ"],
          "เสื้อตัวนี้มีไซส์ XL ไหม แล้วสีดำล่ะ"),
+        ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "sounds good"],
+         "Do you have the Sony WH-1000XM5 headphones in black? how much is it?"),
+        ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "Awesome, thanks!"],
+         "Do you have the Sony WH-1000XM5 headphones in black? how much is it?"),
+        ("what about the pro plan?", ["How much is the basic plan?", "I see"],
+         "How much is the basic plan? what about the pro plan?"),
+        ("what about the pro plan?", ["How much is the basic plan?", "Thank you very much for your help"],
+         "How much is the basic plan? what about the pro plan?"),
+        ("กี่วันได้คะ", ["ขอเปลี่ยนชื่อบัญชีพร้อมเพย์", "ได้เลยค่ะ"], "ขอเปลี่ยนชื่อบัญชีพร้อมเพย์ กี่วันได้"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ใช่ค่ะ"],
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ครับๆ"],
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ฮ่าๆๆ"],
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ครับ ๆ"],  # rule 3 leaves an orphan ๆ
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        # ... but an ack that goes on to say something is that turn's content
+        ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "yes, the black one"],
+         "yes, the black one how much is it?"),
         # Thai follow-ups: a closing ล่ะ, a leading แล้ว
         ("ถ้าเป็นบัตรเดบิตล่ะคะ", ["บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหมคะ"],
          "บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหม ถ้าเป็นบัตรเดบิตล่ะ"),
         ("แล้วสมัครออนไลน์ได้ไหมคะ", ["บัตรเครดิตสำหรับนักศึกษามีไหมคะ"],
          "บัตรเครดิตสำหรับนักศึกษามีไหม แล้วสมัครออนไลน์ได้ไหม"),
         ("ขอบคุณค่ะ แล้วไปเกาหลีล่ะคะ", ["ส่งของไปญี่ปุ่นกี่วัน"], "ส่งของไปญี่ปุ่นกี่วัน แล้วไปเกาหลีล่ะ"),
+        ("แต่ถ้าเป็นบัตรเดบิตของธนาคารอื่นล่ะคะ", ["บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหมคะ"],
+         "บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหม แต่ถ้าเป็นบัตรเดบิตของธนาคารอื่นล่ะ"),
+        ("iPhone 16 Pro Max ล่ะคะ", ["iPhone 16 Pro ราคาเท่าไหร่คะ"], "iPhone 16 Pro ราคาเท่าไหร่ iPhone 16 Pro Max ล่ะ"),
+        # ... but an emphatic ล่ะ (ทำไม…ล่ะ, …เลยล่ะ) or แหละ closes a message that has its own subject
+        ("ทำไมยังไม่ได้รับเงินคืนล่ะคะ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "ทำไมยังไม่ได้รับเงินคืนล่ะ"),
+        ("ทำไมโอนเงินไม่ได้ล่ะคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ"], "ทำไมโอนเงินไม่ได้ล่ะ"),
+        ("ทำไมค่าโทรเดือนนี้แพงจังล่ะคะ", ["ต่อทะเบียนรถออนไลน์ได้ไหมคะ"], "ทำไมค่าโทรเดือนนี้แพงจังล่ะ"),
+        ("สวัสดีค่ะ ทำไมสั่งของแล้วยังไม่ได้ของล่ะคะ", ["ต่อทะเบียนรถออนไลน์ได้ไหมคะ"], "ทำไมสั่งของแล้วยังไม่ได้ของล่ะ"),
+        ("รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะค่ะ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะ"),
+        ("แอปเด้งออกทุกครั้งที่เปิดเลยแหละครับ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "แอปเด้งออกทุกครั้งที่เปิดเลยแหละ"),
+        ("why was I charged this one-time fee of $25", ["How do I change the email address on my account?"],
+         "why was I charged this one-time fee of $25"),
+        ("AND operator not working in my Excel IF formula", ["How do I reset my Outlook password?"],
+         "AND operator not working in my Excel IF formula"),
         # a long message stands on its own, marker or not
         ("I noticed that one of my transactions was declined at the ATM yesterday",
          ["How do I order a new checkbook?"],
@@ -146,3 +238,12 @@ def test_a_long_previous_turn_is_cut_to_its_start():
     assert out.startswith("I have been trying to verify my business account")
     assert out.endswith(" opening hours on Sunday?")
     assert len(out) <= 200 + len(" opening hours on Sunday?")
+
+
+def test_the_carry_limit_counts_the_users_words_not_glossary_expansions():
+    g = {"SLA": "service level agreement", "RPO": "recovery point objective", "RTO": "recovery time objective",
+         "DR": "disaster recovery", "MFA": "multi-factor authentication", "SSO": "single sign-on"}
+    prev = "What are the SLA, RPO, RTO and DR terms with MFA and SSO for the Enterprise Gold plan in Singapore?"
+    out = Cleaner(g)("and for Bangkok?", history=[prev])
+    assert out.endswith("for the Enterprise Gold plan in Singapore? and for Bangkok?")
+    assert "SSO (single sign-on)" in out

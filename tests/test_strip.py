@@ -92,10 +92,17 @@ def test_particle_after_word_ending_in_na_keeps_the_word():
 
 
 def test_all_filler_not_empty():
+    """Review Focus #2: stripped to nothing word-like -> the normalized original, never ""."""
     assert clean("สวัสดีครับ") == "สวัสดีครับ"
     assert clean("thanks!") == "thanks!"
     assert clean("🙏") == "🙏"
     assert clean("Hi!") == "Hi!"
+    assert clean("Hi, I have a question:") == "Hi, I have a question:"
+    assert clean("ครับ ๆ") == "ครับ ๆ"  # ๆ only repeats the particle: not a word on its own
+    # ... but filler that a rule keeps on purpose leaves words behind, so the result is partial
+    assert clean("thanks 🙏") == "thanks"  # thanks is stripped only after sentence punctuation
+    assert clean("ขอบคุณนะครับ") == "ขอบคุณนะ"  # Thai thanks only after whitespace; bare นะ stays
+    assert clean("Hi, I have a question") == "I have a question"
 
 
 def test_strip_filler_is_idempotent():
@@ -334,3 +341,17 @@ def test_fuzz_batch_4(text, expected):
 )
 def test_language_questions_still_lose_their_closing_filler(text, expected):
     assert clean(text) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("How do I reset my password? Thanks in advance. Cheers!", "How do I reset my password?"),
+        ("Where is my order? Thanks! Best regards", "Where is my order?"),
+        ("ลืมรหัสผ่านต้องทำยังไงคะ ขอบคุณค่ะ ขอบคุณมากค่ะ", "ลืมรหัสผ่านต้องทำยังไง"),
+        ("Who sang Thank You? Thanks!", "Who sang Thank You?"),  # the title is not after punctuation
+    ],
+)
+def test_stacked_closing_thanks_go_in_one_call(raw, expected):
+    assert clean(raw) == expected
+    assert clean(clean(raw)) == clean(raw)

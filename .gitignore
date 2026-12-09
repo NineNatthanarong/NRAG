@@ -32,3 +32,6 @@ idx_*/
 .vscode/
 /idx_base
 /.reasonix
+
+# local secrets
+.env

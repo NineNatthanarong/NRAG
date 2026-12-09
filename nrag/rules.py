@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from bisect import bisect_right
 from collections.abc import Callable
 
 from . import lexicon as lex
@@ -260,19 +261,22 @@ _TH_THANKS = re.compile(rf"\s(?<!กับ\s)(?<!หรือ\s)(?<!\band\s)(?<!
 
 
 def _particles() -> str:
-    """The particle alternation, each particle guarded against the words that end with it."""
+    """The particle alternation, each particle guarded against the words that end with it and
+    against a leading vowel right before it (เจ้า is a word)."""
     out = []
     for p in sorted(lex.TH_PARTICLES, key=len, reverse=True):
         # checked after the literal, so every branch starts with one (fast to rule out)
         guard = "".join(f"(?<!{re.escape(w)})" for w in lex.TH_PARTICLE_WORDS
                         if w.endswith(p) and len(w) > len(p))
-        out.append(re.escape(p) + guard + ("บ*" if p == "ครับ" else ""))
+        out.append(re.escape(p) + f"(?<![\u0e40-\u0e44]{re.escape(p)})" + guard
+                   + ("บ*" if p == "ครับ" else ""))
     return "|".join(out)
 
 
-# Particles at the end of a clause; never right after a leading vowel (เจ้า is a word).
-_TH_PARTICLE_END = re.compile(
-    rf"(?<![\u0e40-\u0e44])(?:{_particles()})+(?=$|[\s,.!?;:)\]\"'])")
+# A run of particles; _drop_particle keeps it unless a clause ends right after it. (As a
+# lookahead here, a long glued run was rescanned from each of its particles: quadratic.)
+_TH_PARTICLE_END = re.compile(f"(?:{_particles()})+")
+_CLAUSE_END = ",.!?;:)]\"'"
 
 
 # Quoted or inline-code text is mentioned, not used ('ตอบว่า "ครับ"', `(ครับ|ค่ะ)$`): its
@@ -294,6 +298,9 @@ _COORD_BEFORE = re.compile(rf"(?:{_alt(lex.TH_PARTICLES)})\s*{_COORD}\s*(?:น�
 
 def _drop_particle(m: re.Match) -> str:
     s, a, b = m.string, m.start(), m.end()
+    nxt = s[b:b + 1]
+    if nxt and not (nxt.isspace() or nxt in _CLAUSE_END):
+        return m.group()  # glued to a word: not at the end of a clause
     if _COORD_AFTER.match(s, b) or _COORD_BEFORE.search(s, max(0, a - 24), a):
         return m.group()
     return ""
@@ -325,13 +332,22 @@ def _sub_unmentioned(rx: re.Pattern, text: str, drop) -> str:
     spans = [m.span() for m in _MENTION.finditer(text)] if _MENTION_CHAR.search(text) else ()
     if not spans:
         return rx.sub(drop, text)
-    return rx.sub(lambda m: m.group() if any(a < m.end() and m.start() < b for a, b in spans)
-                  else drop(m), text)
+    ends = [b for _, b in spans]  # finditer spans are sorted and disjoint, so their ends ascend
+
+    def keep_or_drop(m: re.Match) -> str:
+        i = bisect_right(ends, m.start())  # the only span that can touch m: the first ending after its start
+        return m.group() if i < len(spans) and spans[i][0] < m.end() else drop(m)
+
+    return rx.sub(keep_or_drop, text)
 
 
-def strip_filler(text: str) -> str:
+def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
     """Rule 3: greetings and preambles at the start, thanks at the end, Thai particles
-    (never inside quoted or inline-code text), then the inline-code backticks rule 2 kept."""
+    (never inside quoted or inline-code text), then the inline-code backticks rule 2 kept.
+
+    ``keep``: the glossary's pattern. A key at the start that runs past an opener keeps it,
+    so a listed title that opens like chat ("Hello I Love You") is not cut.
+    """
     if _about_words(text):
         s = _EN_THANKS_AFTER_Q.sub("?", _Q_TAIL.sub(r"\1", text))
         return _SPACES.sub(" ", _CODE_TICKS.sub(r"\1", s)).strip()
@@ -340,13 +356,16 @@ def strip_filler(text: str) -> str:
         new = s
         for rx in _LEADING:
             m = rx.match(new)  # anchored: match() never scans past position 0
-            if m:
+            if m and not (keep and (k := keep.match(new)) and k.end() > m.end()):
                 new = new[m.end():]
         if new == s:
             break
         s = new[_LEAD_PUNCT.match(new).end():] if _LEAD_PUNCT.match(new) else new
-    s = _EN_THANKS.sub(r"\1", s)
-    s = _TH_THANKS.sub("", s)
+    for _ in range(3):  # "Thanks in advance. Cheers!" closes in layers: peel each
+        new = _TH_THANKS.sub("", _EN_THANKS.sub(r"\1", s))
+        if new == s:
+            break
+        s = new
     s = _CODE_TICKS.sub(r"\1", _sub_unmentioned(_TH_PARTICLE_END, s, _drop_particle))
     return _SPACES.sub(" ", s).strip()
 
@@ -357,6 +376,19 @@ _THAI_CHAR = re.compile("[฀-๿]")
 
 
 _MAX_KEY = 200  # keeps the prefix-tree regex well inside Python's recursion limit
+# A character that continues a Latin token: anything but whitespace and Thai (ใช้API ends at ้).
+_GLUE = re.compile("[^\\s\u0e00-\u0e7f]")
+_CLOSERS = re.compile("[)\\]\"'.,;:!?]*")
+
+
+def _in_longer_token(s: str, a: int, b: int) -> bool:
+    """The Latin hit s[a:b] is part of a URL, path, e-mail, file name or hyphenated ID.
+
+    A whole token may sit inside one ( [ " ' and be followed by closing punctuation.
+    """
+    if a and _GLUE.match(s, a - 1) and (s[a - 1] not in "([\"'" or (a > 1 and _GLUE.match(s, a - 2))):
+        return True
+    return bool(_GLUE.match(s, _CLOSERS.match(s, b).end()))
 
 
 def _trie(words: list[str]) -> str:
@@ -380,12 +412,19 @@ def _trie(words: list[str]) -> str:
     return build(root)
 
 
-def make_glossary(glossary) -> Callable[[str], str]:
-    """Rule 4: return a function that appends " (<full form>)" after each abbreviation.
+def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
+    """Rule 4: return a function that appends " (<full form>)" after each abbreviation, and
+    the pattern that finds the keys (None for an empty glossary), for strip_filler's ``keep``.
 
-    Latin keys match whole tokens, case-insensitively; Thai keys match as substrings (Thai
-    has no spaces). Longest key wins. A match is left alone when its full form is already
-    in the message. The abbreviation itself is kept: documents may use either form.
+    Keys and full forms go through rule 1 like the text, so a key typed with an en dash, ™
+    or Thai digits still matches. Latin keys match whole tokens, case-insensitively: not
+    inside a URL, path, e-mail, file name or hyphenated ID (api.example.com, COVID-19).
+    Thai keys of 3+ Thai characters match as substrings (Thai has no spaces: กยศกู้ได้);
+    shorter ones (ทร, อย.) only when no Thai character touches them, or ทราบ and อร่อย
+    would be split. A 3+ character key still fires inside a longer abbreviation it starts
+    (สปส in สปสช) unless that one is a key too: longest key wins. A match is left alone
+    when its full form is already in the message. The abbreviation itself is kept:
+    documents may use either form.
     """
     table: dict[str, str] = {}
     thai: list[str] = []
@@ -393,10 +432,11 @@ def make_glossary(glossary) -> Callable[[str], str]:
     for key, full in glossary.items():
         if not isinstance(key, str) or not isinstance(full, str):
             raise TypeError("glossary keys and values must be str")
-        key, full = key.strip(), full.strip()
+        typed = len(key.strip())
+        key, full = normalize(key), normalize(full)  # rule 1, as the text gets (it also strips)
         if not key or not full:
             raise ValueError("glossary keys and values must be non-empty")
-        if len(key) > _MAX_KEY:
+        if max(typed, len(key)) > _MAX_KEY:  # rule 1 can also lengthen a key (NFKC of U+FDFA: 18x)
             raise ValueError(f"glossary keys must be at most {_MAX_KEY} characters")
         if _THAI_CHAR.search(key):
             table[key] = full
@@ -405,7 +445,10 @@ def make_glossary(glossary) -> Callable[[str], str]:
             table[key.casefold()] = full
             latin.append(key.casefold())
     if not table:
-        return lambda text: text
+        return (lambda text: text), None
+    # 1-2 Thai characters (ทร, อย., ม.6) occur inside many words (ทราบ, อร่อย, หน่อย.): such a
+    # key must touch no Thai character on either side.
+    short = {k for k in thai if len(_THAI_CHAR.findall(k)) <= 2}
     # Thai first: a key holding a Thai letter is never shorter than a Latin key it starts with.
     parts = ([_trie(thai)] if thai else []) + \
             ([rf"(?<!\w)(?i:{_trie(latin)})(?!\w)"] if latin else [])
@@ -413,24 +456,39 @@ def make_glossary(glossary) -> Callable[[str], str]:
 
     def expand(text: str) -> str:
         folded = text.casefold()
+        present: dict[str, bool] = {}  # one scan of the message per full form, not one per hit
 
         def repl(m: re.Match) -> str:
             hit = m.group(0)
-            full = table.get(hit) or table[hit.casefold()]
-            return hit if full.casefold() in folded else f"{hit} ({full})"
+            full = table.get(hit) or table.get(hit.casefold())
+            if full is None:  # (?i) matches Turkish dotted/dotless I to i, casefold() does not: leave it
+                return hit
+            s, a, b = m.string, m.start(), m.end()
+            if hit in short:
+                if (a and _THAI_CHAR.match(s, a - 1)) or _THAI_CHAR.match(s, b):
+                    return hit
+            elif not _THAI_CHAR.search(hit) and _in_longer_token(s, a, b):
+                return hit
+            if full not in present:
+                present[full] = full.casefold() in folded
+            return hit if present[full] else f"{hit} ({full})"
 
         return pattern.sub(repl, text)
 
-    return expand
+    return expand, pattern
 
 
 # ---------------------------------------------------------------- rule 5: history carry-over
 
 _TH_REF = re.compile(_alt(lex.TH_REF_MARKERS))
-# Thai follow-ups: a leading แล้ว ("and then"; not แล้วแต่, "it depends") or a closing ล่ะ/หละ
-# ("what about ...?": แล้ว…ล่ะ, ถ้า…ล่ะ, สีดำล่ะ).
-_TH_FOLLOW = re.compile(r"^แล้ว(?!แต่)|(?:ล่ะ|หละ)[\s?!.]*$")
-_EN_REF = re.compile(rf"(?i)(?:\b(?:{_alt(lex.EN_REF_MARKERS)})\b(?! of\b)|^and\s)")
+# Thai follow-ups: a leading แล้ว ("and then"; not แล้วแต่, "it depends"), or a closing ล่ะ/หละ
+# ("what about ...?") after a leading ถ้า or after a name with no Thai in it (iPhone 16 Pro Max ล่ะ).
+# Anywhere else a closing ล่ะ is emphasis (ทำไมยังไม่ได้เงินคืนล่ะ, ...เลยล่ะ) and แหละ always is;
+# a short สีดำล่ะ carries anyway.
+_TH_FOLLOW = re.compile(r"^แล้ว(?!แต่)|^(?:(?:แต่)?ถ้า.*(?:ล่ะ|[^แ]หละ)|[^\u0e00-\u0e7f]+(?:ล่ะ|หละ))[\s?!.]*$")
+# Not inside a hyphenated word ("this one-time fee"); a leading "and", but not AND the operator.
+_EN_REF = re.compile(rf"(?i)\b(?:{_alt(lex.EN_REF_MARKERS)})(?![\w-])(?! of\b)")
+_EN_AND = ("and ", "And ")
 _SHORT_THAI_CHARS = 15
 _SHORT_TOKENS = 4
 # Past these a message stands on its own, marker or not ("this is the error I get: ...").
@@ -440,8 +498,12 @@ _LONG_TOKENS = 12
 # spaces (any message is one token) and a short Russian question is complete.
 _OTHER_LETTER = re.compile("[^\\W\\d_A-Za-z\u00c0-\u024f\u0e00-\u0e7f]")  # é in Pokémon is Latin
 _OPENERS = (_EN_GREETING, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
-_ACK_ONLY = re.compile(
-    rf"(?i)^(?:(?:{_alt(lex.ACKS + lex.EN_THANKS + lex.TH_THANKS)})(?![a-z])|5{{3,}}|[\s,.!?~:;-])+$")
+# particles too: rule 3 keeps one glued to ๆ (ครับๆ, ค่ะๆ), and is_ack reads it without the ๆ
+_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES
+# Each piece must read one way only, or a failed match backtracks over every split (exponential):
+# a run of 5s is taken whole, and "ok thanks" is left to its two halves, "ok" and "thanks".
+_ACK_PIECES = [w for w in _ACK_WORDS if not (" " in w and set(w.split(" ", 1)) <= set(_ACK_WORDS))]
+_ACK_ONLY = re.compile(rf"(?i)^(?:(?:{_alt(_ACK_PIECES)})(?![a-z])|5{{3,}}(?!5)|[\s,.!?~:;-])+$")
 
 
 def opens_topic(text: str) -> bool:
@@ -450,8 +512,9 @@ def opens_topic(text: str) -> bool:
 
 
 def is_ack(text: str) -> bool:
-    """Only an acknowledgement ("ok thanks", "555 โอเค"), after rules 1-3."""
-    return bool(_ACK_ONLY.match(text))
+    """Only an acknowledgement ("ok thanks", "555 โอเค", "ค่ะๆ"), after rules 1-3."""
+    # ๆ repeats the word before it (โอเคๆ, ฮ่าๆ); not a separator, or ขอบคุณมากๆ reads two ways
+    return bool(_ACK_ONLY.match(text.replace("ๆ", "")))
 
 
 def needs_history(text: str, *, opened: bool = False) -> bool:
@@ -472,4 +535,4 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
     if tokens > _LONG_TOKENS:
         return False
     short = tokens <= _SHORT_TOKENS and not _OTHER_LETTER.search(text)
-    return bool(_EN_REF.search(text)) or (not opened and short)
+    return bool(_EN_REF.search(text)) or text.startswith(_EN_AND) or (not opened and short)

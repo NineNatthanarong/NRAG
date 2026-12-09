@@ -34,7 +34,7 @@
 ## Review Focus
 
 1. **Code-mixed messages** ("ขอ API key ใหม่ยังไงครับ"): Thai particles are stripped; the Latin tokens are untouched. Test lives in Task 6.
-2. **A message that is entirely filler** ("สวัสดีครับ", "thanks!"): returns the normalized original, never `""`. Test lives in Task 6.
+2. **A message that is entirely filler** ("สวัสดีครับ", "thanks!", "🙏", "Hi!"): when rules 1–3 leave nothing word-like, returns the normalized original, never `""` (only a message that rule 1 empties, such as `""` or whitespace, returns `""`). Filler that rule 3 keeps on purpose stays as a miss, so the result can be partial: "thanks 🙏" → "thanks", "ขอบคุณนะครับ" → "ขอบคุณนะ". Test lives in Task 6 (`test_all_filler_not_empty`).
 3. **A pasted 100 KB log or document**: finishes in < 0.5 s, so no regex can backtrack catastrophically. Test lives in Task 9.
 4. **Identifiers inside messages** (`www.example.com`, `__init__`, `C#`, `ERR-0001`, `Chapter III`, `1000`): unchanged. Tests live in Tasks 5–6.
 5. **Bad input types**: `None` or `bytes` raises `TypeError`; `""` returns `""`. Test lives in Task 5.
