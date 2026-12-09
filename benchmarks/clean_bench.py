@@ -34,7 +34,7 @@ from bench_common import (
     PREFIXES,
     _sha,
     dense_run,
-    embed_all,
+    embed_docs,
     embed_texts,
     load_beir_stdlib,
     load_miracl_th,
@@ -190,30 +190,29 @@ def main() -> int:
     names = dict(MODELS)
     judged = [names.get(m, m) for m in args.verdict_models or args.models]
     cache = Path(args.cache)
-    doc_tag = f"_d{args.limit_docs}" if args.limit_docs else ""  # the corpus only depends on this
-    limit_tag = doc_tag + (f"_q{args.limit_queries}" if args.limit_queries else "")
+    limit_tag = ((f"_d{args.limit_docs}" if args.limit_docs else "")
+                 + (f"_q{args.limit_queries}" if args.limit_queries else ""))
     today = time.strftime("%Y-%m-%d")
     spent = 0.0
     new_rows: list[dict] = []
     noise_fp: dict = {}  # level -> sha of this dataset's noisy queries, set per dataset below
 
-    def scorer(model, dataset, doc_texts, doc_ids, qids, qrels, corpus_kind):
+    def scorer(model, dataset, doc_texts, doc_ids, qids, qrels):
         """``score(texts, known, kind) -> metrics`` against this corpus, lexical or dense."""
         nonlocal spent
         if model in LEXICAL:  # free and local: no key, no cache
             index = LexicalIndex(model, doc_texts)
             return lambda texts, known, kind: index.run(texts, doc_ids, qids, qrels)
         q_pre, d_pre = PREFIXES.get(model, ("", ""))
-        emb_c, meta = embed_all(model, [d_pre + t for t in doc_texts], key=key, cache=cache,
-                                dataset=dataset, kind=corpus_kind,
-                                cost_cap=args.cost_cap - spent)
-        spent += meta["fresh_cost"]
+        emb_c, fresh = embed_docs(model, [d_pre + t for t in doc_texts], key=key, cache=cache,
+                                  dataset=dataset, cost_cap=args.cost_cap - spent)
+        spent += fresh
 
         def score(texts, known, kind):
             nonlocal spent
             emb_q, fresh = embed_texts(model, [q_pre + t for t in texts], known, key=key,
-                                       cache=cache,
-                                       dataset=dataset, kind=kind, cost_cap=args.cost_cap - spent)
+                                       cache=cache, dataset=dataset, kind=kind,
+                                       cost_cap=args.cost_cap - spent)
             spent += fresh
             return dense_run(emb_c, emb_q, doc_ids, qids, qrels)
         return score
@@ -253,7 +252,7 @@ def main() -> int:
                 print(f"  skip {model} on {dataset}: not trained for {lang}", file=sys.stderr)
                 continue
             score = scorer(model, dataset, [doc_text(corpus[d]) for d in doc_ids], doc_ids,
-                           qids, qrels, f"corpus{doc_tag}")
+                           qids, qrels)
             # text -> vector per level, each seeded with the raw arm's: identical strings share a
             # vector within a level, and a level's cache never depends on which others ran
             by_level: dict = {}
@@ -277,7 +276,7 @@ def main() -> int:
         sub_qrels = {q: qrels[q] for q in qids}
         for model in args.models:
             score = scorer(model, "topiocqa", [doc_text(corpus[d]) for d in doc_ids], doc_ids,
-                           qids, sub_qrels, "corpus")
+                           qids, sub_qrels)
             known = {}
             for arm, texts in conv_arms:
                 metrics = score(texts, known, f"q_{arm}_n{len(qids)}")

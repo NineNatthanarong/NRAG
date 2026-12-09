@@ -207,3 +207,15 @@ def test_english_only_models_skip_thai_datasets(bench):
     assert {r["embedder"] for r in bench.rows()} == {"bm25"}
     assert ("miracl-th", E5) not in clean_bench.expected_cells([E5])
     assert ("scifact", E5) in clean_bench.expected_cells([E5])
+
+
+def test_a_smoke_runs_corpus_vectors_are_reused_by_the_full_run(bench, monkeypatch):
+    first = dict(list(CORPUS.items())[:25])
+    monkeypatch.setattr(clean_bench, "load",
+                        lambda ds, dd, ld, lq: (first if ld else CORPUS, QUERIES, QRELS))
+    run = ("--phase", "0", "--datasets", "scifact", "--models", TE3, "--levels", "medium")
+    bench(*run, "--limit-docs", "25")
+    before = len(Fake.sent)
+    bench(*run)
+    docs = {clean_bench.doc_text(d) for d in CORPUS.values()}
+    assert len([t for b in Fake.sent[before:] for t in b if t in docs]) == len(CORPUS) - 25

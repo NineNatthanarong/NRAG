@@ -281,6 +281,34 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
     return mat, {**m, "fresh_cost": cost - prior_cost}
 
 
+def embed_docs(model: str, texts: list[str], *, key: str, cache: Path, dataset: str,
+               cost_cap: float, batch: int = BATCH) -> tuple[np.ndarray, float]:
+    """Corpus vectors cached per document: the sha of the exact text -> its vector.
+
+    Each pass over not-yet-seen texts is one append-only pair: ``embed_all``'s resumable
+    ``matrix_docs_<sha>.npy`` plus ``keys_docs_<sha>.json`` (one key per row). A document
+    variant that changes a few texts thus embeds only those. Returns (matrix, fresh cost).
+    """
+    cdir = cache_dir(cache, model, dataset)
+    store: dict[str, np.ndarray] = {}
+    for keys in sorted(cdir.glob("keys_docs_*.json")):
+        npy = cdir / f"matrix_{keys.stem[len('keys_'):]}.npy"
+        if npy.exists():
+            store.update(zip(json.loads(keys.read_text()), np.load(npy, mmap_mode="r")))
+    shas = [_sha([t]) for t in texts]
+    missing = sorted({t for t, s in zip(texts, shas) if s not in store})
+    fresh = 0.0
+    if missing:
+        kind = f"docs_{_sha(missing)}"  # the same missing set resumes the same shards
+        mat, meta = embed_all(model, missing, key=key, cache=cache, dataset=dataset,
+                              cost_cap=cost_cap, kind=kind, batch=batch)
+        new = [_sha([t]) for t in missing]
+        (cdir / f"keys_{kind}.json").write_text(json.dumps(new))
+        store.update(zip(new, mat))
+        fresh = meta["fresh_cost"]
+    return np.stack([store[s] for s in shas]), fresh
+
+
 def embed_texts(model: str, texts: list[str], known: dict, *, key: str, cache: Path,
                 dataset: str, kind: str, cost_cap: float) -> tuple[np.ndarray, float]:
     """Vectors for ``texts``, reusing ``known`` (text -> vector) for strings seen before.

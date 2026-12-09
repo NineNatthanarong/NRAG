@@ -207,3 +207,36 @@ def test_an_explicit_zero_cost_is_trusted(tmp_path, fake):
     _, meta = embed_all(GEMINI, TEXTS, key="k", cache=tmp_path, dataset="d",
                         cost_cap=2.5 * BATCH_USD, batch=2)
     assert fake.calls == 3 and meta["fresh_cost"] == 0
+
+
+def docs(tmp_path, texts, cost_cap=5.0):
+    return bench_common.embed_docs("m/x", texts, key="k", cache=tmp_path, dataset="d",
+                                   cost_cap=cost_cap, batch=2)
+
+
+def test_corpus_vectors_are_cached_per_document_text(tmp_path, fake):
+    base = [f"doc {i}" for i in range(10)]
+    variant = [t.upper() if i in (3, 7) else t for i, t in enumerate(base)]
+    mat, fresh = docs(tmp_path, base)
+    assert mat.tolist() == [vec(t) for t in base] and fresh > 0
+    calls = fake.calls
+    mat, _ = docs(tmp_path, variant)
+    assert fake.calls == calls + 1                    # the 2 changed texts: one batch of 2
+    assert mat.tolist() == [vec(t) for t in variant]
+    calls = fake.calls
+    for texts in (base, variant, base[::-1], base + base):
+        mat, fresh = docs(tmp_path, texts)
+        assert mat.tolist() == [vec(t) for t in texts] and fresh == 0
+    assert fake.calls == calls
+
+
+def test_an_interrupted_corpus_pass_resumes_without_paying_twice(tmp_path, fake):
+    texts = [f"doc {i}" for i in range(6)]            # 3 batches
+    fake.fail_after = fake.calls + 2
+    with pytest.raises(KeyboardInterrupt):
+        docs(tmp_path, texts)
+    fake.fail_after = None
+    calls = fake.calls
+    mat, fresh = docs(tmp_path, texts)
+    assert fake.calls == calls + 1 and fresh == pytest.approx(0.01)
+    assert mat.tolist() == [vec(t) for t in texts]
