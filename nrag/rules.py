@@ -651,6 +651,14 @@ def _without_bare_filler(text: str) -> str:
     return text[:m.start()] if m else text
 
 
+def _ack_then_follow(text: str) -> bool:
+    """"โอเค แล้วถ้า…ล่ะ": rule 3 leaves the ack in front of a what-about follow-up."""
+    head, _, rest = text.partition(" ")
+    end = rest.rstrip(" ?!.")
+    return (end.endswith(("ล่ะ", "หละ")) and not end.endswith("แหละ") and is_ack(head)
+            and bool(_TH_FOLLOW.search(rest)))
+
+
 def needs_history(text: str, *, opened: bool = False) -> bool:
     """Rule 5 trigger: the cleaned message is too short or points back at an earlier turn.
 
@@ -664,7 +672,7 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
         size = len(_SPACES.sub("", text))
         if size > _LONG_THAI_CHARS:
             return False
-        marker = bool(_TH_REF.search(text) or _TH_FOLLOW.search(text))
+        marker = bool(_TH_REF.search(text) or _TH_FOLLOW.search(text) or _ack_then_follow(text))
         return marker or (not opened and size <= _SHORT_THAI_CHARS)
     tokens = len(text.split())
     if tokens > _LONG_TOKENS:
