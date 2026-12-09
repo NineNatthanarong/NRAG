@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from bisect import bisect_right
 from collections.abc import Callable
 
 from . import lexicon as lex
@@ -325,8 +326,13 @@ def _sub_unmentioned(rx: re.Pattern, text: str, drop) -> str:
     spans = [m.span() for m in _MENTION.finditer(text)] if _MENTION_CHAR.search(text) else ()
     if not spans:
         return rx.sub(drop, text)
-    return rx.sub(lambda m: m.group() if any(a < m.end() and m.start() < b for a, b in spans)
-                  else drop(m), text)
+    ends = [b for _, b in spans]  # finditer spans are sorted and disjoint, so their ends ascend
+
+    def keep_or_drop(m: re.Match) -> str:
+        i = bisect_right(ends, m.start())  # the only span that can touch m: the first ending after its start
+        return m.group() if i < len(spans) and spans[i][0] < m.end() else drop(m)
+
+    return rx.sub(keep_or_drop, text)
 
 
 def strip_filler(text: str) -> str:
