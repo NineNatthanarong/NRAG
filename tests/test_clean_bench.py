@@ -62,6 +62,7 @@ def bench(tmp_path, monkeypatch):
     monkeypatch.setattr(clean_bench, "RESULTS_JSONL", tmp_path / "results.jsonl")
     monkeypatch.setattr(clean_bench, "RESULTS_MD", tmp_path / "results.md")
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test")
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")  # --dry-run sets it: restored at teardown
 
     def run(*argv):
         monkeypatch.setattr(sys, "argv", ["clean_bench.py", "--cache", str(tmp_path / "cache"),
