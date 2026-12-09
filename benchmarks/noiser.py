@@ -92,3 +92,24 @@ def noise(query: str, level: str, lang: str, rng: random.Random) -> str:
     if out == query:  # nothing drawn (or nothing stretchable): every medium query gets noise
         out = rng.choice(t["greeting"]) + query
     return out
+
+
+NOISE_TYPES = ("greeting", "trailing", "emoji", "elongation")
+
+
+def noise_one(query: str, kind: str, lang: str, rng: random.Random) -> str:
+    """``query`` with exactly one noise element of ``kind``, drawn as ``noise`` draws it (E2:
+    one noise type at a time). An emoji is glued or spaced at random. Elongation leaves a
+    query with no stretchable word unchanged, so its arm can change fewer than all queries."""
+    if kind not in NOISE_TYPES:
+        raise ValueError(f"kind must be one of {NOISE_TYPES}, got {kind!r}")
+    if lang not in TEMPLATES:
+        raise ValueError(f"lang must be one of {tuple(TEMPLATES)}, got {lang!r}")
+    t = TEMPLATES[lang]
+    if kind == "greeting":
+        return rng.choice(t["greeting"]) + query
+    if kind == "trailing":
+        return query + rng.choice(t["trailing"])
+    if kind == "emoji":
+        return query + rng.choice(("", " ")) + rng.choice(t["emoji"])
+    return _elongate(query, rng)

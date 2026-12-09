@@ -418,3 +418,32 @@ def test_per_query_scores_back_paired_cis_in_the_report(bench, monkeypatch):
     # rows written before the sidecar existed still render, without CIs
     old = [{k: v for k, v in r.items() if k != "pq"} for r in rows]
     assert _ci_cols(clean_bench.render_md(old, ["bm25"]), "scifact", "bm25")["noisy−raw (95% CI)"] == "—"
+
+
+TYPES = ("greeting", "trailing", "emoji", "elongation")
+
+
+def test_each_noise_type_gets_its_own_noisy_and_clean_arms(bench, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    monkeypatch.setattr(clean_bench, "DATASETS", ("scifact",))
+    bench("--phase", "2", "--datasets", "scifact", "--models", "bm25", "--levels", "medium",
+          "--noise-types", *TYPES)
+    rows = bench.rows()
+    assert {(r["arm"], r["level"]) for r in rows} == {
+        ("raw", None), ("clean_raw", None), *((a, lv) for a in ("noisy", "clean_noisy")
+                                               for lv in ("medium", *TYPES))}
+    greet = next(r for r in rows if r["arm"] == "noisy" and r["level"] == "greeting")
+    assert greet["changed"] == 1.0 and greet["noiser"]
+    md = clean_bench.RESULTS_MD.read_text(encoding="utf-8")
+    for t in TYPES:
+        assert f"### Noise type: {t}" in md
+    assert "changed by the noiser: scifact 100%" in md
+    assert md.count("verdict:**") == 2                     # still judged at medium only
+
+
+def test_noise_types_never_re_embed_a_cached_arm(bench):
+    run = ("--phase", "2", "--datasets", "scifact", "--models", TE3, "--levels", "medium")
+    bench(*run, "--noise-types", *TYPES)
+    assert bench(*run) == 0
+    assert bench(*run, "--noise-types", *TYPES) == 0
+    assert bench(*run, "--noise-types", "emoji") == 0

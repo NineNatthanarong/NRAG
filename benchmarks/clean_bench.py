@@ -23,6 +23,11 @@ Flags:
                             English-only models (bench_common.LANGS) skip miracl-th.
     --verdict-models M ...  embedders the verdicts judge (default: --models)
     --datasets / --levels   scifact nfcorpus fiqa miracl-th / light medium heavy
+    --noise-types T ...     greeting trailing emoji elongation (E2): one more noisy arm per type,
+                            every query given exactly one element of it (noiser.noise_one, seeded
+                            "{dataset}:{qid}:{type}"), plus clean() of it in phase 2; reported
+                            per type, never judged. Elongation leaves a query with nothing to
+                            stretch unchanged: the report gives the share each type changed
     --doc-noise LEVEL       none | light | heavy: messy documents (benchmarks/doc_noiser.py).
                             One fixed noise draw per document: across 4 draws, heavy noise on
                             scifact moved bm25 by ~0.01 and tfidf by ~0.02 nDCG@10, so gaps
@@ -89,7 +94,7 @@ from gates import (
 )
 from ir_metrics import evaluate_run, per_query
 from lexical import LEXICAL, LexicalIndex
-from noiser import noise
+from noiser import NOISE_TYPES, noise, noise_one
 
 HERE = Path(__file__).resolve().parent
 RESULTS_JSONL = HERE / "clean_results.jsonl"
@@ -215,11 +220,11 @@ def _ci(cell: dict, perq: dict, a: str, b: str) -> str:
 
 def _render_variant(rows: list[dict], judged, judge: bool, perq: dict) -> list[str]:
     out: list[str] = []
-    for level in LEVELS:
+    for level in (*LEVELS, *NOISE_TYPES):
         cells = build_cells(rows, level)
         if not cells:
             continue
-        out += [f"### Noise level: {level}", "",
+        out += [f"### Noise {'level' if level in LEVELS else 'type'}: {level}", "",
                 "| dataset | embedder | raw | noisy | clean(noisy) | clean(raw) | gap | recovery "
                 "| noisy−raw (95% CI) | clean(noisy)−noisy (95% CI) |",
                 "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
@@ -232,6 +237,11 @@ def _render_variant(rows: list[dict], judged, judge: bool, perq: dict) -> list[s
                        f"{_fmt(c.get('clean_raw'))} | {gap:+.4f} | "
                        f"{'—' if rec is None else f'{rec:.0%}'} | "
                        f"{_ci(c, perq, 'noisy', 'raw')} | {_ci(c, perq, 'clean_noisy', 'noisy')} |")
+        if level in NOISE_TYPES:  # each row's own share of queries whose text differs from raw
+            changed = {r["dataset"]: r["changed"] for r in latest_setup(rows)
+                       if r["arm"] == "noisy" and r["level"] == level and "changed" in r}
+            out += ["", "Queries changed by the noiser: "
+                    + ", ".join(f"{d} {v:.0%}" for d, v in changed.items())]
         if judge and level == GATE_LEVEL:
             out += ["", f"Verdicts judge: {', '.join(judged)}", "",
                     *verdict_lines(cells, expected_cells(judged))]
@@ -321,6 +331,8 @@ def main() -> int:
     ap.add_argument("--phase", type=int, choices=(0, 2), required=True)
     ap.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS))
     ap.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))
+    ap.add_argument("--noise-types", nargs="+", choices=NOISE_TYPES, default=[],
+                    help="E2: one noisy arm per type, exactly one element per query")
     ap.add_argument("--models", nargs="+", default=[m for m, _ in MODELS],
                     help="OpenRouter embedding model ids, or the free local retrievers "
                          f"{' / '.join(LEXICAL)}")
@@ -434,6 +446,10 @@ def main() -> int:
             arms.append(("noisy", level, [noise(queries[q], level, lang,
                                                 random.Random(f"{dataset}:{q}:{level}"))
                                           for q in qids]))
+        for kind in args.noise_types:  # after the levels: new arms never reorder cached ones
+            arms.append(("noisy", kind, [noise_one(queries[q], kind, lang,
+                                                   random.Random(f"{dataset}:{q}:{kind}"))
+                                         for q in qids]))
         noise_fp = {level: _sha(texts) for arm, level, texts in arms if arm == "noisy"}
         if cleaner is not None:
             arms += [("clean_noisy", level, [cleaner(t) for t in texts])
@@ -491,11 +507,14 @@ def main() -> int:
         for arm, level, texts, kind in job["arms"]:
             known = by_level.setdefault(level, dict(by_level.get(None, {})))
             run = score(texts, known, kind)
+            raw = job["arms"][0][2]
             emit({"phase": args.phase, "dataset": job["dataset"], "lang": job["lang"],
                   "embedder": names.get(model, model), "model": model, "level": level,
                   "arm": arm, "n_queries": len(job["qids"]), "n_docs": len(job["doc_ids"]),
                   "limited": job["limited"], "metrics": evaluate_run(job["qrels"], run, METRICS),
-                  "setup": setup, "date": today}, job["noise_fp"], per_query(job["qrels"], run))
+                  "setup": setup, "date": today,
+                  "changed": sum(t != r for t, r in zip(texts, raw, strict=True)) / len(raw)},
+                 job["noise_fp"], per_query(job["qrels"], run))
 
     # limited smoke runs never feed the report or the gates
     rows = [r for r in read_rows(results) if not r.get("limited")]
