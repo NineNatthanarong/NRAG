@@ -46,6 +46,9 @@ import sys
 import time
 from pathlib import Path
 
+# this checkout's nrag, never another one an editable install or site-packages would give
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from bench_common import (
     COST_CAP_USD,
     MODELS,

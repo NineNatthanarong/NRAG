@@ -315,3 +315,18 @@ def test_a_run_over_the_cap_estimate_sends_nothing(bench, monkeypatch, tmp_path,
                                       "--cache", str(tmp_path / "cache")])
     assert clean_bench.main() == 2
     assert Fake.sent == [] and "exceeds --cost-cap" in capsys.readouterr().err
+
+
+def test_the_script_measures_this_checkout_s_nrag(tmp_path):
+    """``python benchmarks/clean_bench.py`` puts benchmarks/ first on sys.path; an installed or
+    editable ``nrag`` elsewhere must not be the one it scores."""
+    import os
+    import subprocess
+
+    bench_dir = Path(clean_bench.__file__).resolve().parent
+    code = (f"import sys; sys.path[0] = {str(bench_dir)!r}; import clean_bench, nrag; "
+            "print(nrag.__file__)")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    out = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env,
+                         capture_output=True, text=True, check=True).stdout
+    assert Path(out.strip()).resolve().is_relative_to(bench_dir.parent / "nrag")
