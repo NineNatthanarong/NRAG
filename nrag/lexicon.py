@@ -85,9 +85,11 @@ TH_PARTICLE_WORDS = ("โยคะ", "ราคะ", "โภคะ", "มัค�
 
 # Removed at the start when followed by a particle or whitespace (not สวัสดีปีใหม่).
 TH_GREETINGS = ("สวัสดี", "หวัดดี")
-# Calling the agent: filler only with a polite particle after it (แอดมินคะ, พี่ครับ) or glued
-# after a greeting and its particle (สวัสดีค่ะแอดมิน). Bare, it may be the subject.
-TH_VOCATIVES = ("แอดมิน", "พี่แอด", "พี่", "น้อง", "เจ้าหน้าที่")
+# Calling the agent: filler with a polite particle after it (แอดมินคะ, พี่ครับ). After a greeting
+# and its particle the admin always goes (สวัสดีค่ะแอดมิน), the others only at the end or before
+# an opener: bare, พี่/น้อง/เจ้าหน้าที่ may be the subject (a sibling, a baby, the officer).
+TH_VOCATIVES_AGENT = ("แอดมิน", "พี่แอด")
+TH_VOCATIVES = (*TH_VOCATIVES_AGENT, "พี่", "น้อง", "เจ้าหน้าที่")
 
 # Removed at the start, together with an optional softener and particle.
 TH_PREAMBLES = (

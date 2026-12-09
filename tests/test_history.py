@@ -158,6 +158,11 @@ def test_is_not_ack(text):
         # a turn that is only filler or an acknowledgement carries nothing
         ("อายัดบัตรค่ะ", ["สวัสดีค่ะ \U0001f64f"], "อายัดบัตร"),
         ("ราคา iPhone 16 คะ", ["สวัสดีค่ะ"], "ราคา iPhone 16"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีค่ะ พี่"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีครับพี่"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีค่ะ พี่ ขอถามหน่อยค่ะ"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีครับพี่ ขอสอบถามหน่อยครับ"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "หวัดดีค้าบ น้อง"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
         ("what about the pro plan?", ["How much is the basic plan?", "ok thanks"],
          "How much is the basic plan? what about the pro plan?"),
         ("แล้วสีดำล่ะคะ", ["เสื้อตัวนี้มีไซส์ XL ไหมคะ", "555 โอเคค่ะ"],

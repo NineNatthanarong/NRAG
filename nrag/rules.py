@@ -253,9 +253,6 @@ _EN_PREAMBLE = re.compile(
 _TH_VOCATIVE = f"(?:{_alt(lex.TH_VOCATIVES)})"
 # นะ softens an opener only before a particle, a space or the end: อยากทราบว่านะโม... is นะโม.
 _TH_SOFT = f"(?:{_alt(w for w in lex.TH_SOFTENERS if w != 'นะ')}|นะ(?={_TH_PART_LOOSE}|\\s|$))"
-_TH_GREETING = re.compile(
-    rf"^(?:(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART_LOOSE}(?:\s*{_TH_VOCATIVE}(?=\s|$))?|(?=\s|$))"
-    rf"|{_TH_VOCATIVE}{_TH_PART_LOOSE}(?=\s|$))")
 # Thai has no spaces, so an opener needs a right edge: not before ได้ที่ ("where can I ask
 # further": สอบถามเพิ่มเติมได้ที่ไหน), and สอบถามเรื่อง not before นี้/นั้น/เดิม ("about this").
 _TH_PREAMBLE_EDGE = "(?!(?:เพิ่มเติม)?ได้ที่|(?<=เรื่อง)(?:นี้|นั้น|เดิม))"
@@ -263,11 +260,18 @@ _TH_PREAMBLE_EDGE = "(?!(?:เพิ่มเติม)?ได้ที่|(?<=�
 # ฮับ USB-C), not a playful particle: the opener goes, the noun stays.
 _TH_NOUN_NEXT = "(?:ค่า|ฮับ|งับ)(?=\\s*[A-Za-z0-9])"
 _TH_PART_OPEN = f"(?:(?!{_TH_NOUN_NEXT}){_TH_PART_LOOSE})"
-_TH_PREAMBLE = re.compile(
-    rf"^(?:(?:{_alt(lex.TH_PREAMBLES)}){_TH_PREAMBLE_EDGE}{_TH_SOFT}*{_TH_PART_OPEN}?"
+_TH_OPENER = (
+    rf"(?:(?:{_alt(lex.TH_PREAMBLES)}){_TH_PREAMBLE_EDGE}{_TH_SOFT}*{_TH_PART_OPEN}?"
     rf"|(?:{_alt(lex.TH_PREAMBLES_SOFT)})"
     rf"(?:(?:{_TH_SOFT}+{_TH_PART_OPEN}?|{_TH_PART_OPEN})(?=\s|$)|{_TH_SOFT}*(?={_TH_NOUN_NEXT}))"
     rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))")
+_TH_PREAMBLE = re.compile(f"^{_TH_OPENER}")
+# After a greeting and its particle the admin goes (สวัสดีค่ะแอดมิน); พี่, น้อง and เจ้าหน้าที่
+# only at the end or before an opener: "สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม" is about a baby.
+_TH_GREETING = re.compile(
+    rf"^(?:(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART_LOOSE}"
+    rf"(?:\s*(?:{_alt(lex.TH_VOCATIVES_AGENT)})(?=\s|$)|\s*{_TH_VOCATIVE}(?=$|\s+{_TH_OPENER}))?|(?=\s|$))"
+    rf"|{_TH_VOCATIVE}{_TH_PART_LOOSE}(?=\s|$))")
 # Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
 # one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word. Not "Thank U, Next"
 # (a song), and not regards or sincerely: a message that opens with "Kind regards," asks about it. A "for"
