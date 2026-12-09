@@ -259,10 +259,14 @@ _TH_GREETING = re.compile(
 # Thai has no spaces, so an opener needs a right edge: not before ได้ที่ ("where can I ask
 # further": สอบถามเพิ่มเติมได้ที่ไหน), and สอบถามเรื่อง not before นี้/นั้น/เดิม ("about this").
 _TH_PREAMBLE_EDGE = "(?!(?:เพิ่มเติม)?ได้ที่|(?<=เรื่อง)(?:นี้|นั้น|เดิม))"
+# After an opener, ค่า/ฮับ/งับ before a Latin name or a number is the noun (ค่า GP: the GP fee,
+# ฮับ USB-C), not a playful particle: the opener goes, the noun stays.
+_TH_NOUN_NEXT = "(?:ค่า|ฮับ|งับ)(?=\\s*[A-Za-z0-9])"
+_TH_PART_OPEN = f"(?:(?!{_TH_NOUN_NEXT}){_TH_PART_LOOSE})"
 _TH_PREAMBLE = re.compile(
-    rf"^(?:(?:{_alt(lex.TH_PREAMBLES)}){_TH_PREAMBLE_EDGE}{_TH_SOFT}*{_TH_PART_LOOSE}?"
+    rf"^(?:(?:{_alt(lex.TH_PREAMBLES)}){_TH_PREAMBLE_EDGE}{_TH_SOFT}*{_TH_PART_OPEN}?"
     rf"|(?:{_alt(lex.TH_PREAMBLES_SOFT)})"
-    rf"(?:{_TH_SOFT}+{_TH_PART_LOOSE}?|{_TH_PART_LOOSE})(?=\s|$)"
+    rf"(?:(?:{_TH_SOFT}+{_TH_PART_OPEN}?|{_TH_PART_OPEN})(?=\s|$)|{_TH_SOFT}*(?={_TH_NOUN_NEXT}))"
     rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))")
 # Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
 # one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word. Not "Thank U, Next"

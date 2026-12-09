@@ -146,6 +146,8 @@ def test_is_not_ack(text):
          "your refund policy?"),
         ("Hi! What's the refund policy? Thanks!", ["Do you ship to Canada?"], "What's the refund policy?"),
         ("สวัสดีค่ะ ขอสอบถามค่าส่งค่ะ", ["วิธีเปลี่ยนรหัสผ่านแอป"], "ค่าส่ง"),
+        ("สอบถามค่า GP ค่ะ", ["วิธีเปลี่ยนรหัสผ่านแอป"], "ค่า GP"),  # ค่า is the fee; สอบถาม still opens
+        ("สอบถามคับ ส่งไหม", ["วิธีเปลี่ยนรหัสผ่านแอป"], "ส่งไหม"),
         ("Dear support team, any update?", ["How do I change my delivery address?"], "any update?"),
         ("hey are refunds possible", ["my order 123 never arrived"], "hey are refunds possible"),  # kept, still opens
         ("And another question: how do I update my billing address?",
