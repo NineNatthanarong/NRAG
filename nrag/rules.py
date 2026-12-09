@@ -602,10 +602,12 @@ _TH_REF = re.compile(_alt(lex.TH_REF_MARKERS))
 # Thai follow-ups: a leading แล้ว ("and then"; not แล้วแต่, "it depends"), or a closing ล่ะ/หละ
 # ("what about ...?") after a leading ถ้า or after a name with no Thai in it (iPhone 16 Pro Max ล่ะ).
 # Anywhere else a closing ล่ะ is emphasis (ทำไมยังไม่ได้เงินคืนล่ะ, ...เลยล่ะ) and แหละ always is;
-# a short สีดำล่ะ carries anyway.
+# a short สีดำล่ะ carries anyway, by the length rule, unless the message opens with a greeting or
+# opener ("สวัสดีค่ะ สีดำล่ะคะ": a new question, see opens_topic).
 _TH_FOLLOW = re.compile(r"^แล้ว(?!แต่)|^(?:(?:แต่)?ถ้า.*(?:ล่ะ|[^แ]หละ)|[^\u0e00-\u0e7f]+(?:ล่ะ|หละ))[\s?!.]*$")
-# Not inside a hyphenated word ("this one-time fee"); a leading "and", but not AND the operator.
-_EN_REF = re.compile(rf"(?i)\b(?:{_alt(lex.EN_REF_MARKERS)})(?![\w-])(?! of\b)")
+# Not inside a hyphenated word ("this one-time fee", but "that one-- is it ..." points back); a
+# leading "and", but not AND the operator.
+_EN_REF = re.compile(rf"(?i)\b(?:{_alt(lex.EN_REF_MARKERS)})(?!-?\w)(?! of\b)")
 _EN_AND = ("and ", "And ")
 _SHORT_THAI_CHARS = 15
 _SHORT_TOKENS = 4

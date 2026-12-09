@@ -104,6 +104,7 @@ def test_any_sequence_history_works_like_a_list(box):
         ("why was I charged this one-time fee of $25", False),
         ("the other one-way ticket was cheaper, why", False),
         ("AND operator not working in my Excel IF formula", False),
+        ("that one-- is it waterproof and does it fold?", True),   # a double hyphen is a dash
         ("บัตรเครดิตมีค่าธรรมเนียมรายปีไหม", False),
         ("How do I reset my password on the mobile app", False),
         ("Is it possible to export data to CSV from the dashboard", False),
