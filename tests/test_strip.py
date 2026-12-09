@@ -425,6 +425,9 @@ def test_heldout_misses(text, expected):
         ("Good morning, good afternoon, good evening: when to use each?",
          "Good morning, good afternoon, good evening: when to use each?"),
         ("สวัสดีค่ะ หรือ สวัสดีคะ เขียนแบบไหนถูก", "สวัสดีค่ะ หรือ สวัสดีคะ เขียนแบบไหนถูก"),
+        ("เขียนแบบไหนถูก ไหมคะ หรือ ไหมค่ะ", "เขียนแบบไหนถูก ไหมคะ หรือ ไหมค่ะ"),  # the last particle is compared
+        ("สะกดแบบไหนถูก ได้ไหมคะ หรือ ได้ไหมค่ะ", "สะกดแบบไหนถูก ได้ไหมคะ หรือ ได้ไหมค่ะ"),
+        ("สะกดแบบไหนถูก ไหมคะ หรือไหมค่ะ", "สะกดแบบไหนถูก ไหมคะ หรือไหมค่ะ"),
         ("ค่ะ กับ คะ ใช้ต่างกันยังไง", "ค่ะ กับ คะ ใช้ต่างกันยังไง"),
         ("นะคะ กับ นะค่ะ อันไหนถูก", "นะคะ กับ นะค่ะ อันไหนถูก"),
         ("difference between ครับ and ค่ะ", "difference between ครับ and ค่ะ"),
@@ -450,6 +453,9 @@ def test_fuzz_batch_4(text, expected):
          "git push ขึ้น ! [rejected] main -> main (fetch first) แปลว่าอะไร"),
         ("how do you say 'thank you' in Thai? thanks!", "how do you say 'thank you' in Thai?"),
         ("ผู้หญิงต้องพูดว่า ค่ะ หรือ คะ", "ผู้หญิงต้องพูดว่า ค่ะ หรือ คะ"),
+        ("ข้อความนี้แปลว่าอะไรคะ", "ข้อความนี้แปลว่าอะไร"),
+        ("คำนี้สะกดถูกหรือเปล่าคะ", "คำนี้สะกดถูกหรือเปล่า"),
+        ("โยคะ หรือ พิลาทิส ภาษาอังกฤษเขียนยังไงคะ", "โยคะ หรือ พิลาทิส ภาษาอังกฤษเขียนยังไง"),
     ],
 )
 def test_language_questions_still_lose_their_closing_filler(text, expected):

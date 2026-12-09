@@ -353,6 +353,15 @@ _Q_TAIL = re.compile(rf"(อะไร|ไหม|มั้ย|ยังไง|ไ
 _EN_THANKS_AFTER_Q = re.compile(rf"\?\s*(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
 
 
+def _q_tail(m: re.Match) -> str:
+    """The question word without its particle, unless the particle is one side of a comparison
+    ("เขียนแบบไหนถูก ไหมคะ หรือ ไหมค่ะ", "ได้ไหมคะ หรือ ได้ไหมค่ะ")."""
+    s, a = m.string, m.start()
+    w = s.rfind(" ", 0, a) + 1  # the word's start: a stem (ได้) or หรือ may come before the question word
+    compared = any(_COORD_BEFORE.search(s, max(0, e - 24), e) for e in (a, w) if e)
+    return m.group() if compared else m.group(1)
+
+
 def _about_words(text: str) -> bool:
     low = text.lower()
     return any(h in low for h in _ABOUT_HINTS) and bool(_ABOUT_WORDS.search(low))
@@ -380,7 +389,7 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
     so a listed title that opens like chat ("Hello I Love You") is not cut.
     """
     if _about_words(text):
-        s = _Q_TAIL.sub(r"\1", text)
+        s = _Q_TAIL.sub(_q_tail, text)
         if _MENTION.search(s):  # the asked-about words are quoted, so thanks after "?" is the closer;
             s = _EN_THANKS_AFTER_Q.sub("?", s)  # unquoted, it may be the subject ("...? Kind regards")
         return _SPACES.sub(" ", _CODE_TICKS.sub(r"\1", s)).strip()
