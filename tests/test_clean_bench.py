@@ -447,3 +447,84 @@ def test_noise_types_never_re_embed_a_cached_arm(bench):
     assert bench(*run) == 0
     assert bench(*run, "--noise-types", *TYPES) == 0
     assert bench(*run, "--noise-types", "emoji") == 0
+
+
+def _fake_clean(text, history=None):
+    return text.lower() if not history else f"{history[-1].lower()} {text.lower()}"
+
+
+def test_history_arms_build_each_e3_query():
+    h = ["Tell me about Dunkirk", "who directed Dunkirk"]
+    arms = clean_bench.history_arms("When was it released", h, True, _fake_clean)
+    cur, prev = "when was it released", "who directed dunkirk when was it released"
+    assert arms == {"none": cur, "trigger": prev, "prev": prev,
+                    "all": f"tell me about dunkirk {prev}", "first_prev": f"tell me about dunkirk {prev}",
+                    "oracle": prev, "pronoun": prev}
+    arms = clean_bench.history_arms("Who scored the music", h, False, _fake_clean)
+    assert arms["oracle"] == arms["pronoun"] == arms["none"] == "who scored the music"
+    one = clean_bench.history_arms("and the cast", ["Dunkirk"], True, _fake_clean)
+    assert one["first_prev"] == one["prev"] == "dunkirk and the cast"     # first is prev: once
+    assert set(clean_bench.history_arms("Dunkirk", [], True, _fake_clean).values()) == {"dunkirk"}
+    blank = clean_bench.history_arms("why", ["   "], True, lambda t, history=None: t.strip())
+    assert blank["prev"] == blank["all"] == "why"                         # no stray spaces
+
+
+@pytest.mark.parametrize("text, hit", [
+    ("It was released in 2017", True), ("what about their cast", True), ("is there a sequel", True),
+    ("go with the item list", False), ("Dunkirk release date", False),
+    ("มันออกฉายเมื่อไหร่", True), ("ที่นี่เปิดกี่โมง", True), ("หนังเรื่องดันเคิร์ก", False),
+])
+def test_the_pronoun_trigger_matches_whole_words(text, hit):
+    assert bool(clean_bench.PRONOUN.search(text)) == hit
+
+
+# conv 1: same topic, then a switch; conv 2: same topic; first turns are left out of E3
+TURNS = {"1_1": ("what is compound 3", []),
+         "1_2": ("is compound 3 toxic to cells", ["what is compound 3"]),
+         "1_3": ("compound 5", ["what is compound 3", "is compound 3 toxic to cells"]),
+         "2_1": ("compound 7 effect", []),
+         "2_2": ("and on cells", ["compound 7 effect"])}
+TOPICS = {"1_1": "c3", "1_2": "c3", "1_3": "c5", "2_1": "c7", "2_2": "c7"}
+TURN_QRELS = {"1_1": {"d3": 1}, "1_2": {"d3": 1}, "1_3": {"d5": 1}, "2_1": {"d7": 1},
+              "2_2": {"d7": 1}}
+
+
+@pytest.fixture
+def conv(bench, monkeypatch):
+    monkeypatch.setattr(clean_bench, "load_topiocqa", lambda *a: (CORPUS, TURNS, TURN_QRELS))
+    monkeypatch.setattr(clean_bench, "load_topiocqa_topics", lambda *a: TOPICS)
+    monkeypatch.setattr(clean_bench, "DATASETS", ("scifact",))
+    return bench
+
+
+def test_conv_arms_score_later_turns_split_by_topic(conv, monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    run = ("--phase", "2", "--datasets", "scifact", "--models", "bm25", "--levels", "medium")
+    conv(*run, "--conv")
+    before = {r["arm"]: r for r in conv.rows() if r["dataset"] == "topiocqa"}
+    n0 = len(conv.rows())
+    conv(*run, "--conv-arms")                                  # implies --conv
+    rows = [r for r in conv.rows()[n0:] if r["dataset"] == "topiocqa"]
+    e3 = {r["arm"]: r for r in rows if r["arm"].startswith("e3_")}
+    assert set(e3) == {f"e3_{a}" for a in clean_bench.E3_ARMS}
+    for r in rows:                                             # the rule 5 rows are untouched
+        if r["arm"] in before:
+            assert (r["metrics"], r["setup"]) == (before[r["arm"]]["metrics"], before[r["arm"]]["setup"])
+    for r in e3.values():
+        assert r["n_queries"] == 3 and r["cleaner"] == before["clean_hist"]["cleaner"]
+        assert (r["split"]["same"]["n"], r["split"]["switch"]["n"]) == (2, 1)
+        assert r["setup"] == before["raw"]["setup"]
+    assert e3["e3_none"]["split"]["switch"]["ndcg@10"] == 1.0  # "compound 5" alone
+    assert e3["e3_prev"]["split"]["switch"]["ndcg@10"] < 1.0   # carrying compound 3 misleads
+    assert e3["e3_oracle"]["split"]["switch"] == e3["e3_none"]["split"]["switch"]
+    md = clean_bench.RESULTS_MD.read_text(encoding="utf-8")
+    assert "### History arms (E3" in md and "| bm25 | oracle |" in md
+    assert "n = 3 (same topic 2, switch 1)" in md
+
+
+def test_conv_arms_never_re_embed_a_cached_arm(conv):
+    run = ("--phase", "2", "--datasets", "scifact", "--models", TE3, "--levels", "medium")
+    conv(*run, "--conv")
+    conv(*run, "--conv-arms")
+    assert conv(*run, "--conv") == 0
+    assert conv(*run, "--conv-arms") == 0

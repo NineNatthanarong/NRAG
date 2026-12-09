@@ -3,6 +3,7 @@
 Phase 0 — does chat noise hurt?   arms: raw, noisy@level           (no nrag import)
 Phase 2 — does clean() help?      arms: + clean(noisy@level), clean(raw)
 --conv  — does history carry-over help on TopiOCQA? (phase 2 only)
+--conv-arms — which history to carry (research E3)? TopiOCQA turns after the first
 
 Every cell (dataset x embedder) is scored with nDCG@10 (plus recall@10/100, MRR in the rows)
 and judged by ``gates``. Embeddings are disk-cached in .bench_cache/ (gitignored): queries per
@@ -28,6 +29,10 @@ Flags:
                             "{dataset}:{qid}:{type}"), plus clean() of it in phase 2; reported
                             per type, never judged. Elongation leaves a query with nothing to
                             stretch unchanged: the report gives the share each type changed
+    --conv-arms             E3 (implies --conv): on every TopiOCQA turn after the first, seven
+                            query constructions (history_arms: none, trigger = rule 5, prev, all,
+                            first_prev, oracle, pronoun), scored overall and split into
+                            same-topic vs topic-switch turns by the dataset's Topic field
     --doc-noise LEVEL       none | light | heavy: messy documents (benchmarks/doc_noiser.py).
                             One fixed noise draw per document: across 4 draws, heavy noise on
                             scifact moved bm25 by ~0.01 and tfidf by ~0.02 nDCG@10, so gaps
@@ -56,6 +61,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import sys
 import time
 from pathlib import Path
@@ -78,6 +84,7 @@ from bench_common import (
     load_beir_stdlib,
     load_miracl_th,
     load_topiocqa,
+    load_topiocqa_topics,
     paired_ci,
     price_per_token,
     supports,
@@ -164,6 +171,38 @@ def noisy_texts(dataset: str, lang: str, queries: dict, qids: list[str], level: 
     """The noisy arm at a noise ``level`` or of one noise type, seeded per query."""
     one = noise_one if level in NOISE_TYPES else noise
     return [one(queries[q], level, lang, random.Random(f"{dataset}:{q}:{level}")) for q in qids]
+
+
+E3_ARMS = ("none", "trigger", "prev", "all", "first_prev", "oracle", "pronoun")
+# shortcut: Thai has no word boundaries, so its words match inside longer ones (เขา in
+# เขาใหญ่); upgrade with a Thai word segmenter if a Thai conversational set appears
+PRONOUN = re.compile(r"\b(?:it|that|this|they|them|those|these|its|their|there)\b"
+                     r"|มัน|อันนี้|อันนั้น|ตัวนี้|ตัวนั้น|ที่นี่|เขา", re.IGNORECASE)
+
+
+def history_arms(text: str, history: list[str], same_topic: bool, clean) -> dict[str, str]:
+    """E3's query for one turn under each arm: ``clean`` is nrag's cleaner, ``history`` the
+    previous user turns (oldest first), ``same_topic`` whether the dataset keeps the previous
+    turn's topic. A first turn (no history) is clean(text) under every arm."""
+    cur = clean(text)
+    if not history:
+        return dict.fromkeys(E3_ARMS, cur)
+    turns = [clean(h) for h in history]
+
+    def join(*parts):
+        return " ".join(p for p in parts if p)
+
+    prev = join(turns[-1], cur)
+    return {"none": cur, "trigger": clean(text, history=history), "prev": prev,
+            "all": join(*turns, cur), "first_prev": join(*dict.fromkeys((turns[0], turns[-1])), cur),
+            "oracle": prev if same_topic else cur,
+            "pronoun": prev if PRONOUN.search(cur) else cur}
+
+
+def previous_turn(qid: str) -> str:
+    """TopiOCQA's "{conversation}_{turn}" id of the turn before ``qid``."""
+    conv, turn = qid.rsplit("_", 1)
+    return f"{conv}_{int(turn) - 1}"
 
 
 def doc_text(doc: dict) -> str:
@@ -273,6 +312,22 @@ def _render_variant(rows: list[dict], judged, judge: bool, perq: dict) -> list[s
         elif judge:
             out += ["", f"**Rule 5 verdict:** incomplete, needs {', '.join(sorted(need))}"]
         out.append("")
+    e3 = {(r["embedder"], r["arm"][3:]): r for r in conv if r["arm"].startswith("e3_")}
+    if e3:
+        r = next(iter(e3.values()))
+        n, same, switch = r["n_queries"], r["split"]["same"]["n"], r["split"]["switch"]["n"]
+        out += ["### History arms (E3, TopiOCQA turns after the first)", "",
+                f"n = {n} (same topic {same}, switch {switch}): a turn is same-topic when its "
+                "Topic field equals the previous turn's, compared as is (UNANSWERABLE turns have "
+                "an empty Topic).", "",
+                "| embedder | arm | nDCG@10 | same | switch | MRR | same | switch "
+                "| R@100 | same | switch |", "|---|---|" + "---:|" * 9]
+        for e, a in sorted(e3, key=lambda k: (k[0], E3_ARMS.index(k[1]))):
+            r = e3[e, a]
+            out.append(f"| {e} | {a} | " + " | ".join(
+                _fmt(x[m]) for m in ("ndcg@10", "mrr", "recall@100")
+                for x in (r["metrics"], r["split"]["same"], r["split"]["switch"])) + " |")
+        out.append("")
     return out
 
 
@@ -347,6 +402,8 @@ def main() -> int:
     ap.add_argument("--limit-docs", type=int, default=None)
     ap.add_argument("--limit-queries", type=int, default=None)
     ap.add_argument("--conv", action="store_true", help="TopiOCQA history arm (phase 2)")
+    ap.add_argument("--conv-arms", action="store_true",
+                    help="E3 history arms on TopiOCQA turns after the first (implies --conv)")
     ap.add_argument("--doc-proc", choices=DOC_PROCS, default="none",
                     help="process every corpus document before indexing/embedding")
     ap.add_argument("--doc-noise", choices=("none", *DOC_NOISE_LEVELS), default="none",
@@ -374,6 +431,7 @@ def main() -> int:
         print("error: OPENROUTER_API_KEY not set — refusing to run (no embedding calls made).",
               file=sys.stderr)
         return 2
+    args.conv = args.conv or args.conv_arms
     if args.conv and args.phase != 2:
         ap.error("--conv needs --phase 2 (it measures clean() with and without history)")
 
@@ -426,7 +484,7 @@ def main() -> int:
             side.parent.mkdir(parents=True, exist_ok=True)
             with side.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps({"pq": row["pq"], "ndcg@10": perq}) + "\n")
-        if row["arm"] in CLEAN_ARMS:
+        if row["arm"] in CLEAN_ARMS or row["arm"].startswith("e3_"):
             row["cleaner"] = fingerprint
         if row["level"]:  # noisy and clean(noisy): which noise they measured (gates.build_cells)
             row["noiser"] = noise_fp[row["level"]]
@@ -474,13 +532,22 @@ def main() -> int:
         doc_texts = corpus_texts(corpus, doc_ids, "topiocqa", args.doc_noise, proc)
         conv_qrels = {q: qrels[q] for q in qids}
         turn_texts = [json.dumps(turns[q], ensure_ascii=False) for q in qids]  # with history
+        e3 = None
+        if args.conv_arms:  # after rule 5's arms: their cached query vectors stay as they are
+            topic = load_topiocqa_topics(args.data_dir)
+            later = [q for q in qids if turns[q][1]]
+            same = {q for q in later if topic.get(q) == topic.get(previous_turn(q))}
+            built = [history_arms(*turns[q], q in same, cleaner) for q in qids]
+            conv_arms += [(f"e3_{a}", [b[a] for b in built]) for a in E3_ARMS]
+            e3 = {"later": later, "same": [q for q in later if q in same],
+                  "switch": [q for q in later if q not in same]}
         jobs.append({"dataset": "topiocqa", "lang": "en", "doc_ids": doc_ids,
                      "doc_texts": doc_texts, "qids": qids, "qrels": conv_qrels,
                      "limited": bool(args.limit_queries), "noise_fp": {},
                      "data_fp": data_fingerprint(doc_ids, doc_texts, qids, turn_texts,
                                                  conv_qrels),
-                     "arms": [(arm, None, texts, f"q_{arm}_n{len(qids)}")
-                              for arm, texts in conv_arms]})
+                     "e3": e3, "arms": [(arm, None, texts, f"q_{arm}_n{len(qids)}")
+                                        for arm, texts in conv_arms]})
 
     plan = []
     for job in jobs:
@@ -509,13 +576,20 @@ def main() -> int:
             known = by_level.setdefault(level, dict(by_level.get(None, {})))
             run = score(texts, known, kind)
             raw = job["arms"][0][2]
+            qrels, n_queries, extra = job["qrels"], len(job["qids"]), {}
+            if arm.startswith("e3_"):  # turns after the first, split by topic
+                qrels = {q: job["qrels"][q] for q in job["e3"]["later"]}
+                n_queries = len(qrels)
+                extra["split"] = {s: {**evaluate_run({q: qrels[q] for q in job["e3"][s]}, run,
+                                                     METRICS), "n": len(job["e3"][s])}
+                                  for s in ("same", "switch")}
             emit({"phase": args.phase, "dataset": job["dataset"], "lang": job["lang"],
                   "embedder": names.get(model, model), "model": model, "level": level,
-                  "arm": arm, "n_queries": len(job["qids"]), "n_docs": len(job["doc_ids"]),
-                  "limited": job["limited"], "metrics": evaluate_run(job["qrels"], run, METRICS),
+                  "arm": arm, "n_queries": n_queries, "n_docs": len(job["doc_ids"]),
+                  "limited": job["limited"], "metrics": evaluate_run(qrels, run, METRICS),
                   "setup": setup, "date": today,
-                  "changed": sum(t != r for t, r in zip(texts, raw, strict=True)) / len(raw)},
-                 job["noise_fp"], per_query(job["qrels"], run))
+                  "changed": sum(t != r for t, r in zip(texts, raw, strict=True)) / len(raw),
+                  **extra}, job["noise_fp"], per_query(qrels, run))
 
     # limited smoke runs never feed the report or the gates
     rows = [r for r in read_rows(results) if not r.get("limited")]

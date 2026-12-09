@@ -358,3 +358,16 @@ def test_paired_ci_is_a_seeded_bootstrap_of_the_paired_deltas():
     assert lo < d < hi and d == pytest.approx(0.1)
     assert bench_common.paired_ci(noisy, a) == (d, lo, hi)            # fixed seed
     assert bench_common.paired_ci(noisy, {"q0": 0.0, "zz": 1.0})[0] == pytest.approx(-0.1)  # common qids
+
+
+def test_topiocqa_topics_cover_every_dev_turn(tmp_path):
+    import json
+
+    f = tmp_path / "McGill-NLP__TopiOCQA" / "data" / "topiocqa_valid.jsonl"
+    f.parent.mkdir(parents=True)
+    turns = [{"Conversation_no": 1, "Turn_no": 1, "Topic": "Dunkirk"},
+             {"Conversation_no": 1, "Turn_no": 2, "Topic": "", "Gold_passage": {}},
+             {"Conversation_no": 2, "Turn_no": 1, "Topic": "Nolan"}]
+    f.write_text("\n".join(json.dumps(t) for t in turns))
+    assert bench_common.load_topiocqa_topics(str(tmp_path)) == {
+        "1_1": "Dunkirk", "1_2": "", "2_1": "Nolan"}
