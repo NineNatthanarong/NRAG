@@ -48,6 +48,10 @@ def test_normalize(raw, expected):
         "2\u00b3 = 8",
         "H\u2082O",
         "x\u00b2 + y\u00b2",
+        "solve 2\u02e3 = 8",          # letter superscripts: NFKC would read 2^x as 2x
+        "derivative of e\u02e3",
+        "what does x\u1d62 mean",       # subscript i, not the Greek letter xi
+        "p\u02b0 aspirated",
     ],
 )
 def test_normalize_leaves_alone(text):

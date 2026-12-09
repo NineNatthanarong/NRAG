@@ -27,9 +27,10 @@ _INVISIBLE = re.compile(
 # digits, space or emoji they are noise.
 _JOINER = re.compile("(?<![^\\W\\d_A-Za-z\u0e00-\u0e7f])[\u200c\u200d]"
                      "|[\u200c\u200d](?![^\\W\\d_A-Za-z\u0e00-\u0e7f])")
-# NFKC would change these into something else: 10⁶ into 106, nº into no, ㅋㅋ into conjoining
-# jamo, Lao ຳ into two marks.
-_NFKC_KEEP = re.compile("([\u00aa\u00b2\u00b3\u00b9\u00ba\u0eb3\u2070-\u209f\u3131-\u318e]+)")
+# NFKC would change these into something else: 10⁶ into 106, 2ˣ into 2x, xᵢ into xi, nº into
+# no, ㅋㅋ into conjoining jamo, Lao ຳ into two marks.
+_NFKC_KEEP = re.compile("([\u00aa\u00b2\u00b3\u00b9\u00ba\u02b0-\u02b8\u02e0-\u02e4\u0eb3\u1d2c-\u1d6a"
+                        "\u1d9b-\u1dbf\u2070-\u209f\u3131-\u318e]+)")
 # NFKC would glue these onto their neighbours (circled 1 2 -> 12, 1½ -> 1 + 1/2 glued): give them spaces.
 _SPACED = re.compile("[\u00bc-\u00be\u2150-\u215f\u2189\u2460-\u24ff\u2776-\u2793"
                      "\u3251-\u325f\u32b1-\u32bf]")
