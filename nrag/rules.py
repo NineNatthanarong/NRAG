@@ -367,23 +367,49 @@ def make_glossary(glossary) -> Callable[[str], str]:
 # ---------------------------------------------------------------- rule 5: history carry-over
 
 _TH_REF = re.compile(_alt(lex.TH_REF_MARKERS))
-_TH_THEN_WHAT = re.compile(r"^แล้ว.*(?:ล่ะ|หละ)[\s?!.]*$")
-_EN_REF = re.compile(rf"(?i)(?:\b(?:{_alt(lex.EN_REF_MARKERS)})\b|^and\s)")
+# Thai follow-ups: a leading แล้ว ("and then"; not แล้วแต่, "it depends") or a closing ล่ะ/หละ
+# ("what about ...?": แล้ว…ล่ะ, ถ้า…ล่ะ, สีดำล่ะ).
+_TH_FOLLOW = re.compile(r"^แล้ว(?!แต่)|(?:ล่ะ|หละ)[\s?!.]*$")
+_EN_REF = re.compile(rf"(?i)(?:\b(?:{_alt(lex.EN_REF_MARKERS)})\b(?! of\b)|^and\s)")
 _SHORT_THAI_CHARS = 15
 _SHORT_TOKENS = 4
+# Past these a message stands on its own, marker or not ("this is the error I get: ...").
+_LONG_THAI_CHARS = 40
+_LONG_TOKENS = 12
+# Letters outside Latin and Thai. The length rule is tuned for English and Thai: Chinese has no
+# spaces (any message is one token) and a short Russian question is complete.
+_OTHER_LETTER = re.compile("[^\\W\\d_A-Za-z\u00c0-\u024f\u0e00-\u0e7f]")  # é in Pokémon is Latin
+_OPENERS = (_EN_GREETING, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
+_ACK_ONLY = re.compile(
+    rf"(?i)^(?:(?:{_alt(lex.ACKS + lex.EN_THANKS + lex.TH_THANKS)})(?![a-z])|5{{3,}}|[\s,.!?~:;-])+$")
 
 
-def needs_history(text: str) -> bool:
+def opens_topic(text: str) -> bool:
+    """The message starts with a greeting or an "I'd like to ask" opener: a new question."""
+    return any(rx.match(text) for rx in _OPENERS)
+
+
+def is_ack(text: str) -> bool:
+    """Only an acknowledgement ("ok thanks", "555 โอเค"), after rules 1-3."""
+    return bool(_ACK_ONLY.match(text))
+
+
+def needs_history(text: str, *, opened: bool = False) -> bool:
     """Rule 5 trigger: the cleaned message is too short or points back at an earlier turn.
+
+    ``opened``: the message began with a greeting or opener, so only a marker counts.
 
     shortcut: length and marker heuristics only; a topic change after a short message still
     pulls in the previous turn. Upgrade: measure per corpus (TopiOCQA arm of clean_bench).
     """
     if _THAI_CHAR.search(text):
-        if len(_SPACES.sub("", text)) <= _SHORT_THAI_CHARS:
-            return True
-        if _TH_REF.search(text) or _TH_THEN_WHAT.search(text):
-            return True
-    elif len(text.split()) <= _SHORT_TOKENS:
-        return True
-    return bool(_EN_REF.search(text))
+        size = len(_SPACES.sub("", text))
+        if size > _LONG_THAI_CHARS:
+            return False
+        marker = bool(_TH_REF.search(text) or _TH_FOLLOW.search(text))
+        return marker or (not opened and size <= _SHORT_THAI_CHARS)
+    tokens = len(text.split())
+    if tokens > _LONG_TOKENS:
+        return False
+    short = tokens <= _SHORT_TOKENS and not _OTHER_LETTER.search(text)
+    return bool(_EN_REF.search(text)) or (not opened and short)

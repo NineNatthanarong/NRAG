@@ -77,3 +77,64 @@ def test_bad_history_rejected(bad):
 )
 def test_needs_history(text, expected):
     assert needs_history(text) is expected
+
+
+@pytest.mark.parametrize(
+    "text,history,expected",
+    [
+        # a greeting or "can you tell me" opener starts a new question
+        ("Can you tell me your refund policy?", ["How do I change my delivery address?"],
+         "your refund policy?"),
+        ("Hi! What's the refund policy? Thanks!", ["Do you ship to Canada?"], "What's the refund policy?"),
+        ("สวัสดีค่ะ ขอสอบถามค่าส่งค่ะ", ["วิธีเปลี่ยนรหัสผ่านแอป"], "ค่าส่ง"),
+        ("And another question: how do I update my billing address?",
+         ["Can I get a refund on a sale item?"], "how do I update my billing address?"),
+        # ... unless it points back explicitly
+        ("Hi, what about the pro plan?", ["How much is the basic plan?"],
+         "How much is the basic plan? what about the pro plan?"),
+        # a turn that is only filler or an acknowledgement carries nothing
+        ("อายัดบัตรค่ะ", ["สวัสดีค่ะ \U0001f64f"], "อายัดบัตร"),
+        ("ราคา iPhone 16 คะ", ["สวัสดีค่ะ"], "ราคา iPhone 16"),
+        ("what about the pro plan?", ["How much is the basic plan?", "ok thanks"],
+         "How much is the basic plan? what about the pro plan?"),
+        ("แล้วสีดำล่ะคะ", ["เสื้อตัวนี้มีไซส์ XL ไหมคะ", "555 โอเคค่ะ"],
+         "เสื้อตัวนี้มีไซส์ XL ไหม แล้วสีดำล่ะ"),
+        # Thai follow-ups: a closing ล่ะ, a leading แล้ว
+        ("ถ้าเป็นบัตรเดบิตล่ะคะ", ["บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหมคะ"],
+         "บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหม ถ้าเป็นบัตรเดบิตล่ะ"),
+        ("แล้วสมัครออนไลน์ได้ไหมคะ", ["บัตรเครดิตสำหรับนักศึกษามีไหมคะ"],
+         "บัตรเครดิตสำหรับนักศึกษามีไหม แล้วสมัครออนไลน์ได้ไหม"),
+        ("ขอบคุณค่ะ แล้วไปเกาหลีล่ะคะ", ["ส่งของไปญี่ปุ่นกี่วัน"], "ส่งของไปญี่ปุ่นกี่วัน แล้วไปเกาหลีล่ะ"),
+        # a long message stands on its own, marker or not
+        ("I noticed that one of my transactions was declined at the ATM yesterday",
+         ["How do I order a new checkbook?"],
+         "I noticed that one of my transactions was declined at the ATM yesterday"),
+        ("อันนี้เป็นข้อความที่ขึ้นมาค่ะ: ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ (Error 503)", ["วิธีเปลี่ยนเบอร์โทรศัพท์"],
+         "อันนี้เป็นข้อความที่ขึ้นมา: ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ (Error 503)"),
+    ],
+)
+def test_history_fuzz_cases(text, history, expected):
+    assert clean(text, history=history) == expected
+
+
+@pytest.mark.parametrize(
+    "text,history",
+    [
+        ("我想修改我的收货地址\uff0c因为我搬家了\uff0c新地址在上海市浦东新区张江路", ["如何申请退款\uff1f"]),
+        ("ຂ້ອຍຕ້ອງການປ່ຽນທີ່ຢູ່",
+         ["ຄ່າສົ່ງ"]),                     # Lao, no spaces
+        ("Как удалить аккаунт?", ["Сколько стоит доставка в Москву?"]),
+    ],
+)
+def test_length_rule_is_for_english_and_thai_only(text, history):
+    assert clean(text, history=history) == clean(text)
+
+
+def test_bad_history_item_is_named():
+    with pytest.raises(TypeError, match="history items must be str, got int"):
+        clean("and that one?", history=["ok", 3])
+
+
+def test_accented_names_are_still_english():
+    assert clean("who created Pokémon?", history=["what does Nintendo make"]) == (
+        "what does Nintendo make who created Pokémon?")

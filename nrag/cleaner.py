@@ -30,18 +30,32 @@ class Cleaner:
         if history is not None and (isinstance(history, (str, bytes))
                                     or not isinstance(history, Sequence)):
             raise TypeError("history must be a list of previous user messages, oldest first")
+        recent = history[-3:] if history else ()  # rule 5 looks back at most 3 turns
+        for turn in recent:
+            if not isinstance(turn, str):
+                raise TypeError(f"history items must be str, got {type(turn).__name__}")
         base = rules.normalize(text)
         if not base:
             return ""
-        out = rules.strip_filler(rules.strip_markup(base))
+        marked = rules.strip_markup(base)
+        out = rules.strip_filler(marked)
         if not _HAS_WORD.search(out):  # all filler: keep the message rather than return nothing
             out = base
         current = self._expand(out)
-        if history and rules.needs_history(out):
-            previous = self(history[-1])  # cleaned on its own, without further history
-            if previous:
-                return f"{previous} {current}"
+        if recent and rules.needs_history(out, opened=rules.opens_topic(marked)):
+            # the latest of those turns that says something ("ok thanks" does not)
+            for turn in reversed(recent):
+                previous = self._content(turn)
+                if previous:
+                    return f"{previous} {current}"
         return current
+
+    def _content(self, turn: str) -> str:
+        """A previous turn cleaned by rules 1-4; "" if it is only filler or an acknowledgement."""
+        out = rules.strip_filler(rules.strip_markup(rules.normalize(turn)))
+        if not _HAS_WORD.search(out) or rules.is_ack(out):
+            return ""
+        return self._expand(out)
 
 
 _DEFAULT = Cleaner()

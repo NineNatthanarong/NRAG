@@ -27,6 +27,7 @@ EN_PREAMBLES = (
     "i was wondering", "i would like to know", "i'd like to know", "i want to know",
     "i wanted to ask", "i would like to ask", "i'd like to ask",
     "quick question:", "i have a question:", "question:",
+    "another question:", "and another question:", "one more question:", "one more thing:",
 )
 # Words that may follow a non-colon preamble for it to be removed.
 EN_PREAMBLE_NEXT = (
@@ -72,5 +73,9 @@ TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบค�
 
 # --- History carry-over (rule 5) ----------------------------------------------------------
 # A message containing one of these points back at an earlier turn.
+# A previous turn made only of these (after rules 1-3) carries nothing into the next one.
+ACKS = ("ok", "okay", "k", "kk", "got it", "cool", "great", "sure", "yes", "yep", "yeah", "no",
+        "nope", "alright", "fine", "noted", "understood", "perfect", "lol", "haha", "hahaha",
+        "โอเค", "ได้", "อ๋อ", "เข้าใจแล้ว", "รับทราบ", "นะ")
 TH_REF_MARKERS = ("อันนั้น", "อันนี้", "ตัวนั้น", "ตัวนี้", "อันเดิม")
 EN_REF_MARKERS = ("what about", "how about", "that one", "this one", "the other one")
