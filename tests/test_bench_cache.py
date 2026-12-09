@@ -320,3 +320,28 @@ def test_dense_bench_runs_on_one_budget(tmp_path, fake, monkeypatch):
     with pytest.raises(RuntimeError, match="cost cap"):
         dense_bench.main()
     assert fake.calls == 3      # te3's corpus and queries at $0.01 each; qwen's corpus crosses
+
+
+def test_over_long_inputs_are_cut_and_resent_not_fatal(tmp_path, fake):
+    """OpenRouter answers HTTP 400 for an input past a short-context model's limit (it does
+    not truncate), so embed_all cuts the batch's longest texts and resends, as the model's
+    own tokenizer would truncate, instead of killing the run."""
+    sent = []
+
+    def limited(url, headers=None, json=None):
+        sent.append(list(json["input"]))
+        if any(len(t) > 900 for t in json["input"]):
+            return Resp(400, {"error": {"message": "This model's maximum context length is 512 "
+                                        "tokens. However, your prompt contains at least 513"}})
+        return Resp(200, {"data": [{"embedding": vec(t)} for t in json["input"]],
+                          "usage": {"cost": 0.0001}})
+
+    fake.post = staticmethod(limited)
+    try:
+        out, _ = embed_all("baai/bge-base-en-v1.5", ["x" * 5000, "short"], key="k",
+                           cache=tmp_path, dataset="d", cost_cap=5.0, kind="c", batch=2)
+    finally:
+        del fake.post
+    assert out.shape[0] == 2
+    assert all(len(t) <= 900 for t in sent[-1])
+    assert sent[-1][1] == "short"  # short inputs are never cut

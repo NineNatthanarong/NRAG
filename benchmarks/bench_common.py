@@ -33,6 +33,10 @@ METRICS = ("ndcg@10", "recall@10", "recall@100", "mrr")
 
 API_URL = "https://openrouter.ai/api/v1/embeddings"
 MAX_DOC_CHARS = 6000          # truncation guard (≈1500 tokens; both models have ≥8k ctx)
+# 512-token models start shorter, so the cut-and-resend on HTTP 400 rarely has to run
+MAX_CHARS = {m: 2000 for m in ("sentence-transformers/all-minilm-l6-v2",
+                               "sentence-transformers/all-mpnet-base-v2", "intfloat/e5-base-v2",
+                               "intfloat/multilingual-e5-large", "baai/bge-base-en-v1.5")}
 BATCH = 128
 MAX_RETRIES = 10
 RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}  # anything else: fail fast
@@ -207,7 +211,7 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                 continue
             chunk = []
             for t in texts[i:i + batch]:
-                txt = t[:MAX_DOC_CHARS].strip()
+                txt = t[:MAX_CHARS.get(model, MAX_DOC_CHARS)].strip()
                 if not txt:  # empty inputs -> 400 "too_small" on OpenRouter; use a neutral vector
                     txt = " "
                 chunk.append(txt)
@@ -263,6 +267,14 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                              "date": time.strftime("%Y-%m-%d")}
                         meta.write_text(json.dumps(m, indent=2))
                         break
+                elif (r is not None and r.status_code == 400 and "context length" in body
+                      and max(map(len, chunk)) > 64):
+                    # OpenRouter rejects an input past a short-context model's limit instead of
+                    # truncating it: cut the longest texts by a quarter and resend, as the model's
+                    # own tokenizer would truncate (every arm gets the same cut for that text)
+                    cut = int(max(map(len, chunk)) * 0.75)
+                    chunk = [t[:cut] for t in chunk]
+                    continue
                 elif r is not None and r.status_code not in RETRY_STATUS:
                     raise RuntimeError(f"embedding request rejected for {model}: "
                                        f"HTTP {r.status_code}: {body}")
