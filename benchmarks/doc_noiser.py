@@ -2,9 +2,12 @@
 leave in a corpus (HTML wrappers and entities, markdown, invisible characters, fullwidth
 forms, CRLF and space runs, navigation and cookie boilerplate).
 
-Written from that list alone, without reading ``nrag``'s rules or word lists (spec §7), so a
-document-side run measures whether the library's normalisation generalizes, not whether it
-undoes its own patterns. Seeded by the caller's ``random.Random``; no other randomness.
+Its patterns come from that list, not from ``nrag``'s rules or word lists (spec §7): only the
+function names in ``rules.py`` were looked up, to wire ``--doc-proc``. An independent check
+found no copied list (``about``, ``all``, ``our``, ``your`` in the boilerplate are also in
+``lexicon.py``). So a document-side run measures whether the library's normalisation
+generalizes, not whether it undoes its own patterns. Seeded by the caller's
+``random.Random``; no other randomness.
 """
 
 from __future__ import annotations
