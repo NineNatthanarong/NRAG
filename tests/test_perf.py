@@ -59,6 +59,7 @@ HISTORY_TURNS = {
     "laughter": "5" * 1_000 + " ขำมาก",
     "laughter_bursts": "5555555555 " * 90 + "ตลกมาก",
     "ok_thanks": "ok thanks " * 100 + "x",
+    "ok_emoticons": "ok^^ thanks^_^ " * 70 + "x",  # rule 2 keeps ^^ glued to ASCII; is_ack reads past it
 }
 
 

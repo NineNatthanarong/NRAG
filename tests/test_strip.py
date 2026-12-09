@@ -316,6 +316,12 @@ def test_heldout_misses(text, expected):
         ("ราคาเท่าไหร่คะ^^", "ราคาเท่าไหร่"),
         ("ส่งฟรีไหมคะ ^_^", "ส่งฟรีไหม"),
         ("2^10 เท่ากับเท่าไหร่", "2^10 เท่ากับเท่าไหร่"),
+        # ^^ glued to code is code: git's HEAD^^, a regex class
+        ("what's the difference between HEAD^^ and HEAD~2", "what's the difference between HEAD^^ and HEAD~2"),
+        ("git reset --hard 3f2a91^^ deleted my work", "git reset --hard 3f2a91^^ deleted my work"),
+        ("what does [^^] mean in regex", "what does [^^] mean in regex"),
+        ("`HEAD^^^` vs master^^", "HEAD^^^ vs master^^"),
+        ("ขอบคุณค่ะ^^ ส่งไหม", "ส่งไหม"),
         # a link keeps its target
         ('why does <a href="/api/v2/users">Users</a> return 404', "why does /api/v2/users Users return 404"),
         # ~~ is strikethrough only away from letters of any script

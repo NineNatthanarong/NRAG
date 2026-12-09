@@ -139,7 +139,9 @@ _EMOJI = re.compile(
     "\u231a\u231b\u2328\u23cf\u23e9-\u23f3\u23f8-\u23fa"
     "\ufe0e\ufe0f\u20e3\u3030\u303d\u3297\u3299]+"
 )
-_EMOTICON = re.compile(r"\^_?\^")  # ^^ ^_^
+# ^^ ^_^, but not glued to an ASCII character before it: HEAD^^, master^^, [^^] and 2^^3 are code
+# (so "ok^^" keeps its ^^: opens_topic and is_ack read past it).
+_EMOTICON = re.compile(r"\^(?<![!-~]\^)_?\^")
 
 
 # An emoji named by the word right next to it is the subject ("the 🔒 icon", "อีโมจิ 🙏").
@@ -522,15 +524,21 @@ _ACK_PIECES = [w for w in _ACK_WORDS if not (" " in w and set(w.split(" ", 1)) <
 _ACK_ONLY = re.compile(rf"(?i)^(?:(?:{_alt(_ACK_PIECES)})(?![a-z])|5{{3,}}(?!5)|[\s,.!?~:;-])+$")
 
 
+def _no_emoticons(text: str) -> str:
+    """Every ^^ and ^_^ as a space, the ones rule 2 keeps ("hi^^", "ok^^") too."""
+    return text.replace("^_^", " ").replace("^^", " ") if "^" in text else text
+
+
 def opens_topic(text: str) -> bool:
     """The message starts with a greeting or an "I'd like to ask" opener: a new question."""
+    text = _no_emoticons(text)
     return any(rx.match(text) for rx in _OPENERS)
 
 
 def is_ack(text: str) -> bool:
     """Only an acknowledgement ("ok thanks", "555 โอเค", "ค่ะๆ"), after rules 1-3."""
     # ๆ repeats the word before it (โอเคๆ, ฮ่าๆ); not a separator, or ขอบคุณมากๆ reads two ways
-    return bool(_ACK_ONLY.match(text.replace("ๆ", "")))
+    return bool(_ACK_ONLY.match(_no_emoticons(text).replace("ๆ", "")))
 
 
 def needs_history(text: str, *, opened: bool = False) -> bool:

@@ -116,7 +116,8 @@ def test_needs_history(text, expected):
                                   "oh I see", "Thanks for the info", "Thank you very much for your help",
                                   "thx a lot", "no worries", "got it, thanks", "hmm", "fair enough",
                                   "ได้เลย", "ใช่", "ตกลง", "ไม่เป็นไร", "อืม", "อืมม", "ฮ่าๆ", "โอเคค่า", "ค่ะๆ",
-                                  "ครับๆ", "โอเคๆ", "อ่อ", "เข้าใจ", "ทราบแล้ว", "ขอบคุณสำหรับข้อมูล"])
+                                  "ครับๆ", "โอเคๆ", "อ่อ", "เข้าใจ", "ทราบแล้ว", "ขอบคุณสำหรับข้อมูล",
+                                  "ok^^", "555^^", "thanks^_^"])  # rule 2 keeps ^^ glued to ASCII
 def test_is_ack(text):
     assert is_ack(text)
 
@@ -174,6 +175,9 @@ def test_is_not_ack(text):
          "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
         ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ครับ ๆ"],  # rule 3 leaves an orphan ๆ
          "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("what about email?", ["how do I reset my password", "ok^^"],
+         "how do I reset my password what about email?"),
+        ("hi^^ how much?", ["my order 123 never arrived"], "hi^^ how much?"),  # still a greeting
         # ... but an ack that goes on to say something is that turn's content
         ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "yes, the black one"],
          "yes, the black one how much is it?"),
