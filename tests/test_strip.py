@@ -576,3 +576,60 @@ def test_language_questions_still_lose_their_closing_filler(text, expected):
 def test_stacked_closing_thanks_go_in_one_call(raw, expected):
     assert clean(raw) == expected
     assert clean(clean(raw)) == clean(raw)
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("How do I reset my password? help pls", "How do I reset my password?"),
+        ("Why was I charged twice? Please let me know", "Why was I charged twice?"),
+        ("Can I return opened shoes? tia", "Can I return opened shoes?"),
+        ("Is the API rate limited? Any help is appreciated!", "Is the API rate limited?"),
+        ("Where is my parcel? Please advise.", "Where is my parcel?"),
+        ("My card was declined. Hope you can help", "My card was declined."),
+        ("Cancel my order. Please help!", "Cancel my order."),
+        ("Does it ship to Canada? tysm", "Does it ship to Canada?"),
+    ],
+)
+def test_a_request_or_sign_off_after_the_question_goes(raw, expected):
+    assert clean(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "What does lmk mean in a text",
+        "How do I say please in French?",
+        "Please help me find the claim form",
+        "Can I write tia in a formal email?",
+        "Help pls",                       # nothing else: the message stays whole
+    ],
+)
+def test_a_request_word_that_is_the_question_stays(text):
+    assert clean(text) == text
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("hi there how do I reset my password", "how do I reset my password"),
+        ("hello everyone what is the best index fund", "what is the best index fund"),
+        ("hey everyone can I pay with PromptPay", "can I pay with PromptPay"),
+        ("hi team is it possible to split the bill", "is it possible to split the bill"),
+    ],
+)
+def test_an_opener_before_a_question_goes(raw, expected):
+    assert clean(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "hello there how are you in spanish",
+        "Hey There Delilah chords",
+        "hi all my invoices are missing",   # "all my invoices" is the subject
+        "hello there is a typo on the invoice",
+    ],
+)
+def test_an_opener_that_is_the_subject_stays(text):
+    assert clean(text) == text

@@ -61,6 +61,18 @@ EN_THANKS = (
 # Formal closings: removed at the very end only after a full stop ("Please cancel my subscription.
 # Thank you for your time."); after a question they may be what it asks about ("Is it ok to end a
 # cover letter like this? Yours sincerely").
+# A request or sign-off after the question, removed like EN_THANKS: only at the very end and
+# only after sentence punctuation ("Where is my parcel? Please advise."). Elsewhere it may be
+# the question ("What does lmk mean", "How do I say please in French?"). Not "please", "pls help"
+# or "any help appreciated" for now: with them the benchmark's overlap guard (tests/test_glossary.py)
+# fails, and so do the openers "excuse me" and "sorry to bother you".
+EN_SIGNOFFS = (
+    "pls", "plz", "please help", "plz help", "help please", "help pls",
+    "help plz", "please advise", "pls advise", "let me know", "please let me know",
+    "pls let me know", "lmk", "tia", "thx in advance", "ty in advance", "tysm", "ty so much",
+    "any help is appreciated", "any help would be appreciated",
+    "appreciate any help", "appreciate the help", "hope you can help", "hope u can help",
+)
 EN_CLOSINGS = ("thank you for your time", "thanks for your time", "sincerely", "yours sincerely")
 # "Thanks for <these>," at the start is filler, and so is a single lowercase word ("thanks for
 # everything!"). Any other "for" clause may name the subject and stays: "Thanks for the update on

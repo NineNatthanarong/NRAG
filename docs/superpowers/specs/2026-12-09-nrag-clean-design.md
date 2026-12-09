@@ -89,7 +89,7 @@ They run in this order. Every rule is a precompiled module-level regex or a dict
 
 **Rule 3: Strip chat filler**
 - **Leading** greetings and preambles. Thai: "สวัสดีครับ/ค่ะ", "รบกวนสอบถาม(หน่อย)", "ขอถามหน่อย". English: "hi", "hello", "hey", "quick question", "can you tell me".
-- **Trailing** thanks: "ขอบคุณครับ", "thanks", "thank you".
+- **Trailing** thanks: "ขอบคุณครับ", "thanks", "thank you"; in English also a request or sign-off after the question's punctuation ("? help pls", ". Please advise", "? tia"), never one that is the question ("What does lmk mean").
 - Thai polite particles (ครับ, ค่ะ, คะ, นะคะ, นะครับ, จ้า, จ้ะ, ฮะ) are removed **only at the end of the message or immediately before punctuation or whitespace that ends a clause**. They are never removed mid-string: "คะ" in "คะแนน" and "นะ" in "ชนะ" must survive.
 - Word lists are module-level tuples. The builder curates them; they are not configurable in v0.2.
 

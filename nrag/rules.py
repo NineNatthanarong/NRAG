@@ -279,8 +279,9 @@ _EN_GREETING = re.compile(
     rf"^(?:{_alt_stretch(lex.EN_GREETINGS)})(?!\s*,?\s*world\b)"   # "Hello, World!" is a program
     rf"(?:(?:\s+(?:{_alt(lex.EN_GREETING_TAILS)}))?"                  # "hi there," not "hi there is"
     rf"(?:\s*[,!.:;]+(?=\s|$)|\s*$|\s+{_TH_PART_LOOSE}(?=\s|$))"     # not hello.py
-    rf"|(?!\s+how\s+are\s+you\s+in\b)(?=\s+(?:{_alt(lex.EN_GREETING_NEXT)})\b)"  # "hello how are you in spanish"
-    rf"|(?=\s+(?:{_GREETING_AUX})\s+(?:{_alt(lex.EN_GREETING_SUBJ)})\b)"
+    rf"|(?:\s+(?:{_alt(t for t in lex.EN_GREETING_TAILS if t != 'all')})(?=\s))?"  # "hi there how do I"; "hi all my invoices" is content
+    rf"(?:(?!\s+how\s+are\s+you\s+in\b)(?=\s+(?:{_alt(lex.EN_GREETING_NEXT)})\b)"  # "hello how are you in spanish"
+    rf"|(?=\s+(?:{_GREETING_AUX})\s+(?:{_alt(lex.EN_GREETING_SUBJ)})\b))"
     rf"|(?=\s+(?:{_GREETING_AUX})\b)(?P<stay>))",  # "Hiya does not ...": an opener, but rule 3 keeps it
     re.IGNORECASE,
 )
@@ -336,7 +337,7 @@ _LEAD_PUNCT = re.compile(rf"^{_SEP}*(?:\s|{_SEP}+(?=\s|$))*")
 
 # "." needs a space after it: "common.thanks" is an identifier.
 _EN_THANKS = re.compile(
-    rf"([.!?])(?<!\bvs\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)}|(?<=\.\s)(?:{_alt(lex.EN_CLOSINGS)}))"
+    rf"([.!?])(?<!\bvs\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS + lex.EN_SIGNOFFS)}|(?<=\.\s)(?:{_alt(lex.EN_CLOSINGS)}))"
     rf"[\s.!,]*$", re.IGNORECASE)
 # English thanks, with an optional Thai particle, after a closed Thai clause ("ส่งกี่วันคะ thank you
 # ค่ะ"); elsewhere "thank you" may be a title ("ขอเพลง thank you").
@@ -460,7 +461,7 @@ _ABOUT_WORDS = re.compile(
 # ... except what closes the question: a particle right after its question word ("แปลว่าอะไรครับ")
 # and thanks after its question mark ("how do you say 'thank you' in Thai? thanks!").
 _Q_TAIL = re.compile(rf"(อะไร|ไหม|มั้ย|ยังไง|ไง|ไหน|เท่าไหร่|เท่าไร|หรือเปล่า|ป่าว)(?:{_particles()})[\s?!.]*$")
-_EN_THANKS_AFTER_Q = re.compile(rf"\?\s*(?:{_alt(lex.EN_THANKS + lex.EN_CLOSINGS)})[\s.!,]*$", re.IGNORECASE)
+_EN_THANKS_AFTER_Q = re.compile(rf"\?\s*(?:{_alt(lex.EN_THANKS + lex.EN_SIGNOFFS + lex.EN_CLOSINGS)})[\s.!,]*$", re.IGNORECASE)
 
 
 def _q_tail(m: re.Match) -> str:
