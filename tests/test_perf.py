@@ -21,6 +21,7 @@ PATHOLOGICAL = {
     "then_what": "แล้ว" + "ก" * 50_000 + "ล",
     "laughter": "5" * 100_000 + " ขำมาก",       # as an earlier turn: one run of 5s, split many ways
     "ok_thanks": "ok thanks " * 10_000 + "x",   # as an earlier turn: "ok thanks" or "ok" + "thanks"
+    "k_laughter": "kkkkk kkkkkkk " * 4_000 + "x",  # as an earlier turn: each run read whole
     # quoted or inline-code text next to particles: each particle is checked against the quotes
     "quoted_particles": '"x" ครับ ' * 11_111,
     "code_particles": "`x` ครับ " * 11_111,

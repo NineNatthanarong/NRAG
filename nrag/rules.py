@@ -623,8 +623,10 @@ _ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.EN_CLOSINGS + lex.TH_THANKS + lex.TH
 # Each piece must read one way only, or a failed match backtracks over every split (exponential):
 # a run of 5s is taken whole, and "ok thanks" is left to its two halves, "ok" and "thanks".
 _ACK_PIECES = [w for w in _ACK_WORDS if not (" " in w and set(w.split(" ", 1)) <= set(_ACK_WORDS))]
-# Check and cross marks (rule 2 keeps them: notation) count as separators here: "ok ✔".
-_ACK_ONLY = re.compile(rf"(?i)^(?:(?:{_alt(_ACK_PIECES)})(?![a-z])|5{{3,}}(?!5)|[\s,.!?~:;\u2713-\u2718-])+$")
+# Check and cross marks (rule 2 keeps them: notation) count as separators here: "ok ✔". A k run is
+# laughter from 5 up (rule 1 keeps a run that starts its token); KKK may be the subject.
+_ACK_ONLY = re.compile(rf"(?i)^(?:(?:{_alt(_ACK_PIECES)})(?![a-z])|5{{3,}}(?!5)|k{{5,}}(?![a-z])"
+                       rf"|[\s,.!?~:;\u2713-\u2718-])+$")
 
 
 def _no_emoticons(text: str) -> str:
