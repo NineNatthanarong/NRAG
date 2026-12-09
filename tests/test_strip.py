@@ -478,6 +478,13 @@ def test_heldout_misses(text, expected):
          "Translate to Japanese: Where is the train station? Thank you."),
         ("Is this sign-off too stiff for a client email? Kind regards",
          "Is this sign-off too stiff for a client email? Kind regards"),
+        # a formal closing goes only after a full stop: after a question it may be what is asked about
+        ("Is it ok to end a cover letter like this? Yours sincerely",
+         "Is it ok to end a cover letter like this? Yours sincerely"),
+        ("Should there be a comma after it? Sincerely", "Should there be a comma after it? Sincerely"),
+        ("Is it rude to end an email with this? Thank you for your time.",
+         "Is it rude to end an email with this? Thank you for your time."),
+        ("How formal is this closing? Thanks for your time!", "How formal is this closing? Thanks for your time!"),
         ("Formal email sign-off: Best regards vs. Thanks", "Formal email sign-off: Best regards vs. Thanks"),
         ("Regards, or Best regards, which sign off is better?",
          "Regards, or Best regards, which sign off is better?"),          # "sign off" as well as "sign-off"

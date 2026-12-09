@@ -279,7 +279,7 @@ _TH_GREETING = re.compile(
 # clause goes only when generic (EN_THANKS_FOR, or one lowercase word); any other one matches
 # as "stay": rule 3 keeps it (ticket #4821, Delta Air Lines), is_ack still reads it as thanks.
 _EN_THANKS_LEAD = re.compile(
-    rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u' and 'regards' not in t and 'sincerely' not in t)})"
+    rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u' and 'regards' not in t)})"
     rf"(?:\s+for\s+(?:{_alt(lex.EN_THANKS_FOR)}|(?-i:[a-z'-]+)|[^.!?,]{{1,60}}(?P<stay>)))?"
     rf"\s*[,.!]+(?=\s|$)", re.IGNORECASE)
 _TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:(?:นะ)?{_TH_PART_LOOSE}|น้า)(?=\s)")
@@ -296,7 +296,8 @@ _LEAD_PUNCT = re.compile(rf"^{_SEP}*(?:\s|{_SEP}+(?=\s|$))*")
 
 # "." needs a space after it: "common.thanks" is an identifier.
 _EN_THANKS = re.compile(
-    rf"([.!?])(?<!\bvs\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
+    rf"([.!?])(?<!\bvs\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)}|(?<=\.\s)(?:{_alt(lex.EN_CLOSINGS)}))"
+    rf"[\s.!,]*$", re.IGNORECASE)
 # English thanks, with an optional Thai particle, after a closed Thai clause ("ส่งกี่วันคะ thank you
 # ค่ะ"); elsewhere "thank you" may be a title ("ขอเพลง thank you").
 _EN_THANKS_TH = re.compile(rf"\s(?:{_alt(lex.EN_THANKS)})(?:\s*{_TH_PART_LOOSE})?[\s.!]*$", re.IGNORECASE)
@@ -411,7 +412,7 @@ _ABOUT_WORDS = re.compile(
 # ... except what closes the question: a particle right after its question word ("แปลว่าอะไรครับ")
 # and thanks after its question mark ("how do you say 'thank you' in Thai? thanks!").
 _Q_TAIL = re.compile(rf"(อะไร|ไหม|มั้ย|ยังไง|ไง|ไหน|เท่าไหร่|เท่าไร|หรือเปล่า|ป่าว)(?:{_particles()})[\s?!.]*$")
-_EN_THANKS_AFTER_Q = re.compile(rf"\?\s*(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
+_EN_THANKS_AFTER_Q = re.compile(rf"\?\s*(?:{_alt(lex.EN_THANKS + lex.EN_CLOSINGS)})[\s.!,]*$", re.IGNORECASE)
 
 
 def _q_tail(m: re.Match) -> str:
@@ -607,7 +608,7 @@ _OPENERS = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
 # particles too: rule 3 keeps one glued to ๆ (ครับๆ, ค่ะๆ), and is_ack reads it without the ๆ;
 # greetings too: rule 3 keeps one with no particle ("สวัสดี"); and vocatives, which rule 3 keeps
 # after a greeting unless an opener follows ("สวัสดีค่ะ พี่ ขอบคุณค่ะ" -> "พี่")
-_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES + lex.TH_GREETINGS + lex.TH_VOCATIVES
+_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.EN_CLOSINGS + lex.TH_THANKS + lex.TH_PARTICLES + lex.TH_GREETINGS + lex.TH_VOCATIVES
 # Each piece must read one way only, or a failed match backtracks over every split (exponential):
 # a run of 5s is taken whole, and "ok thanks" is left to its two halves, "ok" and "thanks".
 _ACK_PIECES = [w for w in _ACK_WORDS if not (" " in w and set(w.split(" ", 1)) <= set(_ACK_WORDS))]

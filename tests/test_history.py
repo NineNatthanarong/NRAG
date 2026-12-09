@@ -237,6 +237,8 @@ def test_is_not_ack(text):
         ("สวัสดีค่ะ ทำไมสั่งของแล้วยังไม่ได้ของล่ะคะ", ["ต่อทะเบียนรถออนไลน์ได้ไหมคะ"], "ทำไมสั่งของแล้วยังไม่ได้ของล่ะ"),
         ("รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะค่ะ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "รอของมาสองอาทิตย์แล้วยังไม่ได้เลยล่ะ"),
         ("แอปเด้งออกทุกครั้งที่เปิดเลยแหละครับ", ["ค่าส่งไปเชียงใหม่เท่าไหร่คะ"], "แอปเด้งออกทุกครั้งที่เปิดเลยแหละ"),
+        ("Refund status? Thank you for your time.", ["How do I change the email address on my account?"],
+         "Refund status? Thank you for your time."),  # the closing stays after "?", so the message is not short
         ("why was I charged this one-time fee of $25", ["How do I change the email address on my account?"],
          "why was I charged this one-time fee of $25"),
         ("AND operator not working in my Excel IF formula", ["How do I reset my Outlook password?"],

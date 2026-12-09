@@ -56,9 +56,12 @@ EN_THANKS = (
     "thanks so much", "thank u", "thanks for your help", "thank you for your help",
     "thanks for the help", "ok thanks", "okay thanks", "ok thank you",
     "regards", "best regards", "kind regards", "warm regards", "thanks & regards",
-    "thanks and regards", "thank you for your time", "thanks for your time",
-    "sincerely", "yours sincerely",
+    "thanks and regards",
 )
+# Formal closings: removed at the very end only after a full stop ("Please cancel my subscription.
+# Thank you for your time."); after a question they may be what it asks about ("Is it ok to end a
+# cover letter like this? Yours sincerely").
+EN_CLOSINGS = ("thank you for your time", "thanks for your time", "sincerely", "yours sincerely")
 # "Thanks for <these>," at the start is filler, and so is a single lowercase word ("thanks for
 # everything!"). Any other "for" clause may name the subject and stays: "Thanks for the update on
 # ticket #4821, is there an ETA?", "Thank you for flying Delta, why was my bag fee $35?".
