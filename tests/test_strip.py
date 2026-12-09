@@ -203,6 +203,13 @@ def test_markup_rule_leaves_subjects_alone(raw, expected):
         ("Quick question: .5 mg or 1 mg for a child?", ".5 mg or 1 mg for a child?"),
         ("สวัสดีค่ะ -18 องศา แช่เนื้อได้นานเท่าไหร่", "-18 องศา แช่เนื้อได้นานเท่าไหร่"),
         ("สวัสดีครับ .NET 8 รองรับ Windows 7 ไหมครับ", ".NET 8 รองรับ Windows 7 ไหม"),
+        # ... and an operator or flag glued to what follows keeps its leading : - ! . too
+        ("Quick question: := vs = in Go", ":= vs = in Go"),
+        ("Hi, --force-with-lease vs --force?", "--force-with-lease vs --force?"),
+        ("Hi, != vs !== in JS", "!= vs !== in JS"),
+        ("Hello, :hover not working", ":hover not working"),
+        ("Hi, ./gradlew build fails", "./gradlew build fails"),
+        ("Hi! ... how do I reset my password", "how do I reset my password"),
         # thanks: not inside an identifier, but at the start too
         ("missing translation for common.thanks", "missing translation for common.thanks"),
         ("it works now. thanks!", "it works now."),

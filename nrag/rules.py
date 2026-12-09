@@ -256,8 +256,11 @@ _TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:(?:นะ)?{_TH_PAR
 # A letter opener: "Dear Sir/Madam," "Dear support team," (not "Dear Evan Hansen tickets").
 _EN_DEAR = re.compile(r"^dear\s+(?:[^\s,]+\s+){0,3}[^\s,]+\s*,(?=\s|$)", re.IGNORECASE)
 _LEADING = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE, _EN_THANKS_LEAD, _TH_THANKS_LEAD)
-# What a removed opener leaves in front; a "." or "-" before a letter or digit stays (.5 mg, -18, .NET).
-_LEAD_PUNCT = re.compile(r"^(?:[\s,!:;]|[.\-](?!\w))+")
+# What a removed opener leaves in front: separators glued to it, then spaces and stand-alone
+# separators. A run glued to the next token starts it (:= --force ./gradlew !=); a "." or "-"
+# before a letter or digit stays (.5 mg, -18, .NET).
+_SEP = r"(?:[,!:;]|[.\-](?!\w))"
+_LEAD_PUNCT = re.compile(rf"^{_SEP}*(?:\s|{_SEP}+(?=\s|$))*")
 
 # "." needs a space after it: "common.thanks" is an identifier.
 _EN_THANKS = re.compile(
@@ -365,7 +368,7 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
                 new = new[m.end():]
         if new == s:
             break
-        s = new[_LEAD_PUNCT.match(new).end():] if _LEAD_PUNCT.match(new) else new
+        s = new[_LEAD_PUNCT.match(new).end():]
     for _ in range(3):  # "Thanks in advance. Cheers!" closes in layers: peel each
         new = _TH_THANKS.sub("", _EN_THANKS.sub(r"\1", s))
         if new == s:

@@ -39,6 +39,7 @@ PATHOLOGICAL = {
     "coordinated_particles": "ค่ะ กับ คะ หรือ ครับ and ค่ะ " * 2_500,
     "thai_thanks": "ราคา ขอบคุณครับ " * 6_000,
     "unclosed_far": ("**" + "word " * 59 + " ") * 335,  # each opener scans its full 300-char span
+    "lead_separators": "Hi, " + "!-" * 25_000 + "x",  # after an opener: one glued run, read back to front
 }
 
 
