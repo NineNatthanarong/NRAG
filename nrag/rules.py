@@ -119,6 +119,19 @@ _EMOJI = re.compile(
 )
 
 
+# An emoji named by the word right next to it is the subject ("the 🔒 icon", "อีโมจิ 🙏").
+_EMOJI_WORD = "emojis?|emoticons?|icons?|symbols?|stickers?|reactions?|อีโมจิ|อิโมจิ|ไอคอน|สัญลักษณ์|สติกเกอร์"
+_NAMED_AFTER = re.compile(rf"\s*(?:{_EMOJI_WORD})(?![a-z])", re.IGNORECASE)
+_NAMED_BEFORE = re.compile(rf"(?<![a-z])(?:{_EMOJI_WORD})\s*$", re.IGNORECASE)
+
+
+def _drop_emoji(m: re.Match) -> str:
+    s, a, b = m.string, m.start(), m.end()
+    if _NAMED_AFTER.match(s, b) or _NAMED_BEFORE.search(s, max(0, a - 16), a):
+        return m.group()
+    return " "
+
+
 def _strip_html(text: str) -> str:
     """Drop tags only when the message is markup: an open/close pair or a self-closing tag.
 
@@ -144,7 +157,7 @@ def strip_markup(text: str) -> str:
     s = _strip_html(text)
     s = _EMPHASIS.sub(r"\2", s)
     s = _HEADING.sub(" ", s)
-    s = _EMOJI.sub(" ", s)
+    s = _EMOJI.sub(_drop_emoji, s)
     return _SPACES.sub(" ", s).strip()
 
 

@@ -128,3 +128,23 @@ def test_strip_filler_is_idempotent():
 )
 def test_quoted_and_code_text_keeps_its_filler(raw, expected):
     assert clean(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        # an emoji named by the word next to it is the subject of the question
+        ("What does the \U0001f512 icon next to my card mean?",
+         "What does the \U0001f512 icon next to my card mean?"),
+        ("what does the \U0001f64f emoji mean when Thai people text it?",
+         "what does the \U0001f64f emoji mean when Thai people text it?"),
+        ("อีโมจิ \U0001f64f แปลว่าอะไร", "อีโมจิ \U0001f64f แปลว่าอะไร"),
+        ("the \U0001f44d reaction on my post", "the \U0001f44d reaction on my post"),
+        # decoration still goes, even when the message talks about icons elsewhere
+        ("Hi \U0001f44b how do I change my app icon?", "Hi how do I change my app icon?"),
+        ("what does this error mean? \U0001f62d", "what does this error mean?"),
+        ("great\U0001f44dthanks", "great thanks"),
+    ],
+)
+def test_emoji_named_as_the_subject_is_kept(raw, expected):
+    assert clean(raw) == expected
