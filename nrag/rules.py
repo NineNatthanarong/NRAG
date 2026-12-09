@@ -255,7 +255,7 @@ _TH_VOCATIVE = f"(?:{_alt(lex.TH_VOCATIVES)})"
 _TH_SOFT = f"(?:{_alt(w for w in lex.TH_SOFTENERS if w != 'นะ')}|นะ(?={_TH_PART_LOOSE}|\\s|$))"
 # Thai has no spaces, so an opener needs a right edge: not before ได้ที่ ("where can I ask
 # further": สอบถามเพิ่มเติมได้ที่ไหน), and สอบถามเรื่อง not before นี้/นั้น/เดิม ("about this").
-_TH_PREAMBLE_EDGE = "(?!(?:เพิ่มเติม)?ได้ที่|(?<=เรื่อง)(?:นี้|นั้น|เดิม))"
+_TH_PREAMBLE_EDGE = "(?!(?<!ว่า)(?:เพิ่มเติม)?ได้ที่|(?<=เรื่อง)(?:นี้|นั้น|เดิม))"  # after ว่า: the question
 # After an opener, ค่า/ฮับ/งับ before a Latin name or a number is the noun (ค่า GP: the GP fee,
 # ฮับ USB-C), not a playful particle: the opener goes, the noun stays.
 _TH_NOUN_NEXT = "(?:ค่า|ฮับ|งับ)(?=\\s*[A-Za-z0-9])"
@@ -306,8 +306,9 @@ _CLOSED = (*lex.TH_PARTICLES, "?", "!")
 def _closing_thanks(m: re.Match) -> str:
     """Thai thanks at the end goes with its particle (ขอบคุณค่ะ), or bare after a closed clause
     ("ส่งกี่วันคะ ขอบคุณ"). Bare after anything else it may be the subject: "คำว่า ขอบคุณ",
-    "สติกเกอร์ไลน์ ขอบคุณ", "ตู้ ATM ถอนได้ ฝากด้วย" (deposit too)."""
-    return "" if m["tail"] or m.string.endswith(_CLOSED, 0, m.start()) else m.group()
+    "สติกเกอร์ไลน์ ขอบคุณ"; ฝากด้วย/รบกวนด้วย even after a question ("ถอนได้ไหมคะ ฝากด้วย": deposit too)."""
+    closed = m.string.endswith(_CLOSED, 0, m.start()) and m.group().lstrip().startswith("ขอบ")
+    return "" if m["tail"] or closed else m.group()
 
 
 def _particles() -> str:
@@ -318,10 +319,9 @@ def _particles() -> str:
         # checked after the literal, so every branch starts with one (fast to rule out)
         guard = "".join(f"(?<!{re.escape(w)})" for w in lex.TH_PARTICLE_WORDS
                         if w.endswith(p) and len(w) > len(p))
-        if p in lex.TH_PARTICLES_GLUED_ONLY:
-            guard += f"(?<=\\S{re.escape(p)})"
         out.append(re.escape(p) + f"(?<![\u0e40-\u0e44]{re.escape(p)})" + guard
                    + ("บ*" if p == "ครับ" else ""))
+    out += [f"{re.escape(p)}(?<=\\S{re.escape(p)})(?=~*[\\s?!.]*$)" for p in lex.TH_PARTICLES_END_ONLY]
     return "|".join(out)
 
 
@@ -368,7 +368,8 @@ def _drop_particle(m: re.Match) -> str:
 def _same_word_compared(s: str, a: int, b: int) -> bool:
     """The same word with another particle across กับ/หรือ: "ไหมคะ กับ ไหมค่ะ" compares spellings.
     Only the same word: "ได้ไหมคะ หรือต้องสำรองจ่ายก่อน" is two questions."""
-    w = s.rfind(" ", 0, a) + 1
+    lo = max(0, a - 40)  # a longer glued run is no word to compare
+    w = s.rfind(" ", lo, a) + 1 or lo
     stem = s[w:a]
     if not stem:
         return False

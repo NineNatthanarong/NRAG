@@ -31,6 +31,8 @@ PATHOLOGICAL = {
     "glued_particles": "ครับ" * 25_000 + "x",
     "glued_kha": "คะ" * 25_000 + "x",
     "glued_mixed": "ครับค่ะจ้า" * 6_000 + "ๆ",
+    "particle_commas": "กค่ะ," * 30_000,  # each particle is checked for a compared twin
+    "particle_bangs": "กคะ!" * 50_000,
     "glued_tildes": "ค่ะ~" * 15_000 + "x" + "~" * 20_000 + "ค่ะ",
     "quoted_glued": '"a" ' * 12_000 + "ครับก" * 10_000,
     # patterns the inputs above never reach
