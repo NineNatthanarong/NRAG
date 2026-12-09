@@ -270,7 +270,8 @@ _TH_PREAMBLE = re.compile(f"^{_TH_OPENER}")
 # only at the end or before an opener: "สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม" is about a baby.
 _TH_GREETING = re.compile(
     rf"^(?:(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART_LOOSE}"
-    rf"(?:\s*(?:{_alt(lex.TH_VOCATIVES_AGENT)})(?=\s|$)|\s*{_TH_VOCATIVE}(?=$|\s+{_TH_OPENER}))?|(?=\s|$))"
+    rf"(?:\s*(?:{_alt(lex.TH_VOCATIVES_AGENT)})(?=\s|$)|\s*{_TH_VOCATIVE}(?=$|\s+{_TH_OPENER}))?"
+    rf"|(?=\s|$)(?P<stay>))"  # no particle: an opener, but rule 3 keeps it ("สวัสดี ภาษาจีน" asks about it)
     rf"|{_TH_VOCATIVE}{_TH_PART_LOOSE}(?=\s|$))")
 # Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
 # one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word. Not "Thank U, Next"
@@ -296,7 +297,10 @@ _LEAD_PUNCT = re.compile(rf"^{_SEP}*(?:\s|{_SEP}+(?=\s|$))*")
 # "." needs a space after it: "common.thanks" is an identifier.
 _EN_THANKS = re.compile(
     rf"([.!?])(?<!\bvs\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
-_TH_THANKS = re.compile(rf"\s(?<!กับ\s)(?<!หรือ\s)(?<!\band\s)(?<!\bor\s)(?<!\bvs\s)(?:{_alt(lex.TH_THANKS)})(?:นะ|น้า)?{_TH_PART_LOOSE}?[\s.!]*$")
+# Needs its particle (or นะ/น้า), as at the start: bare, "คำว่า ขอบคุณ" or "ถอนได้ ฝากด้วย" may be
+# the subject; and not after ว่า ("การ์ดเขียนว่า ขอบคุณน้า": the card's text).
+_TH_THANKS = re.compile(rf"\s(?<!กับ\s)(?<!หรือ\s)(?<!ว่า\s)(?<!\band\s)(?<!\bor\s)(?<!\bvs\s)"
+                        rf"(?:{_alt(lex.TH_THANKS)})(?:(?:นะ|น้า){_TH_PART_LOOSE}?|{_TH_PART_LOOSE})[\s.!]*$")
 
 
 def _particles() -> str:
@@ -551,8 +555,9 @@ _LONG_TOKENS = 12
 # spaces (any message is one token) and a short Russian question is complete.
 _OTHER_LETTER = re.compile("[^\\W\\d_A-Za-z\u00c0-\u024f\u0e00-\u0e7f]")  # é in Pokémon is Latin
 _OPENERS = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
-# particles too: rule 3 keeps one glued to ๆ (ครับๆ, ค่ะๆ), and is_ack reads it without the ๆ
-_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES
+# particles too: rule 3 keeps one glued to ๆ (ครับๆ, ค่ะๆ), and is_ack reads it without the ๆ;
+# greetings too: rule 3 keeps one with no particle ("สวัสดี")
+_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.TH_THANKS + lex.TH_PARTICLES + lex.TH_GREETINGS
 # Each piece must read one way only, or a failed match backtracks over every split (exponential):
 # a run of 5s is taken whole, and "ok thanks" is left to its two halves, "ok" and "thanks".
 _ACK_PIECES = [w for w in _ACK_WORDS if not (" " in w and set(w.split(" ", 1)) <= set(_ACK_WORDS))]
@@ -580,6 +585,20 @@ def is_ack(text: str) -> bool:
     return (m is not None and not rest.strip()) or bool(_ACK_ONLY.match(rest))
 
 
+def _without_bare_filler(text: str) -> str:
+    """The text without a leading Thai greeting or closing thanks that rule 3 kept for want of a
+    particle ("หวัดดี ...", "... ขอบคุณ"): rule 5 decides as if it were gone."""
+    for g in lex.TH_GREETINGS:
+        if text.startswith(g + " "):
+            text = text[len(g) + 1:]
+            break
+    end = text.rstrip(" .!")
+    for t in lex.TH_THANKS:
+        if end.endswith(" " + t):
+            return end[:-len(t) - 1]
+    return text
+
+
 def needs_history(text: str, *, opened: bool = False) -> bool:
     """Rule 5 trigger: the cleaned message is too short or points back at an earlier turn.
 
@@ -589,6 +608,7 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
     pulls in the previous turn. Upgrade: measure per corpus (TopiOCQA arm of clean_bench).
     """
     if _THAI_CHAR.search(text):
+        text = _without_bare_filler(text)
         size = len(_SPACES.sub("", text))
         if size > _LONG_THAI_CHARS:
             return False

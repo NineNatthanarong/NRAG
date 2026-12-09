@@ -83,7 +83,8 @@ TH_PARTICLE_VARIANTS = ("ค่า", "คร้าบ", "ค้าบ", "คั�
 TH_PARTICLE_WORDS = ("โยคะ", "ราคะ", "โภคะ", "มัคคะ", "ยามาฮะ", "นาฮะ", "ฟาติฮะ",
                      "แสงจ้า", "แดดจ้า", "สว่างจ้า", "เจิดจ้า")
 
-# Removed at the start when followed by a particle or whitespace (not สวัสดีปีใหม่).
+# Removed at the start with a particle after them (not สวัสดีปีใหม่). Bare, a greeting still opens
+# a new question but stays: "สวัสดี ภาษาจีน" asks about the word.
 TH_GREETINGS = ("สวัสดี", "หวัดดี")
 # Calling the agent: filler with a polite particle after it (แอดมินคะ, พี่ครับ). After a greeting
 # and its particle the admin always goes (สวัสดีค่ะแอดมิน), the others only at the end or before
@@ -106,8 +107,9 @@ TH_SOFTENERS = ("หน่อย", "นิดนึง", "นิดหน่อ�
 # สอบถามยอดเงิน (check the balance) is the question.
 TH_PREAMBLES_SOFT = ("สอบถาม", "ถาม")
 
-# Removed only at the very end and only after whitespace (not คำขอบคุณ); also closing
-# requests ("รบกวนด้วยนะคะ": please see to it).
+# Removed only at the very end, only after whitespace (not คำขอบคุณ) and with a particle or
+# นะ/น้า after them (bare, "คำว่า ขอบคุณ" asks about the word); also closing requests
+# ("รบกวนด้วยนะคะ": please see to it).
 TH_THANKS = ("ขอบคุณ", "ขอบคุณมาก", "ขอบคุณมากๆ", "ขอบคุณมากเลย", "ขอบคุณล่วงหน้า", "ขอบใจ",
              "ขอบพระคุณ", "รบกวนด้วย", "ฝากด้วย")
 
