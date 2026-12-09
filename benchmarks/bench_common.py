@@ -400,10 +400,16 @@ def load_beir_stdlib(dataset: str, data_dir: str = "datasets",
 
 
 def _hf_file(repo: str, filename: str, data_dir: str) -> str:
+    """The local copy if there is one (no network: the hub would be asked for its etag every
+    run), else a download into it."""
+    local_dir = os.path.join(data_dir, repo.replace("/", "__"))
+    path = os.path.join(local_dir, filename)
+    if os.path.isfile(path):
+        return path
     from huggingface_hub import hf_hub_download
 
     return hf_hub_download(repo_id=repo, repo_type="dataset", filename=filename,
-                           local_dir=os.path.join(data_dir, repo.replace("/", "__")))
+                           local_dir=local_dir)
 
 
 def load_miracl_th(data_dir: str = "datasets", n_distractors: int = 50_000,

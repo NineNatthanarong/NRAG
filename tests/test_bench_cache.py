@@ -248,3 +248,18 @@ def test_token_estimate_counts_thai_denser_than_latin():
     assert bench_common.estimate_tokens("ab กข") == pytest.approx(3 / 4 + 2 / 1.5)
     assert bench_common.estimate_tokens("x" * 10 * bench_common.MAX_DOC_CHARS) == \
         bench_common.MAX_DOC_CHARS / 4                      # what embed_all would send
+
+
+def test_a_dataset_file_already_on_disk_never_contacts_the_hub(tmp_path, monkeypatch):
+    hub = pytest.importorskip("huggingface_hub")
+
+    def contact(**kw):
+        raise AssertionError(f"contacted the hub for {kw['filename']}")
+
+    monkeypatch.setattr(hub, "hf_hub_download", contact)
+    f = tmp_path / "org__repo" / "data" / "x.jsonl"
+    f.parent.mkdir(parents=True)
+    f.write_text("{}")
+    assert bench_common._hf_file("org/repo", "data/x.jsonl", str(tmp_path)) == str(f)
+    with pytest.raises(AssertionError, match=r"hub for data/y\.jsonl"):
+        bench_common._hf_file("org/repo", "data/y.jsonl", str(tmp_path))    # missing: download
