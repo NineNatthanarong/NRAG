@@ -8,7 +8,8 @@ everything else is ``\\w+`` tokens. Nothing here imports ``nrag``.
 - bm25: k1=0.9, b=0.4 (the Anserini BEIR defaults), Lucene's non-negative idf, query terms
   weighted by how often they occur in the query.
 - tfidf: sublinear tf (1 + log tf) x smoothed idf (log((1+N)/(1+df)) + 1), both sides
-  L2-normalised, scored by cosine (scikit-learn's TfidfVectorizer defaults).
+  L2-normalised, scored by cosine: scikit-learn's TfidfVectorizer with sublinear_tf=True
+  (its default is False) and otherwise its defaults.
 """
 
 from __future__ import annotations
