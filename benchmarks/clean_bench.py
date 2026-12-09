@@ -299,7 +299,8 @@ def _render_variant(rows: list[dict], judged, judge: bool, perq: dict) -> list[s
         out.append("")
     conv = latest_setup([r for r in rows if r.get("dataset") == "topiocqa"])
     newest = latest_cleaner(conv)
-    conv = [r for r in conv if r["arm"] not in CLEAN_ARMS or r.get("cleaner") == newest]
+    conv = [r for r in conv if r.get("cleaner") == newest
+            or not (r["arm"] in CLEAN_ARMS or r["arm"].startswith("e3_"))]
     if conv:
         latest = {(r["embedder"], r["arm"]): r["metrics"]["ndcg@10"] for r in conv}
         embs = sorted({e for e, _ in latest})

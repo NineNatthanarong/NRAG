@@ -149,6 +149,17 @@ def test_the_history_table_pairs_only_rows_of_one_setup():
     assert "**Rule 5 verdict:** incomplete" in clean_bench.render_md(rows)
 
 
+def test_e3_rows_of_an_older_cleaner_are_left_out_of_the_report():
+    rows = [dict(r, cleaner=None if r["arm"] == "raw" else "NEW") for r in _conv(
+        "bm25", (("raw", 0.3), ("clean_nohist", 0.3), ("clean_hist", 0.35)))]
+    old = dict(rows[1], arm="e3_none", cleaner="OLD", n_queries=2,
+               metrics={"ndcg@10": 0.3, "mrr": 0.3, "recall@100": 0.5},
+               split={s: {"ndcg@10": 0.3, "mrr": 0.3, "recall@100": 0.5, "n": 1}
+                      for s in ("same", "switch")})
+    assert "### History arms" not in clean_bench.render_md(rows + [old])
+    assert "| bm25 | none |" in clean_bench.render_md(rows + [dict(old, cleaner="NEW")])
+
+
 def _overlapping_noise(q, level, lang, rng):  # light and medium share some noisy strings
     if level == "light" or (level == "medium" and len(q) % 2):
         return f"{q} thx"
