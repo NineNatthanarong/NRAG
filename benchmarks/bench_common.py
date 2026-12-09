@@ -39,7 +39,7 @@ MAX_CHARS = {m: 2000 for m in ("sentence-transformers/all-minilm-l6-v2",
                                "intfloat/multilingual-e5-large", "baai/bge-base-en-v1.5")}
 BATCH = 128
 MAX_RETRIES = 10
-RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}  # anything else: fail fast
+RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524}  # else fail fast
 COST_CAP_USD = 5.0
 # USD per 1M input tokens, OpenRouter list prices on 2026-12-10. The cap counts usage.cost;
 # these price a batch before it is sent, and a response that leaves cost out.

@@ -322,7 +322,7 @@ def test_dense_bench_runs_on_one_budget(tmp_path, fake, monkeypatch):
     assert fake.calls == 3      # te3's corpus and queries at $0.01 each; qwen's corpus crosses
 
 
-def test_over_long_inputs_are_cut_and_resent_not_fatal(tmp_path, fake):
+def test_over_long_inputs_are_cut_and_resent_not_fatal(tmp_path, fake, monkeypatch):
     """OpenRouter answers HTTP 400 for an input past a short-context model's limit (it does
     not truncate), so embed_all cuts the batch's longest texts and resends, as the model's
     own tokenizer would truncate, instead of killing the run."""
@@ -336,12 +336,9 @@ def test_over_long_inputs_are_cut_and_resent_not_fatal(tmp_path, fake):
         return Resp(200, {"data": [{"embedding": vec(t)} for t in json["input"]],
                           "usage": {"cost": 0.0001}})
 
-    fake.post = staticmethod(limited)
-    try:
-        out, _ = embed_all("baai/bge-base-en-v1.5", ["x" * 5000, "short"], key="k",
-                           cache=tmp_path, dataset="d", cost_cap=5.0, kind="c", batch=2)
-    finally:
-        del fake.post
+    monkeypatch.setattr(fake, "post", staticmethod(limited))
+    out, _ = embed_all("baai/bge-base-en-v1.5", ["x" * 5000, "short"], key="k",
+                       cache=tmp_path, dataset="d", cost_cap=5.0, kind="c", batch=2)
     assert out.shape[0] == 2
     assert all(len(t) <= 900 for t in sent[-1])
     assert sent[-1][1] == "short"  # short inputs are never cut
@@ -374,3 +371,10 @@ def test_topiocqa_topics_cover_every_dev_turn(tmp_path):
     f.write_text("\n".join(json.dumps(t) for t in turns))
     assert bench_common.load_topiocqa_topics(str(tmp_path)) == {
         "1_1": "Dunkirk", "1_2": "", "2_1": "Nolan", "2_2": "Nolan"}
+
+
+def test_cloudflare_origin_errors_are_retried(tmp_path, fake):
+    """A 520-524 is the provider's origin failing behind Cloudflare: transient (mE5 died on one)."""
+    fake.script = [Resp(520), Resp(522), Resp(524)]
+    mat, _ = run(tmp_path, ["a", "b"])
+    assert mat.tolist() == [vec("a"), vec("b")] and len(fake.sleeps) == 3
