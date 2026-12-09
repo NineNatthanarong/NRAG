@@ -32,6 +32,13 @@ PATHOLOGICAL = {
     "glued_kha": "คะ" * 25_000 + "x",
     "glued_mixed": "ครับค่ะจ้า" * 6_000 + "ๆ",
     "quoted_glued": '"a" ' * 12_000 + "ครับก" * 10_000,
+    # patterns the inputs above never reach
+    "about_words": "how do you say สวัสดีครับ in English อะไรครับ? thanks! " * 1_800,
+    "emoticons": "^_^ ^^ hello ^ " * 6_000,
+    "dear": "dear " + "sir " * 25_000,
+    "coordinated_particles": "ค่ะ กับ คะ หรือ ครับ and ค่ะ " * 2_500,
+    "thai_thanks": "ราคา ขอบคุณครับ " * 6_000,
+    "unclosed_far": ("**" + "word " * 59 + " ") * 335,  # each opener scans its full 300-char span
 }
 
 
