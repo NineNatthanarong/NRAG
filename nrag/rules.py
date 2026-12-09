@@ -637,16 +637,16 @@ def is_ack(text: str) -> bool:
 
 def _without_bare_filler(text: str) -> str:
     """The text without a leading Thai greeting or closing thanks that rule 3 kept for want of a
-    particle ("หวัดดี ...", "... ขอบคุณ"): rule 5 decides as if it were gone."""
+    particle ("หวัดดี ...", "... ขอบคุณ"): rule 5 decides as if it were gone. Not when it may be the
+    subject: in a question about words ("ภาษาจีนพูดว่า ขอบคุณ") or after กับ/หรือ/ว่า ("ขอบใจ หรือ ขอบคุณ")."""
+    if _about_words(text):
+        return text
     for g in lex.TH_GREETINGS:
         if text.startswith(g + " "):
             text = text[len(g) + 1:]
             break
-    end = text.rstrip(" .!")
-    for t in lex.TH_THANKS:
-        if end.endswith(" " + t):
-            return end[:-len(t) - 1]
-    return text
+    m = _TH_THANKS.search(text)
+    return text[:m.start()] if m else text
 
 
 def needs_history(text: str, *, opened: bool = False) -> bool:
