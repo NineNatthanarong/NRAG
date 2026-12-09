@@ -520,6 +520,10 @@ def test_conv_arms_score_later_turns_split_by_topic(conv, monkeypatch):
     md = clean_bench.RESULTS_MD.read_text(encoding="utf-8")
     assert "### History arms (E3" in md and "| bm25 | oracle |" in md
     assert "n = 3 (same topic 2, switch 1)" in md
+    row = next(ln for ln in md.splitlines() if ln.startswith("| bm25 | prev |")).split("|")
+    point = float(row[-2].split()[0])                          # nDCG@10 − none, paired CI
+    assert point == pytest.approx(e3["e3_prev"]["metrics"]["ndcg@10"]
+                                  - e3["e3_none"]["metrics"]["ndcg@10"], abs=1e-4)
 
 
 def test_conv_arms_never_re_embed_a_cached_arm(conv):

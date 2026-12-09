@@ -254,9 +254,10 @@ def render_md(rows: list[dict], judged=PLAN, doc=PLAIN, perq: dict | None = None
     return "\n".join(out)
 
 
-def _ci(cell: dict, perq: dict, a: str, b: str) -> str:
-    """Paired delta a - b over the queries, with its bootstrap 95% CI; "—" without scores."""
-    pa, pb = (perq.get(cell.get("pq", {}).get(arm)) for arm in (a, b))
+def _ci(perq: dict, a: str | None, b: str | None) -> str:
+    """Paired delta of two rows' per-query scores (sidecar ids ``a`` - ``b``) with its
+    bootstrap 95% CI; "—" when either row has none."""
+    pa, pb = perq.get(a), perq.get(b)
     if not (pa and pb):
         return "—"
     d, lo, hi = paired_ci(pa, pb)
@@ -274,14 +275,15 @@ def _render_variant(rows: list[dict], judged, judge: bool, perq: dict) -> list[s
                 "| noisy−raw (95% CI) | clean(noisy)−noisy (95% CI) |",
                 "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for c in cells:
-            gap = c["raw"] - c["noisy"]
+            gap, pq = c["raw"] - c["noisy"], c.get("pq", {})
             rec = ((c["clean_noisy"] - c["noisy"]) / gap
                    if "clean_noisy" in c and gap >= 0.01 else None)
             out.append(f"| {c['dataset']} | {c['embedder']} | {_fmt(c['raw'])} | "
                        f"{_fmt(c['noisy'])} | {_fmt(c.get('clean_noisy'))} | "
                        f"{_fmt(c.get('clean_raw'))} | {gap:+.4f} | "
                        f"{'—' if rec is None else f'{rec:.0%}'} | "
-                       f"{_ci(c, perq, 'noisy', 'raw')} | {_ci(c, perq, 'clean_noisy', 'noisy')} |")
+                       f"{_ci(perq, pq.get('noisy'), pq.get('raw'))} | "
+                       f"{_ci(perq, pq.get('clean_noisy'), pq.get('noisy'))} |")
         if level in NOISE_TYPES:  # each row's own share of queries whose text differs from raw
             changed = {r["dataset"]: r["changed"] for r in latest_setup(rows)
                        if r["arm"] == "noisy" and r["level"] == level and "changed" in r}
@@ -321,12 +323,13 @@ def _render_variant(rows: list[dict], judged, judge: bool, perq: dict) -> list[s
                 "Topic field equals the previous turn's, compared as is (UNANSWERABLE turns have "
                 "an empty Topic).", "",
                 "| embedder | arm | nDCG@10 | same | switch | MRR | same | switch "
-                "| R@100 | same | switch |", "|---|---|" + "---:|" * 9]
+                "| R@100 | same | switch | nDCG@10 − none (95% CI) |", "|---|---|" + "---:|" * 10]
         for e, a in sorted(e3, key=lambda k: (k[0], E3_ARMS.index(k[1]))):
-            r = e3[e, a]
+            r, none = e3[e, a], e3.get((e, "none"), {})
+            ci = _ci(perq, r.get("pq"), none.get("pq"))
             out.append(f"| {e} | {a} | " + " | ".join(
                 _fmt(x[m]) for m in ("ndcg@10", "mrr", "recall@100")
-                for x in (r["metrics"], r["split"]["same"], r["split"]["switch"])) + " |")
+                for x in (r["metrics"], r["split"]["same"], r["split"]["switch"])) + f" | {ci} |")
         out.append("")
     return out
 
