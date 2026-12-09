@@ -355,7 +355,30 @@ def _drop_particle(m: re.Match) -> str:
         return m.group()
     if s[a - 1:a] == " " and s[max(0, a - 12):a - 1].endswith(_NAMES_NEXT):
         return m.group()  # named, not used: "ผู้ชายพูด ค่ะ ได้ไหม", "ตอบว่า ครับ"
-    return ""
+    return m.group() if _same_word_compared(s, a, b) else ""
+
+
+def _same_word_compared(s: str, a: int, b: int) -> bool:
+    """The same word with another particle across กับ/หรือ: "ไหมคะ กับ ไหมค่ะ" compares spellings.
+    Only the same word: "ได้ไหมคะ หรือต้องสำรองจ่ายก่อน" is two questions."""
+    w = s.rfind(" ", 0, a) + 1
+    stem = s[w:a]
+    if not stem:
+        return False
+    after, head = s[b:b + 80].lstrip(), s[max(0, w - 80):w].rstrip()
+    for c in ("กับ", "หรือ", "vs"):
+        other = after[len(c):].lstrip() if after.startswith(c) else ""
+        if other.startswith(stem) and other[len(stem):].startswith(lex.TH_PARTICLES):
+            return True  # the first of the pair
+        if stem.startswith(c):  # "หรือไหมค่ะ": the coordinator glued to the second
+            word, left = stem[len(c):], head
+        elif head.endswith(c):
+            word, left = stem, head[:-len(c)].rstrip()
+        else:
+            continue
+        if word and left.endswith(tuple(word + p for p in lex.TH_PARTICLES)):
+            return True  # the second of the pair
+    return False
 
 
 # A question about the words themselves: its greetings, thanks and particles are the subject
