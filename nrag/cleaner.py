@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 
 from . import rules
 
-_HAS_WORD = re.compile(r"\w")
+_HAS_WORD = re.compile("[^\\Wๆ]")  # ๆ only repeats a word: alone ("ครับ ๆ" -> "ๆ") it is none
 _CARRY_CHARS = 200
 
 

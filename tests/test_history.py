@@ -157,6 +157,8 @@ def test_is_not_ack(text):
          "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
         ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ฮ่าๆๆ"],
          "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
+        ("แล้วผ่อนได้ไหมคะ", ["บัตรเครดิตมีค่าธรรมเนียมรายปีไหมคะ", "ครับ ๆ"],  # rule 3 leaves an orphan ๆ
+         "บัตรเครดิตมีค่าธรรมเนียมรายปีไหม แล้วผ่อนได้ไหม"),
         # ... but an ack that goes on to say something is that turn's content
         ("how much is it?", ["Do you have the Sony WH-1000XM5 headphones in black?", "yes, the black one"],
          "yes, the black one how much is it?"),

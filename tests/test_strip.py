@@ -98,6 +98,7 @@ def test_all_filler_not_empty():
     assert clean("🙏") == "🙏"
     assert clean("Hi!") == "Hi!"
     assert clean("Hi, I have a question:") == "Hi, I have a question:"
+    assert clean("ครับ ๆ") == "ครับ ๆ"  # ๆ only repeats the particle: not a word on its own
     # ... but filler that a rule keeps on purpose leaves words behind, so the result is partial
     assert clean("thanks 🙏") == "thanks"  # thanks is stripped only after sentence punctuation
     assert clean("ขอบคุณนะครับ") == "ขอบคุณนะ"  # Thai thanks only after whitespace; bare นะ stays
