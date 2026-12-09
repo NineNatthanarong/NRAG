@@ -188,6 +188,11 @@ def test_is_not_ack(text):
         ("แล้วสีดำล่ะ", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีค่ะ เจ้าหน้าที่ 555"], "iPhone 15 Pro ราคาเท่าไหร่ แล้วสีดำล่ะ"),
         ("and the black one?", ["How much is the iPhone 15 Pro?", "สวัสดีครับพี่ ขอบคุณครับ"],
          "How much is the iPhone 15 Pro? and the black one?"),
+        # a vocative that rule 3 keeps after a greeting does not hide a follow-up marker
+        ("สวัสดีครับพี่ แล้วสีดำล่ะ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"], "iPhone 15 Pro ราคาเท่าไหร่ พี่ แล้วสีดำล่ะ"),
+        ("สวัสดีครับพี่ แล้วส่งกี่วันคะ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"], "iPhone 15 Pro ราคาเท่าไหร่ พี่ แล้วส่งกี่วัน"),
+        ("สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม ทำไงดีคะ", ["iPhone 15 Pro ราคาเท่าไหร่คะ"],
+         "น้อง 3 เดือน ไม่ยอมกินนม ทำไงดี"),
         ("แล้วกินยาอะไรได้บ้าง", ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม ทำไงดีคะ"],
          "น้อง 3 เดือน ไม่ยอมกินนม ทำไงดี แล้วกินยาอะไรได้บ้าง"),  # ... but the baby is that turn's subject
         ("what about the pro plan?", ["How much is the basic plan?", "ok thanks"],

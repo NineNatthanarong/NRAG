@@ -637,16 +637,19 @@ def is_ack(text: str) -> bool:
     return (m is not None and not rest.strip()) or bool(_ACK_ONLY.match(rest))
 
 
-def _without_bare_filler(text: str) -> str:
+def _without_bare_filler(text: str, opened: bool) -> str:
     """The text without a leading Thai greeting or closing thanks that rule 3 kept for want of a
     particle ("หวัดดี ...", "... ขอบคุณ"): rule 5 decides as if it were gone. Not when it may be the
-    subject: in a question about words ("ภาษาจีนพูดว่า ขอบคุณ") or after กับ/หรือ/ว่า ("ขอบใจ หรือ ขอบคุณ")."""
+    subject: in a question about words ("ภาษาจีนพูดว่า ขอบคุณ") or after กับ/หรือ/ว่า ("ขอบใจ หรือ ขอบคุณ").
+    In an opened message, also without the vocative rule 3 keeps after the greeting ("สวัสดีครับพี่
+    แล้ว..."), so it hides no marker; there only markers count, so the shorter text changes nothing else."""
     if _about_words(text):
         return text
-    for g in lex.TH_GREETINGS:
-        if text.startswith(g + " "):
-            text = text[len(g) + 1:]
-            break
+    for words in (lex.TH_GREETINGS, lex.TH_VOCATIVES if opened else ()):
+        for w in words:
+            if text.startswith(w + " "):
+                text = text[len(w) + 1:]
+                break
     m = _TH_THANKS.search(text)
     return text[:m.start()] if m else text
 
@@ -668,7 +671,7 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
     pulls in the previous turn. Upgrade: measure per corpus (TopiOCQA arm of clean_bench).
     """
     if _THAI_CHAR.search(text):
-        text = _without_bare_filler(text)
+        text = _without_bare_filler(text, opened)
         size = len(_SPACES.sub("", text))
         if size > _LONG_THAI_CHARS:
             return False
