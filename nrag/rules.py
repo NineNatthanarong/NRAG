@@ -255,8 +255,11 @@ _TH_SOFT = f"(?:{_alt(w for w in lex.TH_SOFTENERS if w != 'นะ')}|นะ(?={_
 _TH_GREETING = re.compile(
     rf"^(?:(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART_LOOSE}(?:\s*{_TH_VOCATIVE}(?=\s|$))?|(?=\s|$))"
     rf"|{_TH_VOCATIVE}{_TH_PART_LOOSE}(?=\s|$))")
+# Thai has no spaces, so an opener needs a right edge: not before ได้ที่ ("where can I ask
+# further": สอบถามเพิ่มเติมได้ที่ไหน), and สอบถามเรื่อง not before นี้/นั้น/เดิม ("about this").
+_TH_PREAMBLE_EDGE = "(?!(?:เพิ่มเติม)?ได้ที่|(?<=เรื่อง)(?:นี้|นั้น|เดิม))"
 _TH_PREAMBLE = re.compile(
-    rf"^(?:(?:{_alt(lex.TH_PREAMBLES)}){_TH_SOFT}*{_TH_PART_LOOSE}?"
+    rf"^(?:(?:{_alt(lex.TH_PREAMBLES)}){_TH_PREAMBLE_EDGE}{_TH_SOFT}*{_TH_PART_LOOSE}?"
     rf"|(?:{_alt(lex.TH_PREAMBLES_SOFT)})"
     rf"(?:{_TH_SOFT}+{_TH_PART_LOOSE}?|{_TH_PART_LOOSE})(?=\s|$)"
     rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))")
