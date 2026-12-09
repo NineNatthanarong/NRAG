@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -137,6 +138,15 @@ def test_a_partial_conv_run_of_an_unjudged_model_does_not_break_the_report():
     rows += _conv(MISTRAL, full[:2])              # stopped before clean_hist (cap or Ctrl-C)
     md = clean_bench.render_md(rows)
     assert "**Rule 5 verdict:** `keep`" in md and MISTRAL in md   # reported, not judged
+
+
+def test_the_history_table_pairs_only_rows_of_one_setup():
+    full = (("raw", 0.3), ("clean_nohist", 0.3), ("clean_hist", 0.35))
+    rows = [dict(r, setup="s1") for e in ("te3-small", "qwen3-4b") for r in _conv(e, full)]
+    assert "**Rule 5 verdict:** `keep`" in clean_bench.render_md(rows)
+    # a config edit, then a --conv run stopped before clean_hist: never paired with s1's
+    rows += [dict(r, setup="s2") for e in ("te3-small", "qwen3-4b") for r in _conv(e, full[:2])]
+    assert "**Rule 5 verdict:** incomplete" in clean_bench.render_md(rows)
 
 
 def _overlapping_noise(q, level, lang, rng):  # light and medium share some noisy strings
@@ -330,3 +340,31 @@ def test_the_script_measures_this_checkout_s_nrag(tmp_path):
     out = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env,
                          capture_output=True, text=True, check=True).stdout
     assert Path(out.strip()).resolve().is_relative_to(bench_dir.parent / "nrag")
+
+
+def _edit_retriever(mp):
+    import lexical
+
+    mp.setattr(lexical, "K1", 0.05)
+    mp.setattr(lexical, "B", 1.0)
+
+
+@pytest.mark.parametrize("model, extra, edit", [
+    ("bm25", (), None),                                                   # no edit: still pairs
+    ("bm25", (), _edit_retriever),
+    (TE3, (), lambda mp: mp.setitem(clean_bench.PREFIXES, TE3, ("query: ", ""))),
+    ("bm25", (), lambda mp: mp.setattr(clean_bench, "load", lambda *a: (
+        dict(list(CORPUS.items())[:30]), QUERIES, QRELS))),               # loader sampling
+    ("bm25", ("--doc-noise", "heavy", "--judge-doc-variant"),             # doc_noiser edit
+     lambda mp: mp.setattr(clean_bench, "noise_doc", lambda ti, te, lvl, rng: f"{ti} {te} x")),
+])
+def test_rows_of_an_older_setup_are_never_paired(bench, monkeypatch, capsys, model, extra, edit):
+    monkeypatch.setattr(clean_bench, "DATASETS", ("scifact",))
+    run = ("--datasets", "scifact", "--models", model, "--levels", "medium", *extra)
+    bench("--phase", "2", *run)
+    judged = re.compile(r"Phase 2 verdict: (ship|fail)")
+    assert judged.search(capsys.readouterr().out)
+    if edit:
+        edit(monkeypatch)          # a config edit, then only the cheap phase 0 is re-run
+    bench("--phase", "0", *run)
+    assert bool(judged.search(capsys.readouterr().out)) == (edit is None)

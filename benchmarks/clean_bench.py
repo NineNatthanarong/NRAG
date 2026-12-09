@@ -49,6 +49,7 @@ from pathlib import Path
 # this checkout's nrag, never another one an editable install or site-packages would give
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import lexical
 from bench_common import (
     COST_CAP_USD,
     MODELS,
@@ -67,7 +68,14 @@ from bench_common import (
 )
 from doc_noiser import LEVELS as DOC_NOISE_LEVELS
 from doc_noiser import noise_doc
-from gates import CLEAN_ARMS, build_cells, conv_verdict, latest_cleaner, verdict_lines
+from gates import (
+    CLEAN_ARMS,
+    build_cells,
+    conv_verdict,
+    latest_cleaner,
+    latest_setup,
+    verdict_lines,
+)
 from lexical import LEXICAL, LexicalIndex
 from noiser import noise
 
@@ -117,6 +125,22 @@ def cleaner_fingerprint() -> str:
     for name in ("cleaner.py", "rules.py", "lexicon.py"):
         h.update((src / name).read_bytes())
     return h.hexdigest()[:12]
+
+
+def data_fingerprint(doc_ids, doc_texts, qids, queries, qrels) -> str:
+    """The corpus as indexed or embedded (after --doc-noise/--doc-proc) and the query set."""
+    return _sha([_sha(doc_ids), _sha(doc_texts), _sha(qids), _sha(queries),
+                 json.dumps(qrels, sort_keys=True)])
+
+
+def setup_fingerprint(data_fp: str, model: str) -> str:
+    """Everything a row's score depends on besides its arm's queries, the noise and the
+    cleaner: the data, the model, its prefixes, and a lexical retriever's code and
+    parameters. Stored on every row; gates.latest_setup pairs only rows of one setup."""
+    parts = [data_fp, model, *PREFIXES.get(model, ("", ""))]
+    if model in LEXICAL:
+        parts += [repr((lexical.K1, lexical.B)), Path(lexical.__file__).read_text("utf-8")]
+    return _sha(parts)
 
 
 def doc_text(doc: dict) -> str:
@@ -187,7 +211,7 @@ def _render_variant(rows: list[dict], judged, judge: bool) -> list[str]:
             out += ["", f"Verdicts judge: {', '.join(judged)}", "",
                     *verdict_lines(cells, expected_cells(judged))]
         out.append("")
-    conv = [r for r in rows if r.get("dataset") == "topiocqa"]
+    conv = latest_setup([r for r in rows if r.get("dataset") == "topiocqa"])
     newest = latest_cleaner(conv)
     conv = [r for r in conv if r["arm"] not in CLEAN_ARMS or r.get("cleaner") == newest]
     if conv:
@@ -352,10 +376,11 @@ def main() -> int:
             arms += [("clean_noisy", level, [cleaner(t) for t in texts])
                      for arm, level, texts in list(arms) if arm == "noisy"]
             arms.append(("clean_raw", None, [cleaner(queries[q]) for q in qids]))
+        doc_texts = corpus_texts(corpus, doc_ids, dataset, args.doc_noise, proc)
         jobs.append({"dataset": dataset, "lang": lang, "doc_ids": doc_ids,
-                     "doc_texts": corpus_texts(corpus, doc_ids, dataset, args.doc_noise, proc),
-                     "qids": qids, "qrels": qrels, "limited": bool(limit_tag),
-                     "noise_fp": noise_fp,
+                     "doc_texts": doc_texts, "qids": qids, "qrels": qrels,
+                     "limited": bool(limit_tag), "noise_fp": noise_fp,
+                     "data_fp": data_fingerprint(doc_ids, doc_texts, qids, arms[0][2], qrels),
                      "arms": [(arm, level, texts, f"q_{arm}{'_' + level if level else ''}"
                                                   f"{limit_tag}") for arm, level, texts in arms]})
 
@@ -366,10 +391,14 @@ def main() -> int:
         conv_arms = [("raw", [turns[q][0] for q in qids]),
                      ("clean_nohist", [cleaner(turns[q][0]) for q in qids]),
                      ("clean_hist", [cleaner(turns[q][0], history=turns[q][1]) for q in qids])]
+        doc_texts = corpus_texts(corpus, doc_ids, "topiocqa", args.doc_noise, proc)
+        conv_qrels = {q: qrels[q] for q in qids}
+        turn_texts = [json.dumps(turns[q], ensure_ascii=False) for q in qids]  # with history
         jobs.append({"dataset": "topiocqa", "lang": "en", "doc_ids": doc_ids,
-                     "doc_texts": corpus_texts(corpus, doc_ids, "topiocqa", args.doc_noise, proc),
-                     "qids": qids, "qrels": {q: qrels[q] for q in qids},
+                     "doc_texts": doc_texts, "qids": qids, "qrels": conv_qrels,
                      "limited": bool(args.limit_queries), "noise_fp": {},
+                     "data_fp": data_fingerprint(doc_ids, doc_texts, qids, turn_texts,
+                                                 conv_qrels),
                      "arms": [(arm, None, texts, f"q_{arm}_n{len(qids)}")
                               for arm, texts in conv_arms]})
 
@@ -396,13 +425,14 @@ def main() -> int:
         # text -> vector per level, each seeded with the raw arm's: identical strings share a
         # vector within a level, and a level's cache never depends on which others ran
         by_level: dict = {}
+        setup = setup_fingerprint(job["data_fp"], model)
         for arm, level, texts, kind in job["arms"]:
             known = by_level.setdefault(level, dict(by_level.get(None, {})))
             emit({"phase": args.phase, "dataset": job["dataset"], "lang": job["lang"],
                   "embedder": names.get(model, model), "model": model, "level": level,
                   "arm": arm, "n_queries": len(job["qids"]), "n_docs": len(job["doc_ids"]),
                   "limited": job["limited"], "metrics": score(texts, known, kind),
-                  "date": today}, job["noise_fp"])
+                  "setup": setup, "date": today}, job["noise_fp"])
 
     # limited smoke runs never feed the report or the gates
     rows = [r for r in read_rows() if not r.get("limited")]

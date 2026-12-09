@@ -62,14 +62,24 @@ def latest_cleaner(rows: list[dict]) -> str | None:
     return next((r.get("cleaner") for r in reversed(rows) if r["arm"] in CLEAN_ARMS), None)
 
 
+def latest_setup(rows: list[dict]) -> list[dict]:
+    """The rows of each (dataset, embedder)'s newest setup (``row["setup"]``: the corpus as
+    indexed, the query set, the model, its prefixes, a lexical retriever's code and
+    parameters), so a re-run after a config edit never pairs with rows of the old config."""
+    newest = {(r["dataset"], r["embedder"]): r.get("setup") for r in rows}
+    return [r for r in rows if r.get("setup") == newest[r["dataset"], r["embedder"]]]
+
+
 def build_cells(rows: list[dict], level: str) -> list[dict]:
     """Latest nDCG@10 per (dataset, embedder, arm) at ``level`` -> gate cells.
 
-    Clean arms count only when the newest cleaner produced them (``row["cleaner"]``), so a
-    verdict never mixes scores from two versions of the rules. clean(noisy) counts only when
-    it cleaned the very noise of the cell's latest noisy row (``row["noiser"]``, a sha of the
-    noisy queries), so a re-run after a noiser edit never pairs new noise with old cleaning.
+    Only rows of the cell's newest setup count (``latest_setup``). Clean arms count only
+    when the newest cleaner produced them (``row["cleaner"]``), so a verdict never mixes
+    scores from two versions of the rules. clean(noisy) counts only when it cleaned the
+    very noise of the cell's latest noisy row (``row["noiser"]``, a sha of the noisy
+    queries), so a re-run after a noiser edit never pairs new noise with old cleaning.
     """
+    rows = latest_setup(rows)
     newest = latest_cleaner(rows)
     noise_of = {(r["dataset"], r["embedder"]): r.get("noiser") for r in rows
                 if r["arm"] == "noisy" and r.get("level") == level}

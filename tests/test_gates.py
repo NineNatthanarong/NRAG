@@ -156,3 +156,14 @@ def test_cells_outside_the_judged_models_are_not_judged():
     rows += [_row("scifact", a, v, embedder=e, cleaner="A") for _, e in sorted(plan)
              for a, v in (("clean_noisy", 0.695), ("clean_raw", 0.70))]
     assert verdict_lines(build_cells(rows, "medium"), plan)[1] == "**Phase 2 verdict:** `ship`"
+
+
+def test_rows_of_an_older_setup_are_never_paired():
+    old = [dict(r, setup="s1") for d in ("scifact", "fiqa") for r in _phase2(d, "n1", 0.66)]
+    assert verdict_lines(build_cells(old, "medium"), EXPECTED)[1] == "**Phase 2 verdict:** `ship`"
+    # K1, a prefix or the corpus sample changes; only phase 0 is re-run, on the same noise
+    new = [dict(r, setup="s2") for d in ("scifact", "fiqa")
+           for r in (_row(d, "raw", 0.65), _row(d, "noisy", 0.6, noiser="n1"))]
+    cells = build_cells(old + new, "medium")
+    assert {(c["raw"], "clean_noisy" in c, "clean_raw" in c) for c in cells} == {(0.65, False, False)}
+    assert verdict_lines(cells, EXPECTED) == ["**Phase 0 verdict:** `continue`"]   # no phase 2
