@@ -94,7 +94,9 @@ def build_cells(rows: list[dict], level: str) -> list[dict]:
 
 def verdict_lines(cells: list[dict], expected: set[tuple[str, str]]) -> list[str]:
     """Markdown verdict lines. Says "incomplete" instead of judging while an expected
-    (dataset, embedder) cell, or in Phase 2 a cell's clean arms, is missing."""
+    (dataset, embedder) cell, or in Phase 2 a cell's clean arms, is missing. Only expected
+    cells are judged: other embedders' rows are reported elsewhere, never judged."""
+    cells = [c for c in cells if (c["dataset"], c["embedder"]) in expected]
     have = {(c["dataset"], c["embedder"]) for c in cells}
     gone = sorted(f"{d}/{e}" for d, e in expected - have)
     if gone:

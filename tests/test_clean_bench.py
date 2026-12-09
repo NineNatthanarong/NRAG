@@ -109,3 +109,30 @@ def test_rows_carry_the_noise_and_cleaner_they_came_from(bench, monkeypatch, cap
     bench("--phase", "0")
     out = capsys.readouterr().out
     assert "Phase 2 verdict: incomplete" in out
+
+
+MISTRAL = "mistralai/mistral-embed-2312"
+
+
+def test_the_verdict_judges_the_models_of_the_run(bench, capsys):
+    bench("--phase", "0", "--datasets", "scifact", "--models", MISTRAL)
+    out = capsys.readouterr().out
+    assert f"missing fiqa/{MISTRAL}" in out and "te3-small" not in out
+    bench("--phase", "0", "--datasets", "scifact", "--models", TE3,
+          "--verdict-models", TE3, "qwen/qwen3-embedding-4b")
+    out = capsys.readouterr().out
+    assert "scifact/qwen3-4b" in out and MISTRAL not in out
+
+
+def _conv(e, arms):
+    return [{"dataset": "topiocqa", "embedder": e, "lang": "en", "arm": a, "level": None,
+             "cleaner": None if a == "raw" else "A", "metrics": {"ndcg@10": v}}
+            for a, v in arms]
+
+
+def test_a_partial_conv_run_of_an_unjudged_model_does_not_break_the_report():
+    full = (("raw", 0.3), ("clean_nohist", 0.3), ("clean_hist", 0.35))
+    rows = _conv("te3-small", full) + _conv("qwen3-4b", full)
+    rows += _conv(MISTRAL, full[:2])              # stopped before clean_hist (cap or Ctrl-C)
+    md = clean_bench.render_md(rows)
+    assert "**Rule 5 verdict:** `keep`" in md and MISTRAL in md   # reported, not judged

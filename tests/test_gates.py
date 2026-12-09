@@ -144,3 +144,15 @@ def test_the_latest_rows_from_one_noise_are_paired():
     cells = build_cells(rows, "medium")
     assert {c["clean_noisy"] for c in cells} == {0.66}
     assert verdict_lines(cells, EXPECTED)[1] == "**Phase 2 verdict:** `ship`"
+
+
+def test_cells_outside_the_judged_models_are_not_judged():
+    plan = {("scifact", "te3-small"), ("scifact", "qwen3-4b")}
+    x = "mistralai/mistral-embed-2312"            # tried once with --models: rows stay forever
+    rows = [_row("scifact", a, v, embedder=e) for _, e in sorted(plan)
+            for a, v in (("raw", 0.70), ("noisy", 0.695))]
+    rows += [_row("scifact", "raw", 0.70, embedder=x), _row("scifact", "noisy", 0.60, embedder=x)]
+    assert verdict_lines(build_cells(rows, "medium"), plan) == ["**Phase 0 verdict:** `pivot`"]
+    rows += [_row("scifact", a, v, embedder=e, cleaner="A") for _, e in sorted(plan)
+             for a, v in (("clean_noisy", 0.695), ("clean_raw", 0.70))]
+    assert verdict_lines(build_cells(rows, "medium"), plan)[1] == "**Phase 2 verdict:** `ship`"
