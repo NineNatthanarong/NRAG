@@ -31,6 +31,7 @@ from pathlib import Path
 from bench_common import (
     COST_CAP_USD,
     MODELS,
+    _sha,
     dense_run,
     embed_all,
     embed_texts,
@@ -179,10 +180,13 @@ def main() -> int:
     today = time.strftime("%Y-%m-%d")
     spent = 0.0
     new_rows: list[dict] = []
+    noise_fp: dict = {}  # level -> sha of this dataset's noisy queries, set per dataset below
 
     def emit(row: dict) -> None:
         if row["arm"] in CLEAN_ARMS:
             row["cleaner"] = fingerprint
+        if row["level"]:  # noisy and clean(noisy): which noise they measured (gates.build_cells)
+            row["noiser"] = noise_fp[row["level"]]
         new_rows.append(row)
         with RESULTS_JSONL.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -202,6 +206,7 @@ def main() -> int:
             arms.append(("noisy", level, [noise(queries[q], level, lang,
                                                 random.Random(f"{dataset}:{q}:{level}"))
                                           for q in qids]))
+        noise_fp = {level: _sha(texts) for arm, level, texts in arms if arm == "noisy"}
         if cleaner is not None:
             arms += [("clean_noisy", level, [cleaner(t) for t in texts])
                      for arm, level, texts in list(arms) if arm == "noisy"]

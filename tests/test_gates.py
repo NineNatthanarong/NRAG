@@ -73,12 +73,14 @@ def test_build_cells_pairs_arms_per_dataset_and_embedder():
                       "noisy": 0.6, "clean_noisy": 0.66, "clean_raw": 0.699}]
 
 
-def _row(dataset, arm, v, level="medium", embedder="te3-small", cleaner=None):
+def _row(dataset, arm, v, level="medium", embedder="te3-small", cleaner=None, noiser=None):
     r = {"phase": 2, "dataset": dataset, "lang": "en", "embedder": embedder,
          "level": level if arm in ("noisy", "clean_noisy") else None, "arm": arm,
          "metrics": {"ndcg@10": v}}
     if cleaner:
         r["cleaner"] = cleaner
+    if noiser:
+        r["noiser"] = noiser
     return r
 
 
@@ -116,3 +118,29 @@ def test_verdict_lines_complete():
             for a, v in (("raw", 0.7), ("noisy", 0.6), ("clean_noisy", 0.66), ("clean_raw", 0.7))]
     lines = verdict_lines(build_cells(rows, "medium"), EXPECTED)
     assert lines == ["**Phase 0 verdict:** `continue`", "**Phase 2 verdict:** `ship`"]
+
+
+def _phase2(d, noiser, clean_noisy=0.63):
+    return [_row(d, "raw", 0.7), _row(d, "noisy", 0.6, noiser=noiser),
+            _row(d, "clean_noisy", clean_noisy, cleaner="A", noiser=noiser),
+            _row(d, "clean_raw", 0.7, cleaner="A")]
+
+
+def test_new_noise_is_never_paired_with_clean_arms_of_the_old_noise():
+    rows = [r for d in ("scifact", "fiqa") for r in _phase2(d, "n1")]   # recovers 30%: fail
+    assert verdict_lines(build_cells(rows, "medium"), EXPECTED)[1] == "**Phase 2 verdict:** `fail`"
+    # the noiser is edited and only phase 0 is re-run: new raw and noisy rows, no clean arms
+    rows += [r for d in ("scifact", "fiqa") for r in (_row(d, "raw", 0.7),
+                                                     _row(d, "noisy", 0.55, noiser="n2"))]
+    cells = build_cells(rows, "medium")
+    assert all("clean_noisy" not in c for c in cells)
+    lines = verdict_lines(cells, EXPECTED)
+    assert "incomplete" in lines[1] and "ship" not in lines[1]
+
+
+def test_the_latest_rows_from_one_noise_are_paired():
+    rows = [r for d in ("scifact", "fiqa") for r in _phase2(d, "n1")]
+    rows += [r for d in ("scifact", "fiqa") for r in _phase2(d, "n2", clean_noisy=0.66)]
+    cells = build_cells(rows, "medium")
+    assert {c["clean_noisy"] for c in cells} == {0.66}
+    assert verdict_lines(cells, EXPECTED)[1] == "**Phase 2 verdict:** `ship`"

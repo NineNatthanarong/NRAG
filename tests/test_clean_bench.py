@@ -90,3 +90,22 @@ def test_the_cap_is_one_budget_for_the_whole_run(bench, monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="cost cap"):
         clean_bench.main()
     assert len(Fake.sent) == 3
+
+
+def test_rows_carry_the_noise_and_cleaner_they_came_from(bench, monkeypatch, capsys):
+    bench("--phase", "2")
+    rows = bench.rows()
+    for r in rows:
+        assert ("noiser" in r) == (r["level"] is not None)
+        assert ("cleaner" in r) == r["arm"].startswith("clean")
+    noisy = {(r["dataset"], r["embedder"], r["level"]): r["noiser"]
+             for r in rows if r["arm"] == "noisy"}
+    assert all(r["noiser"] == noisy[r["dataset"], r["embedder"], r["level"]]
+               for r in rows if r["arm"] == "clean_noisy")
+    assert "Phase 2 verdict: incomplete" not in capsys.readouterr().out
+
+    # noiser.py is edited, then only the cheap phase 0 is re-run
+    monkeypatch.setattr(clean_bench, "noise", lambda q, level, lang, rng: f"hey {q} pls")
+    bench("--phase", "0")
+    out = capsys.readouterr().out
+    assert "Phase 2 verdict: incomplete" in out

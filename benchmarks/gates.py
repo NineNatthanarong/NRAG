@@ -66,13 +66,19 @@ def build_cells(rows: list[dict], level: str) -> list[dict]:
     """Latest nDCG@10 per (dataset, embedder, arm) at ``level`` -> gate cells.
 
     Clean arms count only when the newest cleaner produced them (``row["cleaner"]``), so a
-    verdict never mixes scores from two versions of the rules.
+    verdict never mixes scores from two versions of the rules. clean(noisy) counts only when
+    it cleaned the very noise of the cell's latest noisy row (``row["noiser"]``, a sha of the
+    noisy queries), so a re-run after a noiser edit never pairs new noise with old cleaning.
     """
     newest = latest_cleaner(rows)
+    noise_of = {(r["dataset"], r["embedder"]): r.get("noiser") for r in rows
+                if r["arm"] == "noisy" and r.get("level") == level}
     acc: dict[tuple[str, str], dict] = {}
     for r in rows:
         arm = r["arm"]
         if arm in CLEAN_ARMS and r.get("cleaner") != newest:
+            continue
+        if arm == "clean_noisy" and r.get("noiser") != noise_of.get((r["dataset"], r["embedder"])):
             continue
         if arm in ARMS_BY_LEVEL and r.get("level") != level:
             continue
@@ -98,7 +104,7 @@ def verdict_lines(cells: list[dict], expected: set[tuple[str, str]]) -> list[str
         bare = sorted(_name(c) for c in cells if not ("clean_noisy" in c and "clean_raw" in c))
         if bare:
             lines.append("**Phase 2 verdict:** incomplete, no clean arms from the newest cleaner "
-                         f"for {', '.join(bare)}")
+                         f"on the latest noise for {', '.join(bare)}")
         else:
             verdict, reasons = phase2_verdict(cells)
             lines.append(f"**Phase 2 verdict:** `{verdict}`")
