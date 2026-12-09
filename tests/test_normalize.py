@@ -130,3 +130,20 @@ def test_normalize_pitfalls(raw, expected):
 )
 def test_normalize_dashes_and_line_breaks(raw, expected):
     assert normalize(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("it is so slowwww.", "it is so sloww."),          # sentence punctuation is not an ID marker
+        ("pleaseeee…", "pleasee..."),
+        ("(helppppp)", "(helpp)"),
+        ("questionnnn: how?", "questionn: how?"),
+        ("build abcccc1.", "build abcccc1."),               # still an ID inside the punctuation
+        ("set x_yyyy.", "set x_yyyy."),
+        ("meet at 10:30.", "meet at 10:30."),
+        ("color #ffffff.", "color #ffffff."),
+    ],
+)
+def test_edge_punctuation_does_not_protect_a_word(raw, expected):
+    assert normalize(raw) == expected

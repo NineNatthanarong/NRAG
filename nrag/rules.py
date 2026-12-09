@@ -50,7 +50,8 @@ _ANY_RUN = re.compile("([a-z\u0e01-\u0e2e])\\1\\1\\1|([\u0e30\u0e32\u0e33\u0e40-
 # A token with any of these is an ID, URL, path, email, time, hex colour or identifier:
 # no Latin collapse. URL-ish tokens get no collapse at all.
 _PROTECTED_TOKEN = re.compile(r"[0-9./@_:#]")
-_URLISH = re.compile(r"://|www\.|@")
+_URLISH = re.compile(r"://|\bwww\.|@")  # \b: "slowwww." is not a URL
+_EDGE_PUNCT = ".,;:!?\"'()[]"
 _TOKEN = re.compile(r"\S+")
 _SPACES = re.compile(r"\s+")
 
@@ -68,8 +69,10 @@ def _collapse_token(m: re.Match) -> str:
         return tok
     tok = _THAI_VOWEL_RUN.sub(r"\1", tok)
     tok = _THAI_CONS_RUN.sub(_thai_run, tok)
-    # Short tokens (hmmm, aaaa) are kept: their runs are usually real.
-    if len(tok) > 4 and not _PROTECTED_TOKEN.search(tok):
+    # Short tokens (hmmm, aaaa) are kept: their runs are usually real. Both checks look
+    # inside sentence punctuation, so "slowwww." is a word, not an ID.
+    core = tok.strip(_EDGE_PUNCT)
+    if len(core) > 4 and not _PROTECTED_TOKEN.search(core):
         tok = _LATIN_RUN.sub(r"\1\1", tok)
     return tok
 
