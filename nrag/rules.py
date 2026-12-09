@@ -43,9 +43,20 @@ def _collapse_token(m: re.Match) -> str:
     return tok
 
 
+# Superscripts and subscripts keep their form: NFKC would turn 10⁶ into 106 and 2³ into 23.
+_SUPSUB = re.compile("([\u00b2\u00b3\u00b9\u2070-\u209f]+)")
+
+
+def _nfkc(text: str) -> str:
+    if not _SUPSUB.search(text):
+        return unicodedata.normalize("NFKC", text)
+    parts = _SUPSUB.split(text)  # odd indices are the protected runs
+    return "".join(p if i % 2 else unicodedata.normalize("NFKC", p) for i, p in enumerate(parts))
+
+
 def normalize(text: str) -> str:
     """Rule 1: Unicode/Thai normalization, elongation collapse and whitespace cleanup."""
-    s = unicodedata.normalize("NFKC", text)
+    s = _nfkc(text)
     s = _INVISIBLE.sub("", s)
     s = s.translate(_THAI_DIGITS)
     s = _DUP_THAI_MARK.sub(r"\1", s)
@@ -58,12 +69,10 @@ def normalize(text: str) -> str:
 # ---------------------------------------------------------------- rule 2: strip markup
 
 _HTML_TAG = re.compile(
-    r"</?(?:a|abbr|b|blockquote|br|code|del|div|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p"
-    r"|pre|q|s|small|span|strong|sub|sup|table|tbody|td|th|thead|tr|u|ul)(?:\s[^<>]*)?/?>",
+    r"<(/?)(a|abbr|b|blockquote|br|code|del|div|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p"
+    r"|pre|q|s|small|span|strong|sub|sup|table|tbody|td|th|thead|tr|u|ul)(?:\s[^<>]*?)?(/?)>",
     re.IGNORECASE,
 )
-# **x** and ~~x~~, not 2**10. The span may not contain * or ~, so each opener scans only
-# to the next marker: linear time even on "**a **a **a ..." with no valid closer.
 _EMPHASIS = re.compile(r"(\*\*|~~)(?=[^\s*~])([^*~]{1,300}?)(?<=[^\s*~])\1")
 _HEADING = re.compile(r"(?:^|(?<=\s))#{1,6}(?=\s)")         # "# Title", not C# or #tag
 _EMOJI = re.compile(
@@ -72,12 +81,27 @@ _EMOJI = re.compile(
 )
 
 
+def _strip_html(text: str) -> str:
+    """Drop tags only when the message is markup: an open/close pair or a self-closing tag.
+
+    "what does <br> do" and "<div> vs <span>" name tags; they are the question, not noise.
+    """
+    tags = list(_HTML_TAG.finditer(text))
+    if not tags:
+        return text
+    opened = {m.group(2).lower() for m in tags if not m.group(1)}
+    closed = {m.group(2).lower() for m in tags if m.group(1)}
+    if opened & closed or any(m.group(3) for m in tags):
+        return _HTML_TAG.sub(" ", text)
+    return text
+
+
 def strip_markup(text: str) -> str:
     """Rule 2: drop emoji, HTML tags, **bold**/~~strike~~ markers, backticks, # headings.
 
     URLs, underscores and the text inside backticks are kept.
     """
-    s = _HTML_TAG.sub(" ", text)
+    s = _strip_html(text)
     s = _EMPHASIS.sub(r"\2", s)
     s = s.replace("`", "")
     s = _HEADING.sub(" ", s)

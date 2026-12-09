@@ -24,6 +24,7 @@ from nrag.rules import normalize
         ("น\u0e4d้า", "น้ำ"),   # split sara am with the tone mark inside
         ("ก่่", "ก่"),           # duplicated tone mark
         ("a   b\n\tc", "a b c"),
+        ("\uff58\u00b2", "x\u00b2"),   # fullwidth x normalized, superscript kept
     ],
 )
 def test_normalize(raw, expected):
@@ -43,6 +44,10 @@ def test_normalize(raw, expected):
         "path/to/fileeee",
         "snake_case_nameee",
         "10:00 meeting",
+        "10\u2076 cells",     # 10^6: NFKC would turn it into 106
+        "2\u00b3 = 8",
+        "H\u2082O",
+        "x\u00b2 + y\u00b2",
     ],
 )
 def test_normalize_leaves_alone(text):

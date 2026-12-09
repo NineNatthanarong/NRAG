@@ -16,6 +16,7 @@ from nrag.rules import strip_filler, strip_markup
         ("ราคา 😅🙏", "ราคา"),
         ("great👍thanks", "great thanks"),
         ("<br/>hello<br />world", "hello world"),
+        ("<p>Hello <b>team</b></p>", "Hello team"),
     ],
 )
 def test_strip_markup(raw, expected):
@@ -35,6 +36,10 @@ def test_strip_markup(raw, expected):
         "vector<int> error",
         "Map<A, B> type",
         "price © 2024 ®",
+        "what does <br> do",          # tag names asked about, not markup
+        "<div> vs <span>",
+        "how to center a <div>",
+        "how do I close </div> properly",
     ],
 )
 def test_strip_markup_leaves_alone(text):
