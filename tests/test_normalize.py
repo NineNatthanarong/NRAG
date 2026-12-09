@@ -94,6 +94,8 @@ def test_normalize_more(raw, expected):
         "ซื้อถ่านaaa 4 ก้อน",
         "ขอไซส์ xxxl, xxl ค่ะ",
         "aaa-battery ราคา",
+        "xxxxl hoodie in stock?",          # a run that starts the token is a size or a code, not a stretch
+        "is ffffff the same as fff in css",
         "ㅋㅋㅠㅠ",          # Korean jamo laughter: NFKC would turn it into conjoining jamo
     ],
 )

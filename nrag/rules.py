@@ -78,10 +78,11 @@ def _collapse_token(m: re.Match) -> str:
         return tok
     tok = _THAI_VOWEL_RUN.sub(r"\1", tok)
     tok = _THAI_CONS_RUN.sub(_thai_run, tok)
-    # Short tokens (hmmm, aaaa) are kept: their runs are usually real. Both checks look
-    # inside sentence punctuation, so "slowwww." is a word, not an ID.
+    # Short tokens (hmmm, aaaa) are kept: their runs are usually real, and so is a token that
+    # starts with its run (xxxxl, ffffff). The checks look inside sentence punctuation, so
+    # "slowwww." is a word, not an ID.
     core = tok.strip(_EDGE_PUNCT)
-    if len(core) > 4 and not _PROTECTED_TOKEN.search(core):
+    if len(core) > 4 and core[0] != core[1] and not _PROTECTED_TOKEN.search(core):
         tok = _LATIN_RUN.sub(r"\1\1", tok)
     return tok
 
