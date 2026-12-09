@@ -197,6 +197,18 @@ def test_a_title_key_survives_in_the_carried_turn():
     assert out == "Hello I Love You (song by The Doors) lyrics what about the bass line?"
 
 
+@pytest.mark.parametrize("glossary,turn", [
+    ({"HMM": "hidden Markov model"}, "HMM"),
+    ({"Sure Thing": "Duke Ellington album"}, "Sure Thing"),
+    ({"Gotcha": "1985 film"}, "Gotcha"),
+    ({"ตกลง": "ข้อตกลงการค้า"}, "ตกลง"),
+])
+def test_a_glossary_term_turn_is_not_an_ack(glossary, turn):
+    """A turn that is only a listed term ("HMM") says something, though it reads like "hmm"."""
+    out = Cleaner(glossary)("python library?", history=["How do I reset my router password?", turn])
+    assert out == f"{turn} ({glossary[turn]}) python library?"
+
+
 def test_noiser_overlap_under_half():
     """At most half of the benchmark's noise templates may be ones clean() removes entirely.
 
