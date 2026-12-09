@@ -475,6 +475,10 @@ def test_heldout_misses(text, expected):
         ("ส่งกี่วัน? Thanks ค่ะ", "ส่งกี่วัน?"),
         ("เพลง thank you ของ Dido", "เพลง thank you ของ Dido"),
         ("ขอเพลง thank you ค่ะ", "ขอเพลง thank you"),  # not after a closed clause: may be the title
+        # after a Thai particle a capital is typed on purpose: a title, a name or the word asked about
+        ("เปิดเพลงค่ะ Thank You", "เปิดเพลง Thank You"),
+        ("ร้านชื่ออะไรคะ Cheers", "ร้านชื่ออะไร Cheers"),
+        ("ลงท้ายอีเมลยังไงดีคะ Best regards", "ลงท้ายอีเมลยังไงดี Best regards"),
         ("ราคาเท่าไหร่? ขอบคุณมากๆ", "ราคาเท่าไหร่?"),
         ("Translate to Thai: I received your package. Thank you.",
          "Translate to Thai: I received your package. Thank you."),

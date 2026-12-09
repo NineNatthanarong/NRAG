@@ -318,7 +318,10 @@ def _closing_thanks(m: re.Match) -> str:
 def _no_en_thanks_th(s: str) -> str:
     # searched from near the end only: the pattern is tried at every space (IGNORECASE: slow to rule out)
     m = _EN_THANKS_TH.search(s, max(0, len(s) - 60))
-    return s[:m.start()] if m and s.endswith(_CLOSED, 0, m.start()) else s
+    if not m or not s.endswith(_CLOSED, 0, m.start()):
+        return s
+    # after a Thai particle (not ? or !) a capital is typed on purpose: "เปิดเพลงค่ะ Thank You" names a song
+    return s if s[m.start() + 1].isupper() and not s.endswith(("?", "!"), 0, m.start()) else s[:m.start()]
 
 
 # A name-particle (จ๊ะ) right after these is the name: "เพลงใหม่ของจ๊ะ", "ลูกชื่อจ๊ะ".
