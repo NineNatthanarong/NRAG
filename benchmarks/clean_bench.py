@@ -160,6 +160,12 @@ def setup_fingerprint(data_fp: str, model: str) -> str:
     return _sha(parts)
 
 
+def noisy_texts(dataset: str, lang: str, queries: dict, qids: list[str], level: str) -> list:
+    """The noisy arm at a noise ``level`` or of one noise type, seeded per query."""
+    one = noise_one if level in NOISE_TYPES else noise
+    return [one(queries[q], level, lang, random.Random(f"{dataset}:{q}:{level}")) for q in qids]
+
+
 def doc_text(doc: dict) -> str:
     return f"{doc.get('title', '')} {doc.get('text', '')}".strip()
 
@@ -442,14 +448,9 @@ def main() -> int:
         # Order matters for the text-keyed reuse in embed_texts: raw and noisy arms first, so
         # their cached matrices are identical in Phase 0 and Phase 2.
         arms: list[tuple[str, str | None, list[str]]] = [("raw", None, [queries[q] for q in qids])]
-        for level in args.levels:
-            arms.append(("noisy", level, [noise(queries[q], level, lang,
-                                                random.Random(f"{dataset}:{q}:{level}"))
-                                          for q in qids]))
-        for kind in args.noise_types:  # after the levels: new arms never reorder cached ones
-            arms.append(("noisy", kind, [noise_one(queries[q], kind, lang,
-                                                   random.Random(f"{dataset}:{q}:{kind}"))
-                                         for q in qids]))
+        # types after the levels: new arms never reorder cached ones
+        arms += [("noisy", level, noisy_texts(dataset, lang, queries, qids, level))
+                 for level in (*args.levels, *args.noise_types)]
         noise_fp = {level: _sha(texts) for arm, level, texts in arms if arm == "noisy"}
         if cleaner is not None:
             arms += [("clean_noisy", level, [cleaner(t) for t in texts])
