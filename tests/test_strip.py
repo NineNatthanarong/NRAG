@@ -319,3 +319,18 @@ def test_heldout_misses(text, expected):
 )
 def test_fuzz_batch_4(text, expected):
     assert clean(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("เคลมตรงได้ไหมคะ หรือต้องสำรองจ่ายก่อน", "เคลมตรงได้ไหม หรือต้องสำรองจ่ายก่อน"),  # clause "or"
+        ("ขอบคุณภาษาเกาหลีพูดว่าอะไรคะ", "ขอบคุณภาษาเกาหลีพูดว่าอะไร"),
+        ("git push ขึ้น ! [rejected] main -> main (fetch first) แปลว่าอะไรครับ",
+         "git push ขึ้น ! [rejected] main -> main (fetch first) แปลว่าอะไร"),
+        ("how do you say 'thank you' in Thai? thanks!", "how do you say 'thank you' in Thai?"),
+        ("ผู้หญิงต้องพูดว่า ค่ะ หรือ คะ", "ผู้หญิงต้องพูดว่า ค่ะ หรือ คะ"),
+    ],
+)
+def test_language_questions_still_lose_their_closing_filler(text, expected):
+    assert clean(text) == expected

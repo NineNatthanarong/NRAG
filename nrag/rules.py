@@ -285,15 +285,16 @@ _MENTION_CHAR = re.compile("[\"'`\u201c\u2018]")
 _CODE_TICKS = re.compile(r"`+([^`]*)`+")  # a lone backtick is the subject ("escape a ` in md")
 
 
-# A particle joined to another word by กับ / หรือ / and / or / vs is named, not used: "ค่ะ กับ คะ
-# ใช้ต่างกันยังไง", "difference between ครับ and ค่ะ". (Not และ: "...คะ และส่งฟรีไหม" chains clauses.)
-_COORD_AFTER = re.compile(r"\s*(?:กับ|หรือ|(?:and|or|vs)\b)", re.IGNORECASE)
-_COORD_BEFORE = re.compile(r"(?:กับ|หรือ|\b(?:and|or|vs\.?))\s*(?:นะ)?$", re.IGNORECASE)
+# Two particles joined by กับ / หรือ / and / or / vs are named, not used: "ค่ะ กับ คะ ใช้ต่างกันยังไง",
+# "difference between ครับ and ค่ะ". One particle before หรือ is used: "ได้ไหมคะ หรือต้อง...".
+_COORD = r"(?:กับ|หรือ|(?:and|or|vs)\b\.?)"
+_COORD_AFTER = re.compile(rf"\s*{_COORD}\s*(?:นะ)?(?:{_alt(lex.TH_PARTICLES)})", re.IGNORECASE)
+_COORD_BEFORE = re.compile(rf"(?:{_alt(lex.TH_PARTICLES)})\s*{_COORD}\s*(?:นะ)?$", re.IGNORECASE)
 
 
 def _drop_particle(m: re.Match) -> str:
     s, a, b = m.string, m.start(), m.end()
-    if _COORD_AFTER.match(s, b) or _COORD_BEFORE.search(s, max(0, a - 12), a):
+    if _COORD_AFTER.match(s, b) or _COORD_BEFORE.search(s, max(0, a - 24), a):
         return m.group()
     return ""
 
@@ -306,6 +307,12 @@ _ABOUT_HINTS = ("translat", "how ", "when to use", "sign", "พูดว่า",
 _ABOUT_WORDS = re.compile(
     r"translat(?:e|ion)\b|how (?:do|would|should|can|to) (?:you |i |we )?(?:say|write|spell)\b"
     r"|when to use\b|sign-?offs?\b|พูดว่า|แปลว่า|เรียกว่า|หมายความว่า|สะกด|เขียนแบบไหน|เขียนยังไง")
+
+
+# ... except what closes the question: a particle right after its question word ("แปลว่าอะไรครับ")
+# and thanks after its question mark ("how do you say 'thank you' in Thai? thanks!").
+_Q_TAIL = re.compile(rf"(อะไร|ไหม|มั้ย|ยังไง|ไง|ไหน|เท่าไหร่|เท่าไร|หรือเปล่า|ป่าว)(?:{_particles()})[\s?!.]*$")
+_EN_THANKS_AFTER_Q = re.compile(rf"\?\s*(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
 
 
 def _about_words(text: str) -> bool:
@@ -326,7 +333,8 @@ def strip_filler(text: str) -> str:
     """Rule 3: greetings and preambles at the start, thanks at the end, Thai particles
     (never inside quoted or inline-code text), then the inline-code backticks rule 2 kept."""
     if _about_words(text):
-        return _SPACES.sub(" ", _CODE_TICKS.sub(r"\1", text)).strip()
+        s = _EN_THANKS_AFTER_Q.sub("?", _Q_TAIL.sub(r"\1", text))
+        return _SPACES.sub(" ", _CODE_TICKS.sub(r"\1", s)).strip()
     s = text
     for _ in range(4):  # "Hi! Quick question: ..." peels in rounds
         new = s
