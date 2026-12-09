@@ -476,6 +476,10 @@ def test_heldout_misses(text, expected):
         ("ค่ะ กับ คะ ใช้ต่างกันยังไง", "ค่ะ กับ คะ ใช้ต่างกันยังไง"),
         ("นะคะ กับ นะค่ะ อันไหนถูก", "นะคะ กับ นะค่ะ อันไหนถูก"),
         ("difference between ครับ and ค่ะ", "difference between ครับ and ค่ะ"),
+        # a free-standing particle after a word that names it (ว่า, พูด, ลงท้ายด้วย) is mentioned
+        ("ผู้ชายพูด ค่ะ ได้ไหม", "ผู้ชายพูด ค่ะ ได้ไหม"),
+        ("ลงท้ายด้วย จ้ะ สุภาพไหม", "ลงท้ายด้วย จ้ะ สุภาพไหม"),
+        ("ลูกค้าตอบว่า ครับ แล้ววางสายไป", "ลูกค้าตอบว่า ครับ แล้ววางสายไป"),
         ("what is the difference between ขอบคุณ and ขอบใจ", "what is the difference between ขอบคุณ and ขอบใจ"),
         # ... while ordinary questions still lose their filler
         ("สวัสดีค่ะ แอปนี้มีภาษาไทยไหมคะ", "แอปนี้มีภาษาไทยไหม"),

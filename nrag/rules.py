@@ -339,6 +339,10 @@ _COORD_AFTER = re.compile(rf"\s*{_COORD}\s*(?:นะ)?(?:{_alt(lex.TH_PARTICLES)
 _COORD_BEFORE = re.compile(rf"(?:{_alt(lex.TH_PARTICLES)})\s*{_COORD}\s*(?:นะ)?$", re.IGNORECASE)
 
 
+# A particle standing alone after these is the word being talked about: no clause ends in ว่า.
+_NAMES_NEXT = ("ว่า", "พูด", "ลงท้ายด้วย")
+
+
 def _drop_particle(m: re.Match) -> str:
     s, a, b = m.string, m.start(), m.end()
     nxt = s[b:b + 1]
@@ -346,6 +350,8 @@ def _drop_particle(m: re.Match) -> str:
         return m.group()  # glued to a word: not at the end of a clause
     if _COORD_AFTER.match(s, b) or _COORD_BEFORE.search(s, max(0, a - 24), a):
         return m.group()
+    if s[a - 1:a] == " " and s[max(0, a - 12):a - 1].endswith(_NAMES_NEXT):
+        return m.group()  # named, not used: "ผู้ชายพูด ค่ะ ได้ไหม", "ตอบว่า ครับ"
     return ""
 
 
