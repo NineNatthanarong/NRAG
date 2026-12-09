@@ -261,9 +261,10 @@ _TH_PREAMBLE = re.compile(
     rf"(?:{_TH_SOFT}+{_TH_PART_LOOSE}?|{_TH_PART_LOOSE})(?=\s|$)"
     rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))")
 # Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
-# one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word.
+# one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word. Not "Thank U, Next"
+# (a song), and not regards: a message that opens with "Kind regards," asks about it.
 _EN_THANKS_LEAD = re.compile(
-    rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u')})"  # "Thank U, Next" is a song
+    rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u' and 'regards' not in t)})"
     rf"(?:\s+for\s+[^.!?,]{{1,60}})?\s*[,.!]+(?=\s|$)", re.IGNORECASE)
 _TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:(?:นะ)?{_TH_PART_LOOSE}|น้า)(?=\s)")
 # A letter opener to a generic addressee: "Dear Sir/Madam," "Dear support team," (not "Dear Evan
@@ -336,7 +337,7 @@ _ABOUT_HINTS = ("translat", "how ", "when to use", "sign", "พูดว่า",
                 "สะกด", "เขียน")
 _ABOUT_WORDS = re.compile(
     r"translat(?:e|ion)\b|how (?:do|would|should|can|to) (?:you |i |we )?(?:say|write|spell)\b"
-    r"|when to use\b|sign-?offs?\b|พูดว่า|แปลว่า|เรียกว่า|หมายความว่า|สะกด|เขียนแบบไหน|เขียนยังไง")
+    r"|when to use\b|\bsign[- ]?offs?\b|พูดว่า|แปลว่า|เรียกว่า|หมายความว่า|สะกด|เขียนแบบไหน|เขียนยังไง")
 
 
 # ... except what closes the question: a particle right after its question word ("แปลว่าอะไรครับ")
@@ -385,6 +386,8 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
         if new == s:
             break
         s = new[_LEAD_PUNCT.match(new).end():]
+    if s[:3].casefold() == "or " and s != text:  # "Hi, or Dear, for a cover letter?": openers compared
+        s = text
     for _ in range(3):  # "Thanks in advance. Cheers!" closes in layers: peel each
         new = _TH_THANKS.sub("", _EN_THANKS.sub(r"\1", s))
         if new == s:

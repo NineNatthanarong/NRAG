@@ -377,6 +377,14 @@ def test_heldout_misses(text, expected):
         ("Translate to Thai: I received your package. Thank you.",
          "Translate to Thai: I received your package. Thank you."),
         ("Formal email sign-off: Best regards vs. Thanks", "Formal email sign-off: Best regards vs. Thanks"),
+        ("Regards, or Best regards, which sign off is better?",
+         "Regards, or Best regards, which sign off is better?"),          # "sign off" as well as "sign-off"
+        ("Kind regards, is this too formal for a first email?",
+         "Kind regards, is this too formal for a first email?"),          # nobody opens with regards
+        ("Hi, or Dear, for a cover letter?", "Hi, or Dear, for a cover letter?"),  # openers compared with "or"
+        ("Good morning, or Good afternoon at 12pm?", "Good morning, or Good afternoon at 12pm?"),
+        ("Hi! can you turn the design off? Thanks!", "can you turn the design off?"),
+        ("Hi! Oracle or Postgres for a small shop?", "Oracle or Postgres for a small shop?"),
         ("Good morning, good afternoon, good evening: when to use each?",
          "Good morning, good afternoon, good evening: when to use each?"),
         ("สวัสดีค่ะ หรือ สวัสดีคะ เขียนแบบไหนถูก", "สวัสดีค่ะ หรือ สวัสดีคะ เขียนแบบไหนถูก"),
