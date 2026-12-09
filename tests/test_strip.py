@@ -374,6 +374,7 @@ def test_heldout_misses(text, expected):
         ("what does [^^] mean in regex", "what does [^^] mean in regex"),
         ("`HEAD^^^` vs master^^", "HEAD^^^ vs master^^"),
         ("ขอบคุณค่ะ^^ ส่งไหม", "ส่งไหม"),
+        ("ส่งฟรีไหมคะ?^^", "ส่งฟรีไหม?"),                 # after sentence punctuation it is an emoticon
         # a link keeps its target
         ('why does <a href="/api/v2/users">Users</a> return 404', "why does /api/v2/users Users return 404"),
         # ~~ is strikethrough only away from letters of any script

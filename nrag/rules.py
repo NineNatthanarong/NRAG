@@ -139,9 +139,9 @@ _EMOJI = re.compile(
     "\u231a\u231b\u2328\u23cf\u23e9-\u23f3\u23f8-\u23fa"
     "\ufe0e\ufe0f\u20e3\u3030\u303d\u3297\u3299]+"
 )
-# ^^ ^_^, but not glued to an ASCII character before it: HEAD^^, master^^, [^^] and 2^^3 are code
-# (so "ok^^" keeps its ^^: opens_topic and is_ack read past it).
-_EMOTICON = re.compile(r"\^(?<![!-~]\^)_?\^")
+# ^^ ^_^, but not glued to an ASCII letter, digit or code bracket before it: HEAD^^, master^^,
+# [^^], HEAD@{1}^^ and 2^^3 are code (so "ok^^" keeps its ^^: opens_topic and is_ack read past it).
+_EMOTICON = re.compile(r"\^(?<![0-9A-Za-z_\[\]{}`^~@]\^)_?\^")
 
 
 # An emoji named by the word right next to it is the subject ("the 🔒 icon", "อีโมจิ 🙏").
