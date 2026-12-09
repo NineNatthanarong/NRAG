@@ -73,7 +73,9 @@ EN_THANKS_FOR = ("the reply", "your reply", "the quick reply", "the fast reply",
 # punctuation), never right after a leading vowel (เ แ โ ใ ไ: เจ้า is a word, not จ้า).
 # The compounds นะคะ / นะครับ are deliberately absent: matching them would eat the นะ of
 # ชนะ in "ชนะคะ". Only the final particle goes; a leftover นะ is harmless.
-TH_PARTICLES = ("ครับผม", "ครับ", "ค่ะ", "คะ", "จ้า", "จ้ะ", "ฮะ")
+TH_PARTICLES = ("ครับผม", "ครับ", "ค่ะ", "คะ", "จ้า", "จ้ะ", "จ๊ะ", "ฮะ")
+# Particles that are also a name (จ๊ะ อาร์สยาม, a singer): cut only when glued to the word before.
+TH_PARTICLES_GLUED_ONLY = ("จ๊ะ",)
 # Playful spellings, only right after a greeting, opener or thanks and before a space:
 # alone, ค่า is a word (ค่าส่ง) and คับ means tight.
 TH_PARTICLE_VARIANTS = ("ค่า", "คร้าบ", "ค้าบ", "คับ", "ฮับ", "งับ")

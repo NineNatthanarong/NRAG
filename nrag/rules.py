@@ -311,6 +311,8 @@ def _particles() -> str:
         # checked after the literal, so every branch starts with one (fast to rule out)
         guard = "".join(f"(?<!{re.escape(w)})" for w in lex.TH_PARTICLE_WORDS
                         if w.endswith(p) and len(w) > len(p))
+        if p in lex.TH_PARTICLES_GLUED_ONLY:
+            guard += f"(?<=\\S{re.escape(p)})"
         out.append(re.escape(p) + f"(?<![\u0e40-\u0e44]{re.escape(p)})" + guard
                    + ("บ*" if p == "ครับ" else ""))
     return "|".join(out)
