@@ -459,6 +459,8 @@ def test_heldout_misses(text, expected):
         ("ซื้อของขวัญให้น้า การ์ดเขียนว่า ขอบคุณน้า", "ซื้อของขวัญให้น้า การ์ดเขียนว่า ขอบคุณน้า"),  # the card's text
         ("หวัดดี ร้านเปิดกี่โมง", "หวัดดี ร้านเปิดกี่โมง"),        # cost: bare filler stays (a miss)
         ("ร้านเปิดกี่โมง ขอบคุณ", "ร้านเปิดกี่โมง ขอบคุณ"),
+        ("ส่งกี่วันคะ ขอบคุณ", "ส่งกี่วัน"),               # ... but after a closed clause a bare thanks goes
+        ("ราคาเท่าไหร่? ขอบคุณมากๆ", "ราคาเท่าไหร่?"),
         ("Translate to Thai: I received your package. Thank you.",
          "Translate to Thai: I received your package. Thank you."),
         ("Translate to Japanese: Where is the train station? Thank you.",   # the passage ends in "?"

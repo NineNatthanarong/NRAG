@@ -297,10 +297,17 @@ _LEAD_PUNCT = re.compile(rf"^{_SEP}*(?:\s|{_SEP}+(?=\s|$))*")
 # "." needs a space after it: "common.thanks" is an identifier.
 _EN_THANKS = re.compile(
     rf"([.!?])(?<!\bvs\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
-# Needs its particle (or นะ/น้า), as at the start: bare, "คำว่า ขอบคุณ" or "ถอนได้ ฝากด้วย" may be
-# the subject; and not after ว่า ("การ์ดเขียนว่า ขอบคุณน้า": the card's text).
+# Not after ว่า ("การ์ดเขียนว่า ขอบคุณน้า": the card's text). _closing_thanks decides on a bare one.
 _TH_THANKS = re.compile(rf"\s(?<!กับ\s)(?<!หรือ\s)(?<!ว่า\s)(?<!\band\s)(?<!\bor\s)(?<!\bvs\s)"
-                        rf"(?:{_alt(lex.TH_THANKS)})(?:(?:นะ|น้า){_TH_PART_LOOSE}?|{_TH_PART_LOOSE})[\s.!]*$")
+                        rf"(?:{_alt(lex.TH_THANKS)})(?P<tail>(?:นะ|น้า){_TH_PART_LOOSE}?|{_TH_PART_LOOSE})?[\s.!]*$")
+_CLOSED = (*lex.TH_PARTICLES, "?", "!")
+
+
+def _closing_thanks(m: re.Match) -> str:
+    """Thai thanks at the end goes with its particle (ขอบคุณค่ะ), or bare after a closed clause
+    ("ส่งกี่วันคะ ขอบคุณ"). Bare after anything else it may be the subject: "คำว่า ขอบคุณ",
+    "สติกเกอร์ไลน์ ขอบคุณ", "ตู้ ATM ถอนได้ ฝากด้วย" (deposit too)."""
+    return "" if m["tail"] or m.string.endswith(_CLOSED, 0, m.start()) else m.group()
 
 
 def _particles() -> str:
@@ -451,7 +458,7 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
     if s[:3].casefold() == "or " and s != text:  # "Hi, or Dear, for a cover letter?": openers compared
         s = text
     for _ in range(3):  # "Thanks in advance. Cheers!" closes in layers: peel each
-        new = _TH_THANKS.sub("", _EN_THANKS.sub(r"\1", s))
+        new = _TH_THANKS.sub(_closing_thanks, _EN_THANKS.sub(r"\1", s))
         if new == s:
             break
         s = new
