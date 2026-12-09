@@ -16,15 +16,17 @@ Usage:
 
 --variant / --baseline take module:callable, a str -> str cleaner (default nrag:clean). This
 checkout's nrag comes first on sys.path and the working directory last. A dense model reuses
-the corpus vectors clean_bench cached and embeds queries only, through bench_common's capped
-client (--cost-cap, one budget for the run); a dataset whose corpus is not fully cached is
-skipped, never embedded. The key is read from OPENROUTER_API_KEY only.
+the corpus vectors clean_bench cached and its raw and noisy query vectors where it cached
+them (read only), and embeds the other queries only, through bench_common's capped client
+(--cost-cap, one budget for the run); a dataset whose corpus is not fully cached is skipped,
+never embedded. The key is read from OPENROUTER_API_KEY only.
 """
 
 from __future__ import annotations
 
 import argparse
 import importlib
+import json
 import os
 import sys
 from pathlib import Path
@@ -37,6 +39,7 @@ import numpy as np  # noqa: E402
 from bench_common import (  # noqa: E402
     PREFIXES,
     _sha,
+    cache_dir,
     dense_search,
     doc_store,
     embed_texts,
@@ -64,6 +67,19 @@ def load_callable(spec: str):
     if not callable(fn):
         raise SystemExit(f"error: {spec!r} is not callable")
     return fn
+
+
+def cached_queries(cache: Path, model: str, dataset: str, kind: str, texts: list[str]) -> dict:
+    """clean_bench's cached vectors of query arm ``kind`` (text -> vector) if they are of
+    exactly ``texts``, else {}. Read only: a write under its kinds could replace paid vectors."""
+    cdir = cache_dir(cache, model, dataset)
+    try:
+        meta = json.loads((cdir / f"meta_{kind}.json").read_text())
+        if meta.get("n") == len(texts) and meta.get("texts_sha") == _sha(texts):
+            return dict(zip(texts, np.load(cdir / f"matrix_{kind}.npy"), strict=True))
+    except (OSError, ValueError):  # not cached, or a run of it still in progress
+        pass
+    return {}
 
 
 def _fmt_ci(ci) -> str:
@@ -122,7 +138,7 @@ def main(argv=None) -> int:
             if model in LEXICAL:
                 index = LexicalIndex(model, doc_texts)
 
-                def search(ts, index=index):
+                def search(ts, level, index=index):
                     return lexical_run(index, ts, doc_ids, qids)
             else:
                 q_pre, d_pre = PREFIXES.get(model, ("", ""))
@@ -132,30 +148,40 @@ def main(argv=None) -> int:
                     print(f"  skip {model} on {dataset}: corpus not fully cached (run "
                           "clean_bench first); nothing embedded", file=sys.stderr)
                     continue
-                emb_c, known = np.stack([store[s] for s in shas]), {}
+                emb_c, paid = np.stack([store[s] for s in shas]), {}
+                # clean_bench's vectors, as it keeps them: its raw arm holds the unique raw
+                # texts, each noise's arm that noise's unique texts that are not raw
+                raw = sorted({q_pre + t for t in texts["raw"]})
+                own = {n: cached_queries(cache, model, dataset, f"q_noisy_{n}",
+                                         sorted({q_pre + t for t in texts[n]} - set(raw)))
+                       for n in noises}
+                own[None] = cached_queries(cache, model, dataset, "q_raw", raw)
 
-                def search(ts, emb_c=emb_c, known=known, q_pre=q_pre, model=model):
+                def search(ts, level, emb_c=emb_c, paid=paid, own=own, q_pre=q_pre,
+                           model=model):
                     nonlocal spent
+                    known = {**paid, **own[None], **own[level]}  # clean_bench's win
                     ts = [q_pre + t for t in ts]
                     new = sorted({t for t in ts if t not in known})
                     emb_q, fresh = embed_texts(model, ts, known, key=key, cache=cache,
                                                dataset=dataset, kind=f"vb_{_sha(new)}",
                                                cost_cap=args.cost_cap - spent)
+                    paid.update((t, known[t]) for t in new)  # each new text paid once
                     spent += fresh
                     return dense_search(emb_c, emb_q, doc_ids, qids)
 
             score = {}
 
-            def pq(arm, ts):
+            def pq(arm, ts, level):
                 if arm not in score:
-                    score[arm] = per_query(qrels, search(ts))
+                    score[arm] = per_query(qrels, search(ts, level))
                 return score[arm]
 
             for n in noises:
-                arm = {"raw": pq("raw", texts["raw"]), "noisy": pq(n, texts[n])}
+                arm = {"raw": pq("raw", texts["raw"], None), "noisy": pq(n, texts[n], n)}
                 for name in ("variant", "baseline"):
-                    arm[f"{name}(noisy)"] = pq((name, n), cleaned[name, n])
-                    arm[f"{name}(raw)"] = pq((name, "raw"), cleaned[name, "raw"])
+                    arm[f"{name}(noisy)"] = pq((name, n), cleaned[name, n], n)
+                    arm[f"{name}(raw)"] = pq((name, "raw"), cleaned[name, "raw"], None)
                 mean = {a: sum(v.values()) / len(v) for a, v in arm.items()}
                 gap = mean["raw"] - mean["noisy"]
                 rec = (mean["variant(noisy)"] - mean["noisy"]) / gap if gap >= MIN_GAP else None

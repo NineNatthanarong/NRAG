@@ -130,3 +130,33 @@ def test_dense_needs_a_key_and_spends_under_the_cap(vb, tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="cost cap"):
         vb("--datasets", "scifact", "--models", TE3, "--cost-cap", "0.00015")
     assert len(Fake.sent) == 2              # $0.0001 each: the one that crosses the cap is last
+
+
+def _clean_bench_phase0(tmp_path, monkeypatch, *argv):
+    import clean_bench
+
+    monkeypatch.setattr(clean_bench, "load", lambda *a: (CORPUS, QUERIES, QRELS))
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test")
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setattr(sys, "argv", ["clean_bench.py", "--phase", "0", "--datasets", "scifact",
+                                      "--models", TE3, "--levels", "medium",
+                                      "--cache", str(tmp_path / "cache"),
+                                      "--results", str(tmp_path / "cb.jsonl"), *argv])
+    assert clean_bench.main() == 0
+    Fake.sent = []
+
+
+def test_dense_raw_and_noisy_are_clean_bench_s_own_cached_vectors(vb, tmp_path, monkeypatch):
+    _clean_bench_phase0(tmp_path, monkeypatch, "--noise-types", "trailing")
+    q_files = {p: p.read_bytes() for p in (tmp_path / "cache").rglob("*_q_*")}
+    assert q_files
+    rows = vb("--datasets", "scifact", "--models", TE3, "--noise-types", "trailing",
+              "--variant", "builtins:str", "--baseline", "builtins:str")
+    assert set(rows) == {("scifact", TE3, "medium"), ("scifact", TE3, "trailing")}
+    assert Fake.sent == []                              # nothing clean_bench embedded is paid again
+    # another query set never rewrites clean_bench's cache: it is only read
+    monkeypatch.setattr(variant_bench, "load",
+                        lambda *a: (CORPUS, dict(list(QUERIES.items())[:30]), QRELS))
+    vb("--datasets", "scifact", "--models", TE3, "--noise-types", "trailing")
+    assert Fake.sent
+    assert {p: p.read_bytes() for p in (tmp_path / "cache").rglob("*_q_*")} == q_files
