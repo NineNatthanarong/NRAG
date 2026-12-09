@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import UserList, deque
+
 import pytest
 
 from nrag import Cleaner, clean
@@ -53,8 +55,20 @@ def test_glossary_applies_to_both_turns():
 
 @pytest.mark.parametrize("bad", ["a single string", b"bytes", 42, [None]])
 def test_bad_history_rejected(bad):
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="history"):
         clean("what about it?", history=bad)
+
+
+@pytest.mark.parametrize("box", [list, tuple, UserList, deque, lambda h: deque(h, maxlen=10)])
+def test_any_sequence_history_works_like_a_list(box):
+    """deque(maxlen=N) is the usual chat-history buffer; it is a Sequence but cannot slice."""
+    h = ["Do you ship to Japan?", "How much is the basic plan?", "ok", "thanks"]
+    assert clean("what about the pro plan?", history=box(h)) == (
+        "How much is the basic plan? what about the pro plan?")
+    assert clean("what about the pro plan?", history=box([h[0], "ok", "thanks", "ok"])) == (
+        "what about the pro plan?")  # 4 turns back: outside the window
+    with pytest.raises(TypeError, match="history items must be str, got int"):
+        clean("and that one?", history=box(["ok", 3]))
 
 
 @pytest.mark.parametrize(

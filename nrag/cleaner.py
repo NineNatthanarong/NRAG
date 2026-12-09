@@ -31,7 +31,10 @@ class Cleaner:
         if history is not None and (isinstance(history, (str, bytes))
                                     or not isinstance(history, Sequence)):
             raise TypeError("history must be a list of previous user messages, oldest first")
-        recent = history[-3:] if history else ()  # rule 5 looks back at most 3 turns
+        # rule 5 looks back at most 3 turns. Indexed, not sliced: a deque is a Sequence but
+        # cannot slice, and list(history) would copy a long history on every call.
+        n = len(history) if history else 0
+        recent = [history[i] for i in range(max(n - 3, 0), n)]
         for turn in recent:
             if not isinstance(turn, str):
                 raise TypeError(f"history items must be str, got {type(turn).__name__}")
