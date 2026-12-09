@@ -425,11 +425,14 @@ def make_glossary(glossary) -> Callable[[str], str]:
 
     def expand(text: str) -> str:
         folded = text.casefold()
+        present: dict[str, bool] = {}  # one scan of the message per full form, not one per hit
 
         def repl(m: re.Match) -> str:
             hit = m.group(0)
             full = table.get(hit) or table[hit.casefold()]
-            return hit if full.casefold() in folded else f"{hit} ({full})"
+            if full not in present:
+                present[full] = full.casefold() in folded
+            return hit if present[full] else f"{hit} ({full})"
 
         return pattern.sub(repl, text)
 

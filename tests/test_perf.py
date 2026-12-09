@@ -102,3 +102,15 @@ def test_big_glossary_stays_linear():
     out = c(text)
     assert time.perf_counter() - t0 < 0.5
     assert out.endswith("sla (service level agreement)?")
+
+
+@pytest.mark.parametrize("key,full", [("ID", "identifier"), ("a", "b c"), ("กทม", "กรุงเทพมหานคร")])
+def test_glossary_many_hits_linear(key, full):
+    """Each hit checks whether its full form is already in the message: once per form, not per hit."""
+    from nrag import Cleaner
+
+    text = (key + " ") * (100_000 // (len(key) + 1))
+    t0 = time.perf_counter()
+    out = Cleaner({key: full})(text)
+    assert time.perf_counter() - t0 < 0.5
+    assert out.count(f"{key} ({full})") == text.count(key)
