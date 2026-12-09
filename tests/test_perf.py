@@ -41,6 +41,7 @@ PATHOLOGICAL = {
     "dear": "dear " + "sir " * 25_000,
     "coordinated_particles": "ค่ะ กับ คะ หรือ ครับ and ค่ะ " * 2_500,
     "thai_thanks": "ราคา ขอบคุณครับ " * 6_000,
+    "en_thanks_in_thai": "ราคาครับ thanks ครับ " * 3_000 + " " * 20_000 + "x",
     "unclosed_far": ("**" + "word " * 59 + " ") * 335,  # each opener scans its full 300-char span
     "size_like": "aaaa " + "xX" * 25_000 + " " + "ไซส์x" * 10_000,  # every x could start a size
     "lead_separators": "Hi, " + "!-" * 25_000 + "x",  # after an opener: one glued run, read back to front

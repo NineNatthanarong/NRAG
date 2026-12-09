@@ -466,6 +466,11 @@ def test_heldout_misses(text, expected):
         ("ร้านเปิดกี่โมง ขอบคุณ", "ร้านเปิดกี่โมง ขอบคุณ"),
         ("ตู้นี้ถอนได้ไหมคะ ฝากด้วย", "ตู้นี้ถอนได้ไหม ฝากด้วย"),  # deposit too: only ขอบ- thanks goes bare
         ("ส่งกี่วันคะ ขอบคุณ", "ส่งกี่วัน"),               # ... but after a closed clause a bare thanks goes
+        ("ส่งกี่วันคะ thank you ค่ะ", "ส่งกี่วัน"),  # code-mixed thanks after a closed Thai clause
+        ("ราคาเท่าไหร่ครับ thx ครับ", "ราคาเท่าไหร่"),
+        ("ส่งกี่วัน? Thanks ค่ะ", "ส่งกี่วัน?"),
+        ("เพลง thank you ของ Dido", "เพลง thank you ของ Dido"),
+        ("ขอเพลง thank you ค่ะ", "ขอเพลง thank you"),  # not after a closed clause: may be the title
         ("ราคาเท่าไหร่? ขอบคุณมากๆ", "ราคาเท่าไหร่?"),
         ("Translate to Thai: I received your package. Thank you.",
          "Translate to Thai: I received your package. Thank you."),

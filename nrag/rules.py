@@ -297,6 +297,9 @@ _LEAD_PUNCT = re.compile(rf"^{_SEP}*(?:\s|{_SEP}+(?=\s|$))*")
 # "." needs a space after it: "common.thanks" is an identifier.
 _EN_THANKS = re.compile(
     rf"([.!?])(?<!\bvs\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS)})[\s.!,]*$", re.IGNORECASE)
+# English thanks, with an optional Thai particle, after a closed Thai clause ("ส่งกี่วันคะ thank you
+# ค่ะ"); elsewhere "thank you" may be a title ("ขอเพลง thank you").
+_EN_THANKS_TH = re.compile(rf"\s(?:{_alt(lex.EN_THANKS)})(?:\s*{_TH_PART_LOOSE})?[\s.!]*$", re.IGNORECASE)
 # Not after ว่า ("การ์ดเขียนว่า ขอบคุณน้า": the card's text). _closing_thanks decides on a bare one.
 _TH_THANKS = re.compile(rf"\s(?<!กับ\s)(?<!หรือ\s)(?<!ว่า\s)(?<!\band\s)(?<!\bor\s)(?<!\bvs\s)"
                         rf"(?:{_alt(lex.TH_THANKS)})(?P<tail>(?:นะ|น้า){_TH_PART_LOOSE}?|{_TH_PART_LOOSE})?[\s.!]*$")
@@ -309,6 +312,12 @@ def _closing_thanks(m: re.Match) -> str:
     "สติกเกอร์ไลน์ ขอบคุณ"; ฝากด้วย/รบกวนด้วย even after a question ("ถอนได้ไหมคะ ฝากด้วย": deposit too)."""
     closed = m.string.endswith(_CLOSED, 0, m.start()) and m.group().lstrip().startswith("ขอบ")
     return "" if m["tail"] or closed else m.group()
+
+
+def _no_en_thanks_th(s: str) -> str:
+    # searched from near the end only: the pattern is tried at every space (IGNORECASE: slow to rule out)
+    m = _EN_THANKS_TH.search(s, max(0, len(s) - 60))
+    return s[:m.start()] if m and s.endswith(_CLOSED, 0, m.start()) else s
 
 
 def _particles() -> str:
@@ -459,7 +468,7 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
     if s[:3].casefold() == "or " and s != text:  # "Hi, or Dear, for a cover letter?": openers compared
         s = text
     for _ in range(3):  # "Thanks in advance. Cheers!" closes in layers: peel each
-        new = _TH_THANKS.sub(_closing_thanks, _EN_THANKS.sub(r"\1", s))
+        new = _TH_THANKS.sub(_closing_thanks, _no_en_thanks_th(_EN_THANKS.sub(r"\1", s)))
         if new == s:
             break
         s = new
