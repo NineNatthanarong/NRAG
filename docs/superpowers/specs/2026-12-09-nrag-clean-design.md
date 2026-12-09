@@ -80,7 +80,7 @@ They run in this order. Every rule is a precompiled module-level regex or a dict
 - Unicode NFKC, then remove zero-width and control characters.
 - Thai digits ๐–๙ → 0–9.
 - Fix duplicated Thai vowel and tone marks; compose the split sara am (ํ + า → ำ).
-- Collapse repeated **letters only**: a run of 3 or more → 1 for Thai and → 2 for Latin ("มากกกก" → "มาก", "goooood" → "good"). Never touch digits, IDs or codes ("1000", "A111", "ERR-0001"). Legitimate doubles stay ("รร", "good", "book").
+- Collapse repeated **letters only**: a run of 3 or more → 1 for Thai. For Latin, a run of 4 or more (or of 3 on a vowel or at the end of a word) → 1, or → 2 where that spells a common English word with a double letter ("มากกกก" → "มาก", "pleeease" → "please", "goooood" → "good"). Never touch digits, IDs, codes or Roman numerals ("1000", "A111", "ERR-0001", "xviii"). Legitimate doubles and triples stay ("รร", "good", "book", "Schifffahrt").
 - Collapse whitespace.
 
 **Rule 2: Strip markup noise**

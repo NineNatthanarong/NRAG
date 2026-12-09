@@ -10,7 +10,7 @@ import re
 import unicodedata
 from bisect import bisect_right
 from collections.abc import Callable
-from itertools import pairwise
+from itertools import pairwise, product
 
 from . import lexicon as lex
 
@@ -56,8 +56,9 @@ _THAI_VOWEL_RUN = re.compile("([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\1+")
 _THAI_CONS_RUN = re.compile("([\u0e01-\u0e2e])\\1{3,}")
 # Latin: 4+ only (Schifffahrt, xviii, xxxl, zzzquil keep their triples), collapsed to two.
 # A size (xxxxl, Xxxxxs, ไซส์xxxxlมีไหม) is matched whole and kept, so no scan restarts inside it.
-_LATIN_RUN = re.compile(r"[Xx](?<![A-Za-z][Xx])[Xx]*[LlSs](?![A-Za-z])|([a-z])\1{3,}")
-_ANY_RUN = re.compile("([a-z\u0e01-\u0e2e])\\1\\1\\1|([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\2")
+_LATIN_RUN = re.compile(r"[Xx](?<![A-Za-z][Xx])[Xx]*[LlSs](?![A-Za-z])|([a-z])\1{2,}")
+# a fast filter only: a Thai consonant run must be 4+ before rule 1 touches it
+_ANY_RUN = re.compile("([a-z\u0e01-\u0e2e])\\1\\1|([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\2")
 # A token with any of these is an ID, URL, path, email, time, hex colour, format code
 # (yyyy-mm-dd) or identifier: no Latin collapse. URL-ish tokens get no collapse at all.
 _PROTECTED_TOKEN = re.compile(r"[0-9./@_:#-]")
@@ -80,13 +81,52 @@ def _collapse_token(m: re.Match) -> str:
         return tok
     tok = _THAI_VOWEL_RUN.sub(r"\1", tok)
     tok = _THAI_CONS_RUN.sub(_thai_run, tok)
-    # Short tokens (hmmm, aaaa) are kept: their runs are usually real, and so is a token that
-    # starts with its run (xxxxl, ffffff). The checks look inside sentence punctuation, so
-    # "slowwww." is a word, not an ID.
-    core = tok.strip(_EDGE_PUNCT)
-    if len(core) > 4 and core[0] != core[1] and not _PROTECTED_TOKEN.search(core):
-        tok = _LATIN_RUN.sub(lambda r: r[1] * 2 if r[1] else r[0], tok)
+    # The checks look inside sentence punctuation, so "slowwww." is a word, not an ID.
+    if _LATIN_STRETCH.search(tok) and not _PROTECTED_TOKEN.search(tok.strip(_EDGE_PUNCT)):
+        tok = _LATIN_WORD.sub(_collapse_latin, tok)
     return tok
+
+
+_EN_ENDINGS = ("s", "es", "ed", "ing", "er", "ly")
+_LATIN_WORD = re.compile("[A-Za-z]+")
+_LATIN_STRETCH = re.compile(r"([a-z])\1\1")
+_ROMAN = re.compile("(?i)[ivxlcdm]+$")
+
+
+def _double_word(word: str) -> bool:
+    w = word.lower().strip(_EDGE_PUNCT)
+    known = lex.EN_DOUBLE_LETTER_WORDS
+    return w in known or any(w.endswith(e) and w[:-len(e)] in known for e in _EN_ENDINGS)
+
+
+def _collapse_latin(m: re.Match) -> str:
+    """Each stretched run in a Latin word to one letter, or to two where that spells a common
+    English word with a double letter: "pleeease" -> please, "goooood" -> good.
+
+    A run of 4+ is a stretch; a run of 3 only on a vowel or at the word's end, since a
+    consonant triple inside a word can be real (Schifffahrt, Brennnessel). Short words (hmmm,
+    aaaa), words that start with their run (xxxxl, zzzquil) and Roman numerals (xviii) are kept.
+    """
+    tok = m.group(0)
+    if len(tok) <= 4 or tok[0] == tok[1] or _ROMAN.match(tok):
+        return tok
+    runs = [r for r in _LATIN_RUN.finditer(tok)  # a size (xxxl) is kept whole
+            if r[1] and (r.end() - r.start() > 3 or r[1] in "aeiouy" or r.end() == len(tok))]
+    if not runs:
+        return tok
+
+    def build(widths: tuple[int, ...]) -> str:
+        out, last = [], 0
+        for r, w in zip(runs, widths, strict=True):
+            out += (tok[last:r.start()], r[1] * w)
+            last = r.end()
+        return "".join(out) + tok[last:]
+
+    if len(runs) <= 3:  # most doubles first; more runs than that is not a word anyway
+        for widths in product((2, 1), repeat=len(runs)):
+            if 2 in widths and _double_word(cand := build(widths)):
+                return cand
+    return build((1,) * len(runs))
 
 
 def _spaced(m: re.Match) -> str:

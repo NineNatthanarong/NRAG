@@ -10,8 +10,8 @@ from nrag.rules import normalize
     [
         ("มากกกก", "มาก"),
         ("goooood", "good"),
-        ("relaxxxxx", "relaxx"),    # an x run inside a word is a stretch, not a size
-        ("boxxxxes", "boxxes"),
+        ("relaxxxxx", "relax"),     # an x run inside a word is a stretch, not a size
+        ("boxxxxes", "boxes"),
         ("book", "book"),
         ("1000", "1000"),
         ("ERR-0001", "ERR-0001"),
@@ -147,10 +147,10 @@ def test_normalize_dashes_and_line_breaks(raw, expected):
 @pytest.mark.parametrize(
     "raw,expected",
     [
-        ("it is so slowwww.", "it is so sloww."),          # sentence punctuation is not an ID marker
-        ("pleaseeee…", "pleasee..."),
-        ("(helppppp)", "(helpp)"),
-        ("questionnnn: how?", "questionn: how?"),
+        ("it is so slowwww.", "it is so slow."),           # sentence punctuation is not an ID marker
+        ("pleaseeee…", "please..."),
+        ("(helppppp)", "(help)"),
+        ("questionnnn: how?", "question: how?"),
         ("build abcccc1.", "build abcccc1."),               # still an ID inside the punctuation
         ("set x_yyyy.", "set x_yyyy."),
         ("meet at 10:30.", "meet at 10:30."),
@@ -177,3 +177,30 @@ def test_edge_punctuation_does_not_protect_a_word(raw, expected):
 )
 def test_normalize_scripts_and_punctuation(raw, expected):
     assert normalize(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        # a stretched Latin run (3+ of a letter) is one letter, or two where that spells a
+        # common English word with a double letter
+        ("pleeease", "please"), ("goood", "good"), ("thankssss", "thanks"), ("sooooo", "so"),
+        ("diabeeeetes", "diabetes"), ("refuuuund", "refund"), ("urgenttttt", "urgent"),
+        ("coffeeeee", "coffee"), ("cofffffee", "coffee"), ("billllll", "bill"),
+        ("cooooool", "cool"), ("goodddd", "good"), ("passsssword", "password"),
+        ("happpppy", "happy"), ("eggggg", "egg"), ("appppp", "app"), ("stresssss", "stress"),
+        ("seeeeds", "seeds"), ("Pleeease", "Please"), ("Helllllo", "Hello"),
+        ("why is it sooo slooow", "why is it sooo slow"),   # 4-letter tokens keep their run
+        # names users stretch on their own double letter
+        ("Shopeeee", "Shopee"), ("Facebooook", "Facebook"), ("Whatsapppp", "Whatsapp"),
+        ("Bluetooooth", "Bluetooth"), ("messengerrrr", "messenger"), ("yahooooo", "yahoo"),
+    ],
+)
+def test_stretched_latin_word_is_restored(raw, expected):
+    assert normalize(raw) == expected
+
+
+@pytest.mark.parametrize("text", ["Mississippi coffee bookkeeper", "aaa battery", "type iii",
+                                  "xxxl shirt", "zzzzz", "GOOOOD", "abcccc1"])
+def test_unstretched_or_coded_latin_is_kept(text):
+    assert normalize(text) == text
