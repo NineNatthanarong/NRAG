@@ -10,6 +10,5 @@ Please report vulnerabilities privately via [GitHub Security Advisories](https:/
 
 ## Scope notes
 
-- `nrag serve` (the compilation HTTP service) is a **development tool**: it has no authentication, TLS, or rate limiting. Do not expose it beyond localhost or a trusted network. Hardening it is on the roadmap; reports about its behavior when deployed to the open internet are considered configuration issues, not vulnerabilities.
-- Portable bundle import (`nrag import`) validates archive member paths against path traversal. Reports of bypasses are very welcome.
-- Index directories and bundles are trusted inputs: only open indexes and import bundles you created or trust.
+- NRAG does no I/O: no network, no files, no subprocesses. It reads a string and returns a string.
+- The most likely class of bug is slow input: a message that makes a rule's regular expression take far longer than usual (ReDoS). `tests/test_perf.py` guards the known cases; reports of new ones are very welcome.

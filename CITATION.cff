@@ -1,21 +1,26 @@
 cff-version: 1.2.0
 message: "If you use NRAG in your research, please cite it as below."
-title: "NRAG: Compiled Retrieval — embedding-free RAG"
+title: "NRAG: rule-based cleaning of chat messages for retrieval"
 authors:
   - family-names: "Natthanarong"
     given-names: "Nine"
 repository-code: "https://github.com/NineNatthanarong/NRAG"
 url: "https://github.com/NineNatthanarong/NRAG"
 license: MIT
+version: "0.2.0"
+date-released: "2026-12-10"
 keywords:
   - retrieval
   - RAG
-  - BM25
-  - sparse-retrieval
-  - embedding-free
+  - query-cleaning
+  - preprocessing
+  - Thai
+  - embedding
   - information-retrieval
 abstract: >-
-  NRAG compiles documents once with an LLM into an enriched, purely lexical index
-  (contextual blurbs, doc2query questions, propositions, reasoning expansions, and
-  consensus-weighted sparse terms); every query afterwards is pure BM25 — no embedding
-  model, no vector database, no GPU, at zero marginal query cost.
+  NRAG cleans chat messages before they are embedded or searched. Deterministic rules
+  normalize Unicode and stretched letters, remove emoji and markup, remove greetings,
+  thanks and Thai polite particles at the edges of a message, expand a glossary, and carry
+  the previous message into a follow-up question. It has no dependencies and uses no model.
+  On eight retrievers (BM25, TF-IDF and six embedders) it recovers 53-97% of the nDCG@10 lost
+  to heavy chat noise, and passing history adds 17-23% on TopiOCQA.

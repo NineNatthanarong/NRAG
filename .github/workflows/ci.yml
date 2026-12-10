@@ -34,13 +34,9 @@ jobs:
       - name: Install (core + test deps)
         run: |
           python -m pip install -U pip
-          python -m pip install -e . pytest pytest-cov
-      - name: Run tests (core install)
-        run: python -m pytest -q -m "not eval and not live_llm"
-      - name: Install optional extras
-        run: python -m pip install -e ".[openai,bm25s]"
-      - name: Run tests (with extras)
-        run: python -m pytest -q -m "not eval and not live_llm" --cov=nrag --cov-report=term
+          python -m pip install -e . pytest
+      - name: Run tests (core install; benchmark tests skip without numpy/httpx)
+        run: python -m pytest -q
 
   lint:
     name: lint & format
@@ -85,16 +81,10 @@ jobs:
         run: |
           python -m venv /tmp/smoke
           /tmp/smoke/bin/pip install dist/*.whl
-          /tmp/smoke/bin/nrag --version
-          /tmp/smoke/bin/python - << 'PY'
-          from nrag import Nrag
-          rag = Nrag(preset="fast")
-          rag.add_texts(["Dijkstra finds shortest paths.", "Tomato soup needs basil."])
-          hits = rag.search("shortest path", k=1)
-          assert hits and "Dijkstra" in hits[0].text, hits
-          import nrag
-          print("smoke OK, version", nrag.__version__)
-          PY
+          /tmp/smoke/bin/python -c "from nrag import clean; assert clean('สวัสดีครับ ราคาเท่าไหร่ครับ') == 'ราคาเท่าไหร่'"
+          /tmp/smoke/bin/python -c "import nrag; print('smoke OK, version', nrag.__version__)"
+      - name: Wheel is at most 100 KB
+        run: python -c "import glob, os; whl = glob.glob('dist/*.whl')[0]; size = os.path.getsize(whl); print(whl, size); assert size <= 100_000, size"
       - name: Check py.typed shipped
         run: |
           python - << 'PY'

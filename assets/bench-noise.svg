@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 670" role="img" aria-label="Dumbbell chart: mean nDCG@10 of heavily noised chat queries and of clean() output, as a share of the original query's score, for 8 retrievers, with heavy and medium gains." font-family='system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif'>
+<rect width="960" height="670" fill="#ffffff"/>
+<text x="40.0" y="50.0" font-size="23" font-weight="650" fill="#191919" text-anchor="start">clean() wins back 60–69% of what heavy chat noise costs</text>
+<text x="40.0" y="80.0" font-size="15" font-weight="400" fill="#666666" text-anchor="start">Mean nDCG@10 over scifact, nfcorpus and fiqa, as a % of the same retriever's score on the original query.</text>
+<text x="40.0" y="101.0" font-size="15" font-weight="400" fill="#666666" text-anchor="start">Heavy noise costs 7–31%. Each row is scaled to its own retriever, so the rows are not a ranking.</text>
+<circle cx="46.0" cy="135.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<text x="58.0" y="140.0" font-size="14" font-weight="400" fill="#666666" text-anchor="start">noisy message</text>
+<line x1="172.2" y1="135" x2="196.2" y2="135" stroke="#b6d5f8" stroke-width="2.5"/>
+<circle cx="204.2" cy="135.0" r="7.5" fill="#ffffff"/><circle cx="204.2" cy="135.0" r="5.5" fill="#257de0"/>
+<text x="218.2" y="140.0" font-size="14" font-weight="400" fill="#666666" text-anchor="start">after clean()</text>
+<text x="844.0" y="162.0" font-size="13" font-weight="600" fill="#191919" text-anchor="middle">gain vs noisy</text>
+<text x="820.0" y="184.0" font-size="13" font-weight="400" fill="#666666" text-anchor="end">heavy</text>
+<text x="912.0" y="184.0" font-size="13" font-weight="400" fill="#666666" text-anchor="end">medium</text>
+<text x="723.0" y="184.0" font-size="13" font-weight="400" fill="#666666" text-anchor="end">original query</text>
+<line x1="272.0" y1="192" x2="272.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
+<text x="272.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">60%</text>
+<line x1="384.0" y1="192" x2="384.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
+<text x="384.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">70%</text>
+<line x1="496.0" y1="192" x2="496.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
+<text x="496.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">80%</text>
+<line x1="608.0" y1="192" x2="608.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
+<text x="608.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">90%</text>
+<line x1="720.0" y1="192" x2="720.0" y2="520" stroke="#b8b8b8" stroke-width="1"/>
+<text x="720.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">100%</text>
+<text x="496.0" y="562.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle">heavy noise: nDCG@10 as % of the original query's score</text>
+<line x1="373.7" y1="206" x2="602.5" y2="206" stroke="#b6d5f8" stroke-width="2.5"/>
+<circle cx="373.7" cy="206.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<circle cx="602.5" cy="206.0" r="7.5" fill="#ffffff"/><circle cx="602.5" cy="206.0" r="5.5" fill="#257de0"/>
+<text x="820.0" y="211.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+30%</text>
+<text x="912.0" y="211.0" font-size="15" font-weight="400" fill="#666666" text-anchor="end" style="font-variant-numeric:tabular-nums">+5%</text>
+<text x="40.0" y="207.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">TF-IDF</text>
+<text x="40.0" y="224.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">lexical</text>
+<line x1="413.7" y1="248" x2="624.1" y2="248" stroke="#b6d5f8" stroke-width="2.5"/>
+<circle cx="413.7" cy="248.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<circle cx="624.1" cy="248.0" r="7.5" fill="#ffffff"/><circle cx="624.1" cy="248.0" r="5.5" fill="#257de0"/>
+<text x="820.0" y="253.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+26%</text>
+<text x="912.0" y="253.0" font-size="15" font-weight="400" fill="#666666" text-anchor="end" style="font-variant-numeric:tabular-nums">+5%</text>
+<text x="40.0" y="249.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">BM25</text>
+<text x="40.0" y="266.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">lexical</text>
+<line x1="467.1" y1="290" x2="640.4" y2="290" stroke="#b6d5f8" stroke-width="2.5"/>
+<circle cx="467.1" cy="290.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<circle cx="640.4" cy="290.0" r="7.5" fill="#ffffff"/><circle cx="640.4" cy="290.0" r="5.5" fill="#257de0"/>
+<text x="820.0" y="295.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+20%</text>
+<text x="912.0" y="295.0" font-size="15" font-weight="400" fill="#666666" text-anchor="end" style="font-variant-numeric:tabular-nums">+4%</text>
+<text x="40.0" y="291.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">all-MiniLM-L6-v2</text>
+<text x="40.0" y="308.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">small, English</text>
+<line x1="470.9" y1="332" x2="639.8" y2="332" stroke="#b6d5f8" stroke-width="2.5"/>
+<circle cx="470.9" cy="332.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<circle cx="639.8" cy="332.0" r="7.5" fill="#ffffff"/><circle cx="639.8" cy="332.0" r="5.5" fill="#257de0"/>
+<text x="820.0" y="337.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+19%</text>
+<text x="912.0" y="337.0" font-size="15" font-weight="400" fill="#666666" text-anchor="end" style="font-variant-numeric:tabular-nums">+4%</text>
+<text x="40.0" y="333.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">bge-base-en-v1.5</text>
+<text x="40.0" y="350.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">base, English</text>
+<line x1="558.3" y1="374" x2="655.0" y2="374" stroke="#b6d5f8" stroke-width="2.5"/>
+<circle cx="558.3" cy="374.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<circle cx="655.0" cy="374.0" r="7.5" fill="#ffffff"/><circle cx="655.0" cy="374.0" r="5.5" fill="#257de0"/>
+<text x="820.0" y="379.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+10%</text>
+<text x="912.0" y="379.0" font-size="15" font-weight="400" fill="#666666" text-anchor="end" style="font-variant-numeric:tabular-nums">+2%</text>
+<text x="40.0" y="375.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">bge-m3</text>
+<text x="40.0" y="392.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">large, multilingual</text>
+<line x1="583.3" y1="416" x2="674.2" y2="416" stroke="#b6d5f8" stroke-width="2.5"/>
+<circle cx="583.3" cy="416.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<circle cx="674.2" cy="416.0" r="7.5" fill="#ffffff"/><circle cx="674.2" cy="416.0" r="5.5" fill="#257de0"/>
+<text x="820.0" y="421.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+9%</text>
+<text x="912.0" y="421.0" font-size="15" font-weight="400" fill="#666666" text-anchor="end" style="font-variant-numeric:tabular-nums">+2%</text>
+<text x="40.0" y="417.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">text-embedding-3-small</text>
+<text x="40.0" y="434.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">OpenAI API</text>
+<line x1="586.9" y1="458" x2="667.1" y2="458" stroke="#b6d5f8" stroke-width="2.5"/>
+<circle cx="586.9" cy="458.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<circle cx="667.1" cy="458.0" r="7.5" fill="#ffffff"/><circle cx="667.1" cy="458.0" r="5.5" fill="#257de0"/>
+<text x="820.0" y="463.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+8%</text>
+<text x="912.0" y="463.0" font-size="15" font-weight="400" fill="#666666" text-anchor="end" style="font-variant-numeric:tabular-nums">+1%</text>
+<text x="40.0" y="459.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">multilingual-e5-large</text>
+<text x="40.0" y="476.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">large, multilingual</text>
+<line x1="642.1" y1="500" x2="689.5" y2="500" stroke="#b6d5f8" stroke-width="2.5"/>
+<circle cx="642.1" cy="500.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
+<circle cx="689.5" cy="500.0" r="7.5" fill="#ffffff"/><circle cx="689.5" cy="500.0" r="5.5" fill="#257de0"/>
+<text x="820.0" y="505.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+5%</text>
+<text x="912.0" y="505.0" font-size="15" font-weight="400" fill="#666666" text-anchor="end" style="font-variant-numeric:tabular-nums">+1%</text>
+<text x="40.0" y="501.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">Qwen3-Embedding-4B</text>
+<text x="40.0" y="518.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">LLM-based, 4B</text>
+<text x="40.0" y="600.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">Gain = nDCG@10 after clean() ÷ nDCG@10 of the noisy message − 1. TF-IDF, heavy: 69% → 90% of the original = +30%.</text>
+<text x="40.0" y="620.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">The noise is synthetic: our generator adds greetings, thanks, polite particles, emoji and stretched letters to real queries.</text>
+<text x="40.0" y="640.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">Every heavy-noise gain is significant on every dataset (paired-bootstrap 95% CI). Light noise costs under 2%. Thai: see the tables.</text>
+</svg>

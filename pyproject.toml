@@ -5,15 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "nrag"
 dynamic = ["version"]
-description = "Embedding-free RAG. An LLM compiles your documents once; every query stays pure BM25."
+description = "Rule-based query cleaning for RAG: a few lines, zero dependencies, no LLM."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "NineNatthanarong" }]
-keywords = [
-    "rag", "bm25", "retrieval", "search", "tantivy", "llm", "local",
-    "embedding-free", "sparse-retrieval", "information-retrieval",
-]
+keywords = ["rag", "query-cleaning", "preprocessing", "thai", "embedding", "semantic-search", "chatbot", "retrieval"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -25,40 +22,16 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Linguistic",
     "Topic :: Text Processing :: Indexing",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Typing :: Typed",
 ]
-# Core stays featherweight: a fast persistent engine, a pure-Python stemmer, and an
-# HTTP client so the local-LLM path works on the core install alone. No models, ever.
-dependencies = [
-    "tantivy>=0.24",
-    "snowballstemmer>=2.2",
-    "httpx>=0.24",
-]
+dependencies = []
 
 [project.optional-dependencies]
-openai = ["openai>=1.0", "tiktoken>=0.5"]                 # SDK retries + exact token counts
-bm25s = ["bm25s>=0.2", "numpy>=1.23", "scipy>=1.10"]      # optional in-memory fast-batch engine
-pdf = ["pypdf>=4.0"]
-tiktoken = ["tiktoken>=0.5"]
-eval = [
-    "ranx>=0.3",
-    "pytrec_eval-terrier>=0.5",
-    "beir>=2.0",
-    "ragas>=0.2",
-    "datasets>=2.0",
-]
-dev = [
-    "nrag[openai,bm25s,eval]",
-    "pytest>=7",
-    "pytest-cov",
-    "ruff",
-    "mypy",
-]
-
-[project.scripts]
-nrag = "nrag.cli:main"
+dev = ["pytest>=7", "ruff", "mypy"]
+bench = ["numpy>=1.23", "huggingface_hub>=0.20", "httpx>=0.24"]  # benchmarks/ only, not the library
 
 [project.urls]
 Homepage = "https://github.com/NineNatthanarong/NRAG"
@@ -75,12 +48,6 @@ packages = ["nrag"]
 [tool.hatch.build.targets.sdist]
 include = ["/nrag", "/README.md", "/LICENSE", "/pyproject.toml"]
 
-[tool.pytest.ini_options]
-markers = [
-    "eval: end-to-end evaluation tests (may require network / extra deps)",
-    "live_llm: tests that require a running local LLM server",
-]
-
 [tool.ruff]
 line-length = 100
 target-version = "py310"
@@ -96,4 +63,4 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["B011", "SIM"]
+"tests/*" = ["B011", "SIM", "RUF001", "RUF003"]  # "−" (U+2212) matches the bench reports' column headers
