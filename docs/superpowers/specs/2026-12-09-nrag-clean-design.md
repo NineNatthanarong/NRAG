@@ -2,11 +2,11 @@
 
 Status: draft for approval · 2026-12-09 · branch `remodel`
 
-## Calls made by Claude, not yet confirmed by the owner
+## Calls made during design, not yet confirmed by the owner
 
 These are proposals. Each one can be overruled.
 
-- Languages: **Thai + English**. The owner was asked and did not answer, so this is Claude's call.
+- Languages: **Thai + English**. The owner was asked and did not answer, so this is a design-time default.
 - The rule set in §5, rules 1–5, and every word list inside those rules.
 - The API shape in §4: `clean()`, `Cleaner`, `clean_document()`.
 - The resource budget in §6 (≤ 50 µs per message, wheel ≤ 100 KB). These are **targets, not promises**.
@@ -120,7 +120,7 @@ The question is whether rule-based cleaning helps **modern embedders**. Measure 
 - Embedders: `text-embedding-3-small` and `qwen3-embedding-4b` via OpenRouter.
 - Arms: `raw` vs `noisy`.
 - The noiser is written **independently of the cleaner's rules**. It draws from its own template list of chat greetings, particles, emoji and elongations, so the test is not "the cleaner undoes my own noiser". Use real chat-style queries wherever a dataset has them.
-- **Noise density (Claude's call; the owner has no real chat data):**
+- **Noise density (design-time default; the owner has no real chat data):**
   - Rather than betting on one arbitrary setting, report three levels. The pivot and ship gates are judged at **medium**.
   - **light:** 50% of queries get exactly one element, either a leading greeting or a trailing particle/thanks.
   - **medium:** every query gets noise.
@@ -134,17 +134,17 @@ The question is whether rule-based cleaning helps **modern embedders**. Measure 
 
 **Phase 2: does cleaning help? (after rules exist)**
 - Arms: `raw`, `noisy`, `clean(noisy)`, `clean(raw)`.
-- **How results are judged (Claude's call):**
+- **How results are judged (design-time default):**
   - Every gate is checked per cell, where a cell is one dataset × one embedder. Scores are never averaged across cells.
   - The pivot fires only when **every** cell shows a gap below 0.01.
   - Cells whose gap is below 0.01 are left out of the 50% recovery rule, because that much difference is within run-to-run noise.
   - If only the Thai cells show a real gap, go back to the owner, since scope may change.
-- **If Phase 2 misses the bar (Claude's call):** stop and go back to the owner. The old code stays intact. Deletion (step 3) happens only once Phase 2 passes.
+- **If Phase 2 misses the bar (design-time default):** stop and go back to the owner. The old code stays intact. Deletion (step 3) happens only once Phase 2 passes.
 - Ship criteria:
   - `clean(noisy)` recovers at least 50% of the `raw`→`noisy` gap.
   - **`clean(raw)` ≥ `raw` − 0.002** on every dataset × embedder (the "never worse" anti-goal).
 - Rule 5 is measured separately on a conversational set (QReCC or TopiOCQA): with `history` vs without.
-  - **Claude's call:** the full corpora are tens of millions of passages, too costly to embed. Use a subsampled corpus: every relevant passage plus about 20k random distractors. This flatters the absolute scores but still shows the difference between with- and without-`history`.
+  - **Design-time default:** the full corpora are tens of millions of passages, too costly to embed. Use a subsampled corpus: every relevant passage plus about 20k random distractors. This flatters the absolute scores but still shows the difference between with- and without-`history`.
   - The evidence is English only. If rule 5 does not improve results here, it is dropped from v0.2.
 - The glossary is covered by unit tests only, because there is no public benchmark for it.
 
