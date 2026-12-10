@@ -2,7 +2,7 @@
 leave in a corpus (HTML wrappers and entities, markdown, invisible characters, fullwidth
 forms, CRLF and space runs, navigation and cookie boilerplate).
 
-Its patterns come from that list, not from ``nrag``'s rules or word lists (spec §7): only the
+Its patterns come from that list, not from ``nrag``'s rules or word lists: only the
 function names in ``rules.py`` were looked up, to wire ``--doc-proc``. An independent check
 found no copied list (``about``, ``all``, ``our``, ``your`` in the boilerplate are also in
 ``lexicon.py``). So a document-side run measures whether the library's normalisation

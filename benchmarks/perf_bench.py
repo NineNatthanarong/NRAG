@@ -1,4 +1,4 @@
-"""How much does clean() cost per message? Target (spec §6): p50 <= 50 µs for ~200 chars.
+"""How much does clean() cost per message? Target: p50 <= 50 µs for ~200 chars.
 
 Messages are synthetic chat turns (Thai and English base questions wrapped in medium-level
 noise by the benchmark noiser), padded to about 200 characters. No network, no datasets.

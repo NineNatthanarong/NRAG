@@ -1,4 +1,4 @@
-"""Release hygiene for 0.2.0: one version, no runtime dependencies, a three-name API."""
+"""Release hygiene: one version, no runtime dependencies, a three-name API."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_version():
-    assert nrag.__version__ == "0.2.0"
+    assert nrag.__version__ == "0.2.1"
 
 
 def test_no_runtime_dependencies():
