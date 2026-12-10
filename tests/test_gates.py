@@ -174,5 +174,5 @@ def test_build_cells_carries_the_per_query_id_of_the_rows_it_picks():
             dict(_row("scifact", "noisy", 0.6), pq="n2"), _row("scifact", "clean_raw", 0.7)]
     (cell,) = build_cells(rows, "medium")
     assert cell["noisy"] == 0.6 and cell["pq"] == {"raw": "r1", "noisy": "n2"}
-    (cell,) = build_cells(rows + [_row("scifact", "noisy", 0.4)], "medium")   # no sidecar id
+    (cell,) = build_cells([*rows, _row("scifact", "noisy", 0.4)], "medium")   # no sidecar id
     assert cell["noisy"] == 0.4 and cell["pq"] == {"raw": "r1"}

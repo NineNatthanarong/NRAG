@@ -1,45 +1,47 @@
-"""Release hygiene: one version everywhere, presets fail loudly, CLI --version."""
+"""Release hygiene for 0.2.0: one version, no runtime dependencies, a three-name API."""
 
 from __future__ import annotations
 
-import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 import nrag
-from nrag import Config, Nrag
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_unknown_preset_raises():
-    with pytest.raises(ValueError, match="unknown preset"):
-        Config.from_preset("qualty")  # typo must not silently become "quality"
+def test_version():
+    assert nrag.__version__ == "0.2.0"
 
 
-def test_known_presets_still_work():
-    assert Config.from_preset("fast").preset == "fast"
-    assert Config.from_preset("quality").preset == "quality"
-    assert Config.from_preset("compiled").preset == "compiled"
+def test_no_runtime_dependencies():
+    tomllib = pytest.importorskip("tomllib")  # Python 3.11+
+    with open(ROOT / "pyproject.toml", "rb") as fh:
+        project = tomllib.load(fh)["project"]
+    assert project["dependencies"] == []
+    assert "scripts" not in project
 
 
-def test_service_version_matches_package():
-    from nrag import service
-
-    assert service.VERSION == nrag.__version__
-
-
-def test_manifest_version_matches_package(tmp_path):
-    rag = Nrag(preset="fast", path=str(tmp_path / "idx"))
-    rag.add_texts(["hello world"])
-    rag.close()
-    with open(tmp_path / "idx" / "nrag.json", encoding="utf-8") as fh:
-        manifest = json.load(fh)
-    assert manifest["nrag_version"] == nrag.__version__
+def test_public_api_is_the_cleaner_only():
+    assert set(nrag.__all__) == {"clean", "Cleaner", "clean_document", "__version__"}
+    for name in nrag.__all__:
+        assert hasattr(nrag, name), name
 
 
-def test_cli_version(capsys):
-    from nrag.cli import main
-
-    with pytest.raises(SystemExit) as exc:
-        main(["--version"])
-    assert exc.value.code == 0
-    assert nrag.__version__ in capsys.readouterr().out
+def test_import_pulls_in_the_standard_library_only():
+    # -S: no site, so no .pth hooks; the source tree is found through the working directory.
+    out = subprocess.run(
+        [sys.executable, "-S", "-X", "importtime", "-c", "import nrag"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stderr
+    names = {
+        line.rsplit("|", 1)[1].strip().split(".")[0]
+        for line in out.splitlines()
+        if line.startswith("import time:") and "|" in line and "imported package" not in line
+    }
+    assert "nrag" in names
+    foreign = sorted(n for n in names if n != "nrag" and n not in sys.stdlib_module_names)
+    assert foreign == []

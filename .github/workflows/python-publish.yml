@@ -28,8 +28,8 @@ jobs:
 
       - name: Run test suite before building
         run: |
-          python -m pip install -e ".[bm25s]" pytest
-          python -m pytest -q -m "not eval and not live_llm"
+          python -m pip install -e . pytest
+          python -m pytest -q
 
       - name: Build release distributions
         run: |

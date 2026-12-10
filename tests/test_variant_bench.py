@@ -61,7 +61,7 @@ def vb(tmp_path, monkeypatch, capsys):
         lines = capsys.readouterr().out.splitlines()
         head = next((ln for ln in lines if ln.startswith("| dataset")), "")
         cols = [h.strip() for h in head.split("|")]
-        return {tuple(c[1:4]): dict(zip(cols, c)) for ln in lines
+        return {tuple(c[1:4]): dict(zip(cols, c, strict=False)) for ln in lines
                 if ln.startswith("| ") and not ln.startswith(("| dataset", "|---"))
                 for c in [[x.strip() for x in ln.split("|")]]}
     return run

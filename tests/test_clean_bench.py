@@ -406,7 +406,7 @@ def _ci_cols(md, dataset, embedder):
         if line.startswith(f"| {dataset} | {embedder} |"):
             head = next(lines[j] for j in range(i, -1, -1) if lines[j].startswith("| dataset"))
             return dict(zip([h.strip() for h in head.split("|")],
-                            [c.strip() for c in line.split("|")]))
+                            [c.strip() for c in line.split("|")], strict=False))
     raise AssertionError(f"no row for {dataset}/{embedder}")
 
 
