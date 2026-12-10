@@ -398,7 +398,7 @@ The noiser is written **before** the cleaner and from its own word lists. Do not
   - `set(nrag.__all__) == {"clean", "Cleaner", "clean_document", "__version__"}`.
   - Importing `nrag` pulls in no non-stdlib module: in a subprocess, `python -X importtime -c "import nrag"` and check that every imported top-level name is in `sys.stdlib_module_names` or is `nrag`.
 - [ ] **Step 2:** Run `pytest tests/test_release_hygiene.py -q`. Expected: FAIL.
-- [ ] **Step 3:** Do the deletions and modifications, then run `uv lock` to regenerate `uv.lock`. Leave `idx_csc/` alone: it is gitignored and local.
+- [ ] **Step 3:** Do the deletions and modifications, then run `uv lock` to regenerate `uv.lock`. Untrack `idx_csc/` (a v0.1 index; `idx_*/` is gitignored).
 - [ ] **Step 4:** Run `pytest -q`. Expected: everything passes. Run `ruff check nrag tests`. Expected: clean. Run `python -m build && python -c "import glob,os; print(os.path.getsize(glob.glob('dist/*.whl')[0]))"`. Expected: ≤ 100000.
 - [ ] **Step 5:** Commit: `git commit -m "refactor!: remove v0.1 engine; nrag is now a zero-dependency query cleaner (0.2.0)"`
 

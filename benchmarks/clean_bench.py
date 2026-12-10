@@ -11,7 +11,7 @@ arm, corpus vectors per document text, so re-runs are free (with any --levels) a
 texts cost money.
 
 Usage:
-    python benchmarks/clean_bench.py --phase 2 --conv --dry-run   # the price: no key, no network
+    python benchmarks/clean_bench.py --phase 2 --conv --dry-run   # the price: no key (needs datasets/ already downloaded)
     OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 0
     OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 2 --conv
     OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 0 --datasets scifact \
@@ -431,7 +431,7 @@ def main() -> int:
                          "then against the spend after every batch")
     ap.add_argument("--dry-run", action="store_true",
                     help="print texts, est. tokens and USD per (model, dataset), then exit: "
-                         "no key, no network")
+                         "no key (needs the datasets already downloaded)")
     args = ap.parse_args()
     if args.dry_run:
         os.environ["HF_HUB_OFFLINE"] = "1"  # the MIRACL/TopiOCQA loaders read local files only

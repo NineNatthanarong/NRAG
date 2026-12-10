@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://github.com/NineNatthanarong/NRAG/blob/main/assets/banner.png?raw=True" alt="NRAG" width="100%">
+<img src="https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/banner.png" alt="nrag: clean chat messages before you embed them. heyyy where is my orderrr?? becomes where is my order??" width="100%">
 
 <br/>
 
@@ -33,6 +33,22 @@ hits = vector_db.search(embed(q))               # your existing code, unchanged
 ```
 
 It works with any embedder or search engine (OpenAI, bge-m3, e5, Qwen3-Embedding, BM25, TF-IDF) because it only changes the text. English and Thai are supported.
+
+## Results
+
+8 retrievers, nDCG@10, with paired-bootstrap 95% confidence intervals. The chat noise is synthetic: our own generator adds greetings, thanks, polite particles, emoji and stretched letters to the real queries of scifact, nfcorpus, fiqa and MIRACL-th (Thai). The follow-up questions are real conversations (TopiOCQA, English).
+
+- **Heavy noise: +5% to +30% nDCG@10 after `clean()`** on the three English datasets, winning back 60–69% of what the noise cost. Across all 30 retriever × dataset cells it wins back 53–97%, and every gain is significant. On Thai, BM25 gains +81%. At medium noise the gain is +1% to +5%.
+- **Follow-up questions: +17% to +23% with `history`** (+0.03 to +0.06 nDCG@10) over searching the follow-up alone, for all 8 retrievers. English only, and in-sample: the English follow-up rule was tuned on these TopiOCQA turns.
+- **Already-clean queries: within ±0.0007 nDCG@10** of the original in all 30 cells.
+
+![Dumbbell chart. clean() wins back 60 to 69% of what heavy chat noise costs, on scifact, nfcorpus and fiqa. Gain over the noisy query at heavy noise: TF-IDF +30%, BM25 +26%, all-MiniLM-L6-v2 +20%, bge-base-en-v1.5 +19%, bge-m3 +10%, text-embedding-3-small +9%, multilingual-e5-large +8%, Qwen3-Embedding-4B +5%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
+
+Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `clean()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +5% from cleaning but +21% from `history`:
+
+![Dumbbell chart. On TopiOCQA follow-up questions, passing history raises nDCG@10 by 17 to 23% (+0.03 to +0.06) for all 8 retrievers, from TF-IDF +23% to bge-m3 +17%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
+
+Per-dataset tables and the method are under [Benchmark details](https://github.com/NineNatthanarong/NRAG#benchmark-details).
 
 ## Install
 
@@ -76,9 +92,9 @@ cleaner("hi, how do I compute ROI? thanks!")                  # 'how do I comput
 
 Non-`str` input raises `TypeError`. The functions are pure: no I/O, no global state, thread-safe.
 
-## Does it help? Measured
+## Benchmark details
 
-Eight retrievers were measured on four datasets. Real queries were wrapped in synthetic chat noise at three levels, then searched four ways: raw, noisy, `clean(noisy)` and `clean(raw)`. The metric is nDCG@10, with 95% paired-bootstrap confidence intervals. The noise generator was written apart from the cleaner, and a test caps how many of its templates the cleaner may remove (at most half), so the numbers measure general rules rather than undoing a known noise list.
+Eight retrievers were measured on four datasets. Real queries were wrapped in synthetic chat noise at three levels, then searched four ways: raw, noisy, `clean(noisy)` and `clean(raw)`. The metric is nDCG@10, with 95% paired-bootstrap confidence intervals. The noise generator was written apart from the cleaner, and a test caps how many of its templates the cleaner may remove (at most half). The cleaner was still improved while watching these numbers (for example the stretched-letter rule), so read the noise results as in-sample. All numbers were re-checked against the 0.2.0 cleaner.
 
 Full report (Thai), with every table and the method: [docs/superpowers/reports/2026-12-10-impact-report.md](https://github.com/NineNatthanarong/NRAG/blob/main/docs/superpowers/reports/2026-12-10-impact-report.md).
 
@@ -104,8 +120,8 @@ How to read the table:
 The other measurements, in short:
 
 - **Heavy noise:** `clean()` recovers 53–97% of the loss in all 30 cells, every gain significant. The largest is BM25 on Thai: noise costs it 50%, and `clean()` wins back 81% (+0.221).
-- **Clean queries are not hurt:** `clean(raw)` stays within ±0.0007 nDCG@10 of `raw` in every cell.
-- **History (rule 5) helps even with no noise.** On TopiOCQA (2,514 turns of real human conversations), passing `history` improves every retriever by 17–23%:
+- **Clean queries:** `clean(raw)` stays within ±0.0007 nDCG@10 of `raw` in every cell. One drop is statistically significant: −0.0006 for all-MiniLM-L6-v2 on fiqa.
+- **History (rule 5) helps even with no noise.** On TopiOCQA (2,514 turns of real human conversations), passing `history` improves every retriever by 17–23%. The English follow-up rule was tuned on these turns, so this result is in-sample:
 
 | retriever | without history | with history | gain [95% CI] |
 |---|---|---|---|
@@ -146,7 +162,7 @@ BM25 and TF-IDF run locally, free, with no key:
 python benchmarks/clean_bench.py --phase 2 --conv --models bm25 tfidf
 ```
 
-Embedders run through OpenRouter. Price the run first (no key, no network):
+Embedders run through OpenRouter. Price the run first (no key; needs the datasets, which the free lexical run above downloads):
 
 ```bash
 python benchmarks/clean_bench.py --phase 2 --conv --dry-run

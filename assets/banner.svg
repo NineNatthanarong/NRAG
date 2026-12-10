@@ -1,74 +1,57 @@
-<svg viewBox="0 0 1200 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NRAG: Compiled Retrieval, embedding-free RAG">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="nrag: clean chat messages before you embed them. 'heyyy where is my orderrr?? 😭😭' becomes 'where is my order??', and 'สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ ขอบคุณค่ะ 😊' becomes 'ค่าส่งไปเชียงใหม่เท่าไหร่'.">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0a1022"/>
-      <stop offset="0.55" stop-color="#0e1732"/>
-      <stop offset="1" stop-color="#0b1120"/>
-    </linearGradient>
-    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7dd3fc"/>
-      <stop offset="1" stop-color="#22d3ee"/>
-    </linearGradient>
-    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.13"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
-    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M40 0 H0 V40" fill="none" stroke="#ffffff" stroke-opacity="0.03" stroke-width="1"/>
-    </pattern>
     <style>
-      text{font-family:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
-      .chip{fill:#e2e8f0;font-size:14.5px;font-weight:600}
+      .sans{font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+      .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+      .row{font-size:24px}
+      .dim{fill:#7a7872}
+      .del{fill:#807e78}
+      .ctx{fill:#a3a19a}
+      .mid{fill:#b3b1aa}
+      .hi{fill:#f3f2ed}
+      .acc{fill:#e8ad48}
+      .x{text-decoration:line-through}
+      .h{visibility:hidden}
+      .emo{fill:#fafaf7}
     </style>
   </defs>
 
-  <!-- full-bleed background (square corners = crop-safe, no white triangles) -->
-  <rect x="0" y="0" width="1200" height="320" fill="url(#bg)"/>
-  <rect x="0" y="0" width="1200" height="320" fill="url(#grid)"/>
+  <rect width="1200" height="320" fill="#0f0f0e"/>
+  <line x1="356.5" y1="0" x2="356.5" y2="320" stroke="#2a2a28"/>
+  <line x1="0" y1="246.5" x2="1200" y2="246.5" stroke="#2a2a28"/>
+  <rect x="0.5" y="0.5" width="1199" height="319" fill="none" stroke="#3a3936"/>
 
-  <!-- frosted glass slab: the content panel -->
-  <rect x="32" y="34" width="1136" height="252" rx="22" fill="#ffffff" fill-opacity="0.035"/>
-  <rect x="32" y="34" width="1136" height="96" rx="22" fill="url(#sheen)"/>
-  <rect x="32" y="34" width="1136" height="252" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.10"/>
+  <!-- left column -->
+  <text x="58" y="104" class="sans hi" font-size="112" font-weight="700" letter-spacing="-3.5">nrag</text>
+  <text class="sans" font-size="23" fill="#c4c2bb">
+    <tspan x="64" y="171">Clean chat messages</tspan>
+    <tspan x="64" y="203">before you embed them.</tspan>
+  </text>
+  <text x="64" y="280" class="mono mid" font-size="18"><tspan class="dim">$</tspan> pip install nrag</text>
 
-  <!-- left accent bar -->
-  <rect x="64" y="94" width="6" height="122" rx="3" fill="url(#cyan)"/>
+  <!-- hunk header: the call -->
+  <text x="380" y="46" class="mono mid" font-size="18"><tspan class="dim">@@</tspan> <tspan class="hi">clean</tspan>(message, history=...) <tspan class="dim">@@</tspan></text>
 
-  <!-- wordmark -->
-  <text x="92" y="146" font-size="80" font-weight="800" fill="#f8fafc" letter-spacing="1">NRAG</text>
-  <text x="95" y="182" font-size="20" font-weight="600" fill="#7dd3fc" letter-spacing="7">COMPILED RETRIEVAL</text>
-  <text x="95" y="216" font-size="16" fill="#9aa7bd">Embedding-free RAG. The LLM compiles your docs once; queries stay pure BM25.</text>
+  <!-- hunk 1: English. Emoji come from a second copy of the line, so layout stays identical. -->
+  <rect x="357" y="60" width="842" height="38" fill="#ffffff" fill-opacity="0.025"/>
+  <rect x="357" y="98" width="842" height="38" fill="#e8ad48" fill-opacity="0.08"/><rect x="357" y="98" width="3" height="38" fill="#e8ad48"/>
+  <text x="380" y="87" class="mono row dim">-</text>
+  <text x="404" y="87" class="mono row ctx"><tspan class="del x">heyyy</tspan> where is my order<tspan class="del x">rr</tspan>?? <tspan class="h">😭😭</tspan></text>
+  <text x="404" y="87" class="mono row h" opacity="0.45">heyyy where is my orderrr?? <tspan class="emo x" visibility="visible">😭😭</tspan></text>
+  <text x="380" y="125" class="mono row acc">+</text>
+  <text x="404" y="125" class="mono row hi">where is my order??</text>
+  <text x="1176" y="124" class="mono acc" font-size="17" text-anchor="end" opacity="0.75">→ embed()</text>
 
-  <!-- glass capability chips -->
-  <g>
-    <rect x="94"  y="242" width="178" height="32" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.14"/>
-    <text class="chip" x="183" y="263" text-anchor="middle">no embedding model</text>
+  <!-- hunk 2: Thai -->
+  <rect x="357" y="146" width="842" height="38" fill="#ffffff" fill-opacity="0.025"/>
+  <rect x="357" y="184" width="842" height="38" fill="#e8ad48" fill-opacity="0.08"/><rect x="357" y="184" width="3" height="38" fill="#e8ad48"/>
+  <text x="380" y="173" class="mono row dim">-</text>
+  <text x="404" y="173" class="sans row ctx"><tspan class="del x">สวัสดีค่ะ</tspan> <tspan class="del x">อยากทราบว่า</tspan>ค่าส่งไปเชียงใหม่เท่าไหร่<tspan class="del x">คะ</tspan> <tspan class="del x">ขอบคุณค่ะ </tspan><tspan class="h">😊</tspan></text>
+  <text x="404" y="173" class="sans row h" opacity="0.45">สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ ขอบคุณค่ะ <tspan class="emo x" visibility="visible">😊</tspan></text>
+  <text x="380" y="211" class="mono row acc">+</text>
+  <text x="404" y="211" class="sans row hi">ค่าส่งไปเชียงใหม่เท่าไหร่</text>
+  <text x="1176" y="210" class="mono acc" font-size="17" text-anchor="end" opacity="0.75">→ embed()</text>
 
-    <rect x="284" y="242" width="126" height="32" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.14"/>
-    <text class="chip" x="347" y="263" text-anchor="middle">no vector DB</text>
-
-    <rect x="422" y="242" width="96"  height="32" rx="16" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.14"/>
-    <text class="chip" x="470" y="263" text-anchor="middle">no GPU</text>
-
-    <rect x="530" y="242" width="112" height="32" rx="16" fill="#22d3ee" fill-opacity="0.10" stroke="#38bdf8" stroke-opacity="0.6"/>
-    <text class="chip" x="586" y="263" text-anchor="middle" fill="#a5f3fc">$0 / query</text>
-
-    <rect x="654" y="242" width="86"  height="32" rx="16" fill="#22d3ee" fill-opacity="0.10" stroke="#38bdf8" stroke-opacity="0.6"/>
-    <text class="chip" x="697" y="263" text-anchor="middle" fill="#a5f3fc">~1 ms</text>
-  </g>
-
-  <!-- right: a frosted "compiled index" card -->
-  <g>
-    <rect x="932" y="92" width="196" height="150" rx="16" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.06"/>
-    <rect x="908" y="78" width="196" height="150" rx="16" fill="#ffffff" fill-opacity="0.06"/>
-    <rect x="908" y="78" width="196" height="54"  rx="16" fill="url(#sheen)"/>
-    <rect x="908" y="78" width="196" height="150" rx="16" fill="none" stroke="#ffffff" stroke-opacity="0.16"/>
-    <circle cx="934" cy="106" r="5" fill="url(#cyan)"/>
-    <rect x="952" y="101" width="70" height="9" rx="4" fill="#ffffff" fill-opacity="0.16"/>
-    <rect x="928" y="130" width="150" height="8" rx="4" fill="#ffffff" fill-opacity="0.13"/>
-    <rect x="928" y="150" width="120" height="8" rx="4" fill="#ffffff" fill-opacity="0.13"/>
-    <rect x="928" y="170" width="140" height="8" rx="4" fill="#ffffff" fill-opacity="0.13"/>
-    <rect x="928" y="190" width="104" height="8" rx="4" fill="url(#cyan)" fill-opacity="0.9"/>
-    <rect x="928" y="210" width="128" height="8" rx="4" fill="#ffffff" fill-opacity="0.13"/>
-  </g>
+  <!-- footer -->
+  <text x="380" y="280" class="mono mid" font-size="18">zero dependencies · no LLM · ~50 µs per message · English + Thai</text>
 </svg>

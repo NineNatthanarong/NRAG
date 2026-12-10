@@ -160,7 +160,7 @@ The question is whether rule-based cleaning helps **modern embedders**. Measure 
 - `examples/demo.py` and `research/STRATEGY.md`.
 - All of `tests/`.
 - Old images in `assets/` (`perf-scifact.*`, `tco.*`, `dense-bench.svg`). The banner stays until the owner replaces it.
-- `idx_csc/` is gitignored and local only; leave it alone.
+- `idx_csc/` (a v0.1 index) is gitignored; untracked in the 0.2.0 release.
 
 **Create**
 - `nrag/__init__.py` exporting `clean`, `Cleaner`, `clean_document` and `__version__ = "0.2.0"`. Keep `py.typed`.
