@@ -2,7 +2,7 @@
 
 ดึงมาจาก ledger ของแผน `.superpowers/sdd/2026-12-09-nrag-clean/progress.md` ตามลำดับที่ตัดสิน (ภาษาอังกฤษตามต้นฉบับ). แต่ละข้อมี: ตัดสินอะไร — เพราะอะไร — เสียอะไรถ้าผิด.
 
-## Rulings (117 ข้อ)
+## Rulings (134 ข้อ)
 
 1. Pre-flight: Ruling: in the T7 overlap test, noiser "greeting" templates are compared against <LANG>_GREETINGS + <LANG>_PREAMBLES, and "trailing" against <LANG>_THANKS + <LANG>_PARTICLES. Why: those are the lexicon tuples that strip the same noise class. Cost if wrong: the overlap guard checks the wrong pairs, a test-only matter.
 2. Task 1: Ruling: embed_all's final-cache hit now also requires texts_sha to match, and stale shards from different texts are deleted. Why: the original reused a cached matrix whenever the length matched, so editing the noiser or cleaner (same count, new texts) would silently serve stale vectors. Cost if wrong: a few extra re-embeds.
@@ -121,8 +121,25 @@
 115. Final: Ruling: the short-rule carry of 'อะไรคือ eSIM ล่ะ' and the glued ตัวนี้ marker in 'เสื้อตัวนี้' stay as the g3 fixer disclosed — cost if wrong: an unrelated turn is prepended to such questions.
 116. Final: Ruling: ruff — `ruff check nrag tests` is clean; the gate as written (`nrag tests benchmarks`) is red on the same 19 errors in benchmarks/consolidate.py, dense_bench.py and plot_dense.py, which predate this pass and were not touched. No new compiled regex was added; the edited regexes keep their first literal or character class.
 117. Final: Ruling: clean_document stays rule 1 only (spec §4), rules 1+2 not shipped for documents — why: with heavy document noise, rules 1+2 beat rule 1 on scifact dense (te3-small +0.012 [+0.001, +0.023], MiniLM +0.015 [+0.000, +0.030]) but did not replicate on nfcorpus (+0.0015 and +0.0019, CIs cross 0); lexical ≈0 with small significant negatives (miracl-th TF-IDF −0.0014); on the published corpora both processors change dense scores by −0.0009 to +0.0003 (n.s.), so neither harms — cost if wrong: users who embed markdown/HTML documents miss about +0.01 nDCG@10 on dense models unless they strip markup themselves
+118. Task 11: Ruling: remodel was fast-forwarded onto bench-harness before the deletion, so main carries the harness that produced every published number — why: the README and report quote it; a release whose numbers cannot be reproduced from its own repo breaks "no number that was not measured" — cost if wrong: main gains ~2.4k lines of benchmark code and tests (they skip without numpy/httpx; none ship in the wheel)
+119. Task 11: Ruling: two tests of benchmarks/dense_bench.py in tests/test_bench_cache.py were deleted with the script — why: they import the v0.1 script the plan deletes — cost if wrong: none, the client they guarded is covered by the bench_common tests
+120. Task 11: Ruling: .github/workflows/python-publish.yml also changed (not in the plan): install `-e . pytest`, run `pytest -q` — why: it installed `.[bm25s]` and filtered on removed markers, so the first 0.2.0 release build would fail — cost if wrong: none
+121. Task 11: Ruling: CI drops pytest-cov and the coverage run along with the extras step; the [tool.pytest.ini_options] block is removed with its two markers — why: no extras remain and no test uses a custom marker — cost if wrong: no coverage number in CI logs
+122. Task 11: Ruling: ruff ignores RUF001/RUF003 in tests/* and four small lint fixes came with the bench-harness tests — why: the U+2212 minus in tests matches the bench reports' column headers on purpose; CI lints tests/ — cost if wrong: a stray look-alike character in a test string goes unflagged
+123. Task 11: Ruling: the stdlib-only import test runs `python -S -X importtime` from the repo root, and it passed before the deletion — why: without -S the venv's _virtualenv and sitecustomize hooks are flagged; it passed because the old __init__ already loaded the facade lazily, and a check with numpy showed it does catch a foreign import — cost if wrong: it would not see a dependency pulled in only through a site hook
+124. Task 11: Ruling: bench extra is numpy, huggingface_hub and httpx (Task 1 ruling), and the classifier "Text Processing :: Linguistic" was added — why: bench_common's client needs httpx; the package is now a text-processing library — cost if wrong: none
+125. Task 12: Ruling: the README's results come from the impact report's medium-level table (docs/superpowers/reports/2026-12-10-impact-report.md), not benchmarks/clean_results.md — why: Phase 2 rows went to benchmarks/runs/p2-*.jsonl via --results, so clean_results.md was never written; the report's tables are generated from those rows — cost if wrong: none, same numbers
+126. Task 12: Ruling: the plan's no-hit grep for "BM25" in README.md is waived — why: BM25 is now a measured retriever in the results tables, not the old engine; Nrag(, preset= and tantivy have no hits — cost if wrong: none
+127. Task 12: Ruling: SECURITY.md's scope notes were rewritten (not in the plan) — why: they described `nrag serve` and bundle import, which 0.2.0 deletes; the remaining risk is slow input (ReDoS) — cost if wrong: none
+128. Task 12: Ruling: the README keeps the banner image, whose artwork may still show the 0.1 tagline — why: plan Task 12 says the owner replaces it later; only its alt text changed — cost if wrong: the PyPI page shows an outdated banner until replaced
+129. Final: Ruling: acronym sign-offs (TIA, LMK) stay case-insensitive, as the review also proposed lowercase-only — people type "TIA" in capitals as a sign-off; the abbreviation guard fixes the reported inputs — cost if wrong: "what is the stroke type. TIA" loses TIA
+130. Final: Ruling: idx_csc/ (v0.1 index) untracked with git rm --cached; spec and plan lines corrected — the user asked to delete the old code — cost if wrong: none, local copy kept
+131. Final: Ruling: README numbers re-checked at the shipped cleaner (fingerprint e71fae153b48): all 8 phase-2 runs re-run, $0 spent (every cleaned query already cached = identical texts), all 240 summary values identical — the 7 old run files carried a fingerprint matching no commit — cost if wrong: none
+132. Final: Ruling: README charts use the 3 English datasets for every row (Thai in the tables), heavy dumbbell + medium column, no cross-model "beats Qwen3" claim, in-sample and synthetic-noise caveats stated — chart critique (cold reader, design, numbers, claims) — cost if wrong: smaller headline range (+5..+30% instead of +4..+39%)
+133. Final: Ruling: no real noised query shown as an example in the charts — printing noiser output would expose its templates (spec §7 independence) — cost if wrong: readers infer noise strength from words only
+134. Final: Ruling: README images point at main (raw.githubusercontent), not a v0.2.0 tag URL — the tag does not exist until release; GitHub main would show broken images meanwhile — cost if wrong: a later chart change on main also changes the 0.2.0 PyPI page
 
-## Deferred minors (28 ข้อ)
+## Deferred minors (35 ข้อ)
 
 1. Final: minor (deferred): perf-redos:5 CPython NFKC is quadratic on a long combining-mark run (ก + ุ่*50K: 2.1 s); the safe fix needs a Unicode-version-specific pre-sort — README: cap input length upstream
 2. Final: minor (deferred): perf-redos:6 no input cap; linear, but about 100 bytes of regex state per character (1M chars: 97-125 MB peak) and U+FDFA expands 18x under NFKC — README: cap message length upstream (e.g. 100 KB)
@@ -152,3 +169,10 @@
 26. Final: minor (deferred): g4-4 — 'ᵒᵏ' is no longer flattened, because _NFKC_KEEP protects modifier letters for math (xᵢ, 2ˣ). Contrived; the mixed forms were carried before too.
 27. Final: minor (deferred): g1-perf (a) ratio test — A 1x-vs-4x timing ratio is flaky on this loaded machine (load average about 3.4). The absolute 0.5 s bound on 50-100K inputs already fails any quadratic path, since 1e10 steps is seconds.
 28. Final: minor (deferred): residuals of fixed items — Still open: 'คอนเสิร์ตจ๊ะ' and 'ร้านป้าจ๊ะ' lose จ๊ะ; lowercase 'ภาษาอังกฤษใช้คำไหนดีคะ thanks' is cut; 'หรือถ้า…ล่ะ', 'เอ่อ ถ้า…ล่ะ' and 'ได้ไหมคะ แล้วถ้า…ล่ะ' do not carry; 'เด็กนศ.' (left-glued) does not expand; with key 'ส.', the second letter of 'ส.ส.' expands (pre-existing).
+29. Final: minor (deferred): Latin de-elongation rewrites vowel-triple words (Schneeeule, ieeexplore)
+30. Final: minor (deferred): history carried into self-contained 5-8 word English questions with dummy it/this/that (IT acronym, "is it safe to")
+31. Final: minor (deferred): digits ignored by the function-words-only history rule ("how much for 404?" carries)
+32. Final: minor (deferred): "anyone there?" while waiting replaces the follow-up's carry
+33. Final: minor (deferred): rules 1-2 rewrite markup inside inline code (`<b>` in backticks)
+34. Final: minor (deferred): Thai filler-only messages (ครับ, ขอบคุณครับ) and "ok" get history prepended
+35. Final: minor (deferred): test_perf particle_bangs has the least wall-clock headroom (fails only under 4-5x CPU oversubscription)
