@@ -96,7 +96,7 @@ Non-`str` input raises `TypeError`. The functions are pure: no I/O, no global st
 
 Eight retrievers were measured on four datasets. Real queries were wrapped in synthetic chat noise at three levels, then searched four ways: raw, noisy, `clean(noisy)` and `clean(raw)`. The metric is nDCG@10, with 95% paired-bootstrap confidence intervals. The noise generator was written apart from the cleaner, and a test caps how many of its templates the cleaner may remove (at most half). The cleaner was still improved while watching these numbers (for example the stretched-letter rule), so read the noise results as in-sample. All numbers were re-checked against the 0.2.0 cleaner.
 
-Full report (Thai), with every table and the method: [docs/superpowers/reports/2026-12-10-impact-report.md](https://github.com/NineNatthanarong/NRAG/blob/main/docs/superpowers/reports/2026-12-10-impact-report.md).
+Full report (Thai), with every table and the method: [docs/benchmark-report.md](https://github.com/NineNatthanarong/NRAG/blob/main/docs/benchmark-report.md).
 
 **Medium noise.** Each cell gives the nDCG@10 lost to noise (as a percentage of raw), then the share of that loss `clean()` recovers, with the gain in brackets:
 

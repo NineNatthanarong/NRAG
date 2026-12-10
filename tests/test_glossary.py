@@ -195,7 +195,7 @@ TITLES = {"Hello I Love You": "song by The Doors", "Good Morning, Vietnam": "198
     ("Hello, what is our SLA?", "what is our SLA (service level agreement)?"),
 ])
 def test_a_key_that_runs_past_a_greeting_keeps_it(text, expected):
-    """The remedy for titles that open like chat (ledger: accepted title hazards)."""
+    """The remedy for titles that open like chat."""
     assert Cleaner(TITLES)(text) == expected
 
 
@@ -229,8 +229,8 @@ def test_a_glossary_term_turn_is_not_an_ack(glossary, turn):
 def test_noiser_overlap_under_half():
     """At most half of the benchmark's noise templates may be ones clean() removes entirely.
 
-    Keeps the benchmark measuring generalization, not the cleaner undoing its own noiser
-    (spec §7). Judged by behaviour, not string equality: " ขอบคุณครับ" counts as known
+    Keeps the benchmark measuring generalization, not the cleaner undoing its own noiser.
+    Judged by behaviour, not string equality: " ขอบคุณครับ" counts as known
     because the thanks rule removes it, though no list holds that exact string.
     """
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))

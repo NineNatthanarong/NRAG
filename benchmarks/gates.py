@@ -1,4 +1,4 @@
-"""Go/no-go gates for the query-cleaning benchmark (spec §7).
+"""Go/no-go gates for the query-cleaning benchmark.
 
 A cell is one dataset x one embedder: {"dataset", "embedder", "lang", "raw", "noisy",
 optionally "clean_noisy", "clean_raw"}, values are nDCG@10. Cells are judged one by one,

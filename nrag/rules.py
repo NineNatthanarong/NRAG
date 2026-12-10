@@ -1,7 +1,7 @@
 """The cleaning rules. Each is a pure ``str -> str`` built from module-level regexes.
 
 Rule order (see :class:`nrag.cleaner.Cleaner`): normalize -> strip_markup -> strip_filler
--> empty fallback -> glossary -> history. Spec: docs/superpowers/specs/2026-12-09-nrag-clean-design.md §5.
+-> empty fallback -> glossary -> history.
 """
 
 from __future__ import annotations
@@ -731,7 +731,7 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
     Thai: a reference marker or follow-up form, or a short message. English: a reference
     marker, a pronoun in a message of at most 8 words ("who directed it?"), or at most 4
     function words ("how much?"). A short English message with a word of its own ("refund
-    policy?") is a question of its own: measured on TopiOCQA and with unrelated history (spec §7).
+    policy?") is a question of its own: measured on TopiOCQA and with unrelated history.
 
     ``opened``: the message began with a greeting or opener, so only a marker counts.
 

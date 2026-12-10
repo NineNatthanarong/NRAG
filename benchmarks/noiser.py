@@ -2,7 +2,7 @@
 
 Written independently of ``nrag``'s cleaning rules and word lists, so a benchmark built on
 it measures whether the cleaner generalizes to chat noise, not whether it undoes its own
-templates. Levels follow the design spec (docs/superpowers/specs/2026-12-09-nrag-clean-design.md §7).
+templates.
 """
 
 from __future__ import annotations

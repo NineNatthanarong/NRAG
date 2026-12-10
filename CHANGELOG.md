@@ -27,7 +27,7 @@ embedded or searched. The 0.1 embedding-free RAG engine is removed. To keep it, 
   - At heavy noise, `clean()` recovers 53–97% of the loss.
   - On clean queries it stays within ±0.0007.
   - `history` adds 17–23% on TopiOCQA.
-  - Full report: `docs/superpowers/reports/2026-12-10-impact-report.md`.
+  - Full report: `docs/benchmark-report.md`.
 
 ### Removed
 
