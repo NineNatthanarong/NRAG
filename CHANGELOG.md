@@ -4,6 +4,49 @@ All notable changes to NRAG are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/)
 (pre-1.0: minor versions may break APIs).
 
+## [0.2.0] — 2026-12-10
+
+**Breaking.** NRAG is now a rule-based cleaner for chat messages, applied before they are
+embedded or searched. The 0.1 embedding-free RAG engine is removed. To keep it, pin
+`pip install "nrag<0.2"`.
+
+### Added
+
+- `clean(text, *, history=None, glossary=None) -> str`: five deterministic rules.
+  - Normalize Unicode, hidden characters, full-width text and stretched letters.
+  - Strip emoji and markup.
+  - Strip greetings, thanks, sign-offs and Thai polite particles at the edges.
+  - Expand a glossary.
+  - Carry the previous message into a follow-up question.
+- `Cleaner(glossary=...)`: the same rules, with the glossary compiled once.
+- `clean_document(text)`: rule 1 only, for documents before they are embedded, per chunk.
+- `benchmarks/`: the measurement harness (`clean_bench.py`, `variant_bench.py`,
+  `perf_bench.py`, `heldout_check.py`, an independent chat-noise generator and a
+  document-noise generator). It is not part of the installed package. Measured on 8 retrievers
+  and 4 datasets with paired-bootstrap CIs, nDCG@10:
+  - At heavy noise, `clean()` recovers 53–97% of the loss.
+  - On clean queries it stays within ±0.0007.
+  - `history` adds 17–23% on TopiOCQA.
+  - Full report: `docs/superpowers/reports/2026-12-10-impact-report.md`.
+
+### Removed
+
+- The `Nrag` facade and everything behind it:
+  - engines (Tantivy, SQLite FTS5, bm25s, in-memory BM25);
+  - LLM compilation and query expansion;
+  - fusion and routing;
+  - chunking and loaders;
+  - the metadata store;
+  - portable bundles;
+  - the HTTP service;
+  - the TCO model;
+  - LangChain and LlamaIndex adapters;
+  - BEIR and BRIGHT runners.
+- The `nrag` command-line tool.
+- Runtime dependencies: `tantivy`, `snowballstemmer`, `httpx`. The package now has none.
+- Extras `openai`, `bm25s`, `pdf`, `tiktoken`, `eval`. New extras are `dev` and `bench`
+  (benchmarks only).
+
 ## [0.1.4] — 2026-08-08
 
 Retrieval-quality release: the lexical core was benchmarked on four BEIR datasets and
