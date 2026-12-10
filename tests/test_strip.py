@@ -603,6 +603,13 @@ def test_a_request_or_sign_off_after_the_question_goes(raw, expected):
         "Please help me find the claim form",
         "Can I write tia in a formal email?",
         "Help pls",                       # nothing else: the message stays whole
+        # an abbreviation's period is not the end of a sentence: what follows is the subject
+        "Dr. Tia",
+        "i.e. TIA",
+        "e.g. Let Me Know",
+        "a.k.a. LMK",
+        "Mrs. Tia Carrere",
+        "St. Tia",
     ],
 )
 def test_a_request_word_that_is_the_question_stays(text):

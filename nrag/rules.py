@@ -335,9 +335,10 @@ _LEADING = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE, _E
 _SEP = r"(?:[,!:;]|[.\-](?!\w))"
 _LEAD_PUNCT = re.compile(rf"^{_SEP}*(?:\s|{_SEP}+(?=\s|$))*")
 
-# "." needs a space after it: "common.thanks" is an identifier.
+# "." needs a space after it: "common.thanks" is an identifier. An abbreviation's "." (vs., i.e.,
+# a.k.a., Dr.) ends no sentence: "Dr. Tia", "i.e. TIA" are the subject.
 _EN_THANKS = re.compile(
-    rf"([.!?])(?<!\bvs\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS + lex.EN_SIGNOFFS)}|(?<=\.\s)(?:{_alt(lex.EN_CLOSINGS)}))"
+    rf"([.!?])(?<!\bvs\.)(?<!\.\w\.)(?<!\b(?:dr|mr|ms|st|jr|sr)\.)(?<!\bmrs\.)(?<!\bprof\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS + lex.EN_SIGNOFFS)}|(?<=\.\s)(?:{_alt(lex.EN_CLOSINGS)}))"
     rf"[\s.!,]*$", re.IGNORECASE)
 # English thanks, with an optional Thai particle, after a closed Thai clause ("ส่งกี่วันคะ thank you
 # ค่ะ"); elsewhere "thank you" may be a title ("ขอเพลง thank you").
