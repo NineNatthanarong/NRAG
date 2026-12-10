@@ -4,6 +4,19 @@ All notable changes to NRAG are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/)
 (pre-1.0: minor versions may break APIs).
 
+## [0.2.1] — 2026-12-10
+
+Documentation only. `clean()`, `Cleaner` and `clean_document` behave exactly as in 0.2.0.
+
+### Fixed
+
+- The README's link to the full benchmark report works again: the report is now
+  `docs/benchmark-report.md`. The 0.2.0 page on PyPI points to a path that no longer exists.
+- The README now states the rules' limits that 0.2.0 already had: how follow-ups are
+  detected (`history` can attach the earlier message to a short new question or a bare
+  "ok"), the 200-character cut, inline code, English thanks after a comma, capitals,
+  `#` headings, and case-insensitive glossary keys.
+
 ## [0.2.0] — 2026-12-10
 
 **Breaking.** NRAG is now a rule-based cleaner for chat messages, applied before they are

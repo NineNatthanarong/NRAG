@@ -64,13 +64,13 @@ Python 3.10+. No dependencies.
 
 `clean()` applies five rules in order:
 
-1. **Normalize:** Unicode forms, hidden characters, full-width letters, repeated whitespace, and stretched letters (`มากกกก` → `มาก`, `goooood` → `good`).
-2. **Strip markup:** emoji, HTML tags, `**bold**` and `~~strike~~` markers, `#` headings.
-3. **Strip filler:** greetings, thanks, sign-offs and Thai polite particles at the start or end of the message (`hi there`, `thanks in advance`, `ครับ`, `ค่ะ`). A word that may be the question itself stays: `"Hey Jude chords"`, `"hi all my invoices are missing"` and `"what does lmk mean"` are left alone.
+1. **Normalize:** Unicode forms, hidden characters, full-width letters, repeated whitespace, and stretched letters (`มากกกก` → `มาก`, `goooood` → `good`; a run of capitals such as `PLEEEASE` is kept).
+2. **Strip markup:** emoji, HTML tags, `**bold**` and `~~strike~~` markers, and a `#` heading at the start of the message before a capital letter (`# Reset password`).
+3. **Strip filler:** greetings, thanks, sign-offs and Thai polite particles at the start or end of the message (`hi there`, `thanks in advance`, `ครับ`, `ค่ะ`), and Thai particles at the end of each clause. English thanks or a sign-off at the end goes only after a `.`, `!` or `?`: in `"where is my order, thanks"` it stays. A word that may be the question itself stays: `"Hey Jude chords"`, `"hi all my invoices are missing"` and `"what does lmk mean"` are left alone.
 4. **Glossary (optional):** your abbreviations are expanded in place, keeping the abbreviation: `ROI` → `ROI (return on investment)`.
-5. **History:** when the message is a follow-up (`"who directed it?"`, `"แล้วราคาล่ะ"`), the latest earlier message that has content is put in front of it.
+5. **History:** when the message looks like a follow-up (`"who directed it?"`, `"แล้วราคาล่ะ"`), the latest earlier message that has content is cleaned, cut to at most its first 200 characters, and put in front of it. Follow-ups are spotted by their words, not their meaning: a short English message with a pronoun (*it*, *this*, *they*, ...), a Thai message of up to 15 characters, or a bare `"ok"` or `"ครับ"` counts, so a new short question such as `"is this store open on Sunday?"` gets the earlier message too.
 
-Everything else is kept: casing, numbers, URLs, code, punctuation inside the question. If a message is nothing but filler (`"thanks!"`), it is returned normalized rather than emptied.
+Everything else is kept: casing, numbers, URLs, punctuation inside the question, and the text of code. Rules 1 and 2 still run inside backticks, so tags, `**bold**` markers, emoji and stretched letters in inline code go as anywhere else, and the backticks around code are removed. If a message is nothing but filler (`"thanks!"`), it is returned normalized rather than emptied (with `history`, a bare `"ok"` or `"ครับ"` still gets the earlier message, as in rule 5).
 
 ## API
 
@@ -81,7 +81,7 @@ clean(text, *, history=None, glossary=None) -> str
 ```
 
 - `history` is the list of the user's previous messages, oldest first. At most the last three are read.
-- `glossary` maps an abbreviation to its full form.
+- `glossary` maps an abbreviation to its full form. Keys in Latin letters match whole words in any case, so a key that is also an everyday word expands that word too: with `{"IT": "information technology"}`, `"fix it"` becomes `"fix it (information technology)"`.
 
 ```python
 cleaner = Cleaner(glossary={"ROI": "return on investment"})   # build once, reuse

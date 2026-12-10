@@ -7,7 +7,7 @@ authors:
 repository-code: "https://github.com/NineNatthanarong/NRAG"
 url: "https://github.com/NineNatthanarong/NRAG"
 license: MIT
-version: "0.2.0"
+version: "0.2.1"
 date-released: "2026-12-10"
 keywords:
   - retrieval
