@@ -54,19 +54,22 @@ class Cleaner:
         current = self._expand(out)
         if recent and rules.needs_history(out, opened=rules.opens_topic(marked)):
             # the latest of those turns that says something ("ok thanks" does not)
-            for turn in reversed(recent):
-                previous = self._content(turn)
+            for i in range(n - 1, n - 1 - len(recent), -1):
+                previous = self._content(history[i])
                 if previous:
                     # led by the conversation's first question, its topic: a follow-up's
                     # previous turn is often a follow-up itself ("and the second one?")
-                    first = self._first_content(history, n)
+                    first = self._first_content(history, i) or previous
                     parts = dict.fromkeys(p for p in (first, previous, current) if p)
                     return rules.collapse_runs(" ".join(parts))
         return rules.collapse_runs(current)
 
-    def _first_content(self, history: Sequence[str], n: int) -> str:
-        """The earliest turn of the whole history that says something; "" if none does."""
-        for i in range(n):
+    def _first_content(self, history: Sequence[str], end: int) -> str:
+        """The earliest of the turns before ``end`` that says something; "" if none does.
+
+        Stops before the previous turn, which is already cleaned: a long one is costly twice.
+        """
+        for i in range(end):
             turn = history[i]
             if not isinstance(turn, str):
                 raise TypeError(f"history items must be str, got {type(turn).__name__}")
