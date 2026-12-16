@@ -61,7 +61,7 @@ def test_fail_harm():
     a["clean_raw"] = 0.697  # below raw - 0.002 = 0.698
     verdict, reasons = phase2_verdict([a, b])
     assert verdict == "fail"
-    assert len(reasons) == 1 and "scifact" in reasons[0] and "clean(raw)" in reasons[0]
+    assert len(reasons) == 1 and "scifact" in reasons[0] and "to_query(raw)" in reasons[0]
 
 
 def test_conv_verdict():

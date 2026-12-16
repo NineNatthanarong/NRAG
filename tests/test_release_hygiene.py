@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_version():
-    assert nrag.__version__ == "0.2.1"
+    assert nrag.__version__ == "0.3.0"
 
 
 def test_no_runtime_dependencies():
@@ -26,7 +26,7 @@ def test_no_runtime_dependencies():
 
 
 def test_public_api_is_the_cleaner_only():
-    assert set(nrag.__all__) == {"clean", "Cleaner", "clean_document", "__version__"}
+    assert set(nrag.__all__) == {"to_query", "Cleaner", "to_document", "__version__"}
     for name in nrag.__all__:
         assert hasattr(nrag, name), name
 

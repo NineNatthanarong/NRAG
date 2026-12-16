@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from nrag import clean, rules
+from nrag import rules, to_query
 from nrag.rules import is_ack, needs_history
 
 UNIT = "สวัสดีครับ รบกวนสอบถาม **ค่าธรรมเนียม** <b>card</b> `code` 😅 how much? thanks! "
@@ -59,7 +59,7 @@ def test_long_input_linear(name):
     text = PATHOLOGICAL[name]
     assert len(text) >= 50_000
     t0 = time.perf_counter()
-    out = clean(text, history=["previous question about fees"])
+    out = to_query(text, history=["previous question about fees"])
     assert time.perf_counter() - t0 < 0.5, name
     assert out
 
@@ -81,7 +81,7 @@ HISTORY_TURNS = {
 def test_earlier_turn_is_fast(name):
     assert needs_history(FOLLOW_UP)
     t0 = time.perf_counter()
-    out = clean(FOLLOW_UP, history=[HISTORY_TURNS[name]])
+    out = to_query(FOLLOW_UP, history=[HISTORY_TURNS[name]])
     assert time.perf_counter() - t0 < 0.05, name
     assert out.endswith(" " + FOLLOW_UP)  # the earlier turn was read and carried
 
@@ -90,7 +90,7 @@ def test_earlier_turn_is_fast(name):
 def test_long_earlier_turn_linear(name):
     assert needs_history(FOLLOW_UP)
     t0 = time.perf_counter()
-    out = clean(FOLLOW_UP, history=[PATHOLOGICAL[name]])
+    out = to_query(FOLLOW_UP, history=[PATHOLOGICAL[name]])
     assert time.perf_counter() - t0 < 0.5, name
     assert out.endswith(FOLLOW_UP)
 

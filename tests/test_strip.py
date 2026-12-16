@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from nrag import clean
+from nrag import to_document, to_query
 from nrag.rules import strip_filler, strip_markup
 
 
@@ -68,7 +68,7 @@ def test_strip_markup_leaves_alone(text):
     ],
 )
 def test_clean_chat(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -88,26 +88,26 @@ def test_clean_chat(raw, expected):
     ],
 )
 def test_hazards_unchanged(text):
-    assert clean(text) == text
+    assert to_query(text) == text
 
 
 def test_particle_after_word_ending_in_na_keeps_the_word():
     # stripping a compound นะคะ would eat the นะ of ชนะ
-    assert clean("ทีมไหนชนะคะ") == "ทีมไหนชนะ"
+    assert to_query("ทีมไหนชนะคะ") == "ทีมไหนชนะ"
 
 
 def test_all_filler_not_empty():
     """Review Focus #2: stripped to nothing word-like -> the normalized original, never ""."""
-    assert clean("สวัสดีครับ") == "สวัสดีครับ"
-    assert clean("thanks!") == "thanks!"
-    assert clean("🙏") == "🙏"
-    assert clean("Hi!") == "Hi!"
-    assert clean("Hi, I have a question:") == "Hi, I have a question:"
-    assert clean("ครับ ๆ") == "ครับ ๆ"  # ๆ only repeats the particle: not a word on its own
+    assert to_query("สวัสดีครับ") == "สวัสดีครับ"
+    assert to_query("thanks!") == "thanks!"
+    assert to_query("🙏") == "🙏"
+    assert to_query("Hi!") == "Hi!"
+    assert to_query("Hi, I have a question:") == "Hi, I have a question:"
+    assert to_query("ครับ ๆ") == "ครับ ๆ"  # ๆ only repeats the particle: not a word on its own
     # ... but filler that a rule keeps on purpose leaves words behind, so the result is partial
-    assert clean("thanks 🙏") == "thanks"  # thanks is stripped only after sentence punctuation
-    assert clean("ขอบคุณนะครับ") == "ขอบคุณนะ"  # Thai thanks only after whitespace; bare นะ stays
-    assert clean("Hi, I have a question") == "I have a question"
+    assert to_query("thanks 🙏") == "thanks"  # thanks is stripped only after sentence punctuation
+    assert to_query("ขอบคุณนะครับ") == "ขอบคุณนะ"  # Thai thanks only after whitespace; bare นะ stays
+    assert to_query("Hi, I have a question") == "I have a question"
 
 
 def test_strip_filler_is_idempotent():
@@ -149,7 +149,7 @@ def test_strip_filler_is_idempotent():
     ],
 )
 def test_quoted_and_code_text_keeps_its_filler(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -173,7 +173,7 @@ def test_quoted_and_code_text_keeps_its_filler(raw, expected):
     ],
 )
 def test_emoji_named_as_the_subject_is_kept(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -209,7 +209,7 @@ def test_emoji_named_as_the_subject_is_kept(raw, expected):
     ],
 )
 def test_markup_rule_leaves_subjects_alone(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -302,7 +302,7 @@ def test_markup_rule_leaves_subjects_alone(raw, expected):
     ],
 )
 def test_filler_rule_fuzz_cases(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -314,7 +314,7 @@ def test_filler_rule_fuzz_cases(raw, expected):
     ],
 )
 def test_addressee_needs_punctuation_after_it(text):
-    assert clean(text) == text
+    assert to_query(text) == text
 
 
 @pytest.mark.parametrize(
@@ -332,7 +332,7 @@ def test_addressee_needs_punctuation_after_it(text):
     ],
 )
 def test_greeting_word_as_subject_is_kept(text):
-    assert clean(text) == text
+    assert to_query(text) == text
 
 
 @pytest.mark.parametrize(
@@ -357,7 +357,7 @@ def test_greeting_word_as_subject_is_kept(text):
     ],
 )
 def test_greeting_before_a_question_still_goes(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -428,7 +428,7 @@ def test_greeting_before_a_question_still_goes(text, expected):
     ],
 )
 def test_research_lexicon_additions(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -469,7 +469,7 @@ def test_research_lexicon_additions(text, expected):
     ],
 )
 def test_heldout_misses(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -626,7 +626,7 @@ def test_heldout_misses(text, expected):
     ],
 )
 def test_fuzz_batch_4(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -646,7 +646,7 @@ def test_fuzz_batch_4(text, expected):
     ],
 )
 def test_language_questions_still_lose_their_closing_filler(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -678,8 +678,8 @@ def test_language_questions_still_lose_their_closing_filler(text, expected):
     ],
 )
 def test_stacked_closing_thanks_go_in_one_call(raw, expected):
-    assert clean(raw) == expected
-    assert clean(clean(raw)) == clean(raw)
+    assert to_query(raw) == expected
+    assert to_query(to_query(raw)) == to_query(raw)
 
 
 @pytest.mark.parametrize(
@@ -696,7 +696,7 @@ def test_stacked_closing_thanks_go_in_one_call(raw, expected):
     ],
 )
 def test_a_request_or_sign_off_after_the_question_goes(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -717,7 +717,7 @@ def test_a_request_or_sign_off_after_the_question_goes(raw, expected):
     ],
 )
 def test_a_request_word_that_is_the_question_stays(text):
-    assert clean(text) == text
+    assert to_query(text) == text
 
 
 @pytest.mark.parametrize(
@@ -730,7 +730,7 @@ def test_a_request_word_that_is_the_question_stays(text):
     ],
 )
 def test_an_opener_before_a_question_goes(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -743,4 +743,24 @@ def test_an_opener_before_a_question_goes(raw, expected):
     ],
 )
 def test_an_opener_that_is_the_subject_stays(text):
-    assert clean(text) == text
+    assert to_query(text) == text
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("Chronic Headaches aaaaand Pork", "Chronic Headaches and Pork"),  # starts with its run
+        ("a high-faaaaat meal", "a high-fat meal"),  # next to a hyphen
+        ("WHYYYY is it slow", "WHY is it slow"),  # capitals
+        ("yyyy-MM-dd vs YYYY-MM-dd", "yyyy-MM-dd vs YYYY-MM-dd"),  # only the run: a format
+        ("#fff vs #ffffff in CSS", "#fff vs #ffffff in CSS"),  # a colour
+        ("see https://aaaa.example.com/bbbbb", "see https://aaaa.example.com/bbbbb"),
+        ("ราคาาาาาา เท่าไหร่", to_query("ราคาาาาาา เท่าไหร่")),  # Thai: rule 1's job
+    ],
+)
+def test_runs_of_four_left_by_rule_1_collapse_in_the_query(raw, expected):
+    assert to_query(raw) == expected
+
+
+def test_runs_stay_in_documents():
+    assert to_document("aaaaand") == "aaaaand"

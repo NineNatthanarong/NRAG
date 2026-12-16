@@ -104,12 +104,12 @@ def noise_chart(data: dict) -> str:
     h = y_end + 150
     ex = rows[0]
     body = [
-        text(PAD, 50, f"clean() wins back {min(back):.0f}–{max(back):.0f}% of what heavy chat noise costs", 23, INK, 650),
+        text(PAD, 50, f"to_query() wins back {min(back):.0f}–{max(back):.0f}% of what heavy chat noise costs", 23, INK, 650),
         text(PAD, 80, "Mean nDCG@10 over scifact, nfcorpus and fiqa, as a % of the same retriever's score on the "
                       "original query.", 15, INK2),
         text(PAD, 101, f"Heavy noise costs {min(lost):.0f}–{max(lost):.0f}%. Each row is scaled to its own "
                        "retriever, so the rows are not a ranking.", 15, INK2),
-        *legend(140, "noisy message", "after clean()"),
+        *legend(140, "noisy message", "after to_query()"),
         text((col_h + col_m) / 2 - 22, top - 44, "gain vs noisy", 13, INK, 600, "middle"),
         text(col_h, top - 22, "heavy", 13, INK2, 400, "end"),
         text(col_m, top - 22, "medium", 13, INK2, 400, "end"),
@@ -132,14 +132,14 @@ def noise_chart(data: dict) -> str:
     n, c, g = ex[3]["heavy"]
     foot = y_end + 80
     body += [
-        text(PAD, foot, f"Gain = nDCG@10 after clean() ÷ nDCG@10 of the noisy message − 1. {ex[1]}, heavy: "
+        text(PAD, foot, f"Gain = nDCG@10 after to_query() ÷ nDCG@10 of the noisy message − 1. {ex[1]}, heavy: "
                         f"{n:.0f}% → {c:.0f}% of the original = +{g:.0f}%.", 13, INK2),
         text(PAD, foot + 20, "The noise is synthetic: our generator adds greetings, thanks, polite particles, emoji "
                              "and stretched letters to real queries.", 13, INK2),
         text(PAD, foot + 40, "Every heavy-noise gain is significant on every dataset (paired-bootstrap 95% CI). "
                              "Light noise costs under 2%. Thai: see the tables.", 13, INK2),
     ]
-    return card(h, body, "Dumbbell chart: mean nDCG@10 of heavily noised chat queries and of clean() output, as a "
+    return card(h, body, "Dumbbell chart: mean nDCG@10 of heavily noised chat queries and of to_query() output, as a "
                          "share of the original query's score, for 8 retrievers, with heavy and medium gains.")
 
 
@@ -151,21 +151,21 @@ def history_chart(data: dict) -> str:
     dif = [v["with"] - v["without"] for *_, v in rows]
     n_turns = rows[0][2]["n_turns"]
     label_w, x1, col = 232, 812, 912
-    x0, lo, hi = PAD + label_w, 0.12, 0.36
+    x0, lo, hi = PAD + label_w, 0.12, 0.44
     sx = lambda v: x0 + (v - lo) / (hi - lo) * (x1 - x0)  # noqa: E731
     top, row_h = 206, 42
     y_end = top + row_h * (len(rows) - 1) + 20
-    h = y_end + 150
+    h = y_end + 170
     body = [
         text(PAD, 50, f"Follow-up questions need the conversation: history= adds {min(pct):.0f}–{max(pct):.0f}%",
              23, INK, 650),
         text(PAD, 80, f"nDCG@10 on TopiOCQA (English): {n_turns:,} turns of real human conversations, "
                       "such as \"who directed it?\" after a question.", 15, INK2),
         text(PAD, 101, "Baseline: the follow-up alone, already cleaned. Same row order as the noise chart.", 15, INK2),
-        *legend(140, "follow-up alone: clean(message)", "with history: clean(message, history=earlier_messages)"),
+        *legend(140, "follow-up alone: to_query(message)", "with history: to_query(message, history=earlier_messages)"),
         text(col, top - 22, "relative gain", 13, INK2, 400, "end"),
     ]
-    for t in (0.15, 0.20, 0.25, 0.30, 0.35):
+    for t in (0.15, 0.20, 0.25, 0.30, 0.35, 0.40):
         body.append(f'<line x1="{sx(t):.1f}" y1="{top - 14}" x2="{sx(t):.1f}" y2="{y_end}" stroke="{GRID}" stroke-width="1"/>')
         body.append(text(sx(t), y_end + 20, f"{t:.2f}", 13, INK2, 400, "middle", True))
     body.append(text((x0 + x1) / 2, y_end + 42, "nDCG@10 (higher is better)", 13, INK2, 400, "middle"))
@@ -183,6 +183,8 @@ def history_chart(data: dict) -> str:
                              "Thai follow-ups are not measured here.", 13, INK2),
         text(PAD, foot + 40, "The corpus is a 20,000-passage subset holding every gold passage, so absolute "
                              "scores run high: compare the two dots in a row.", 13, INK2),
+        text(PAD, foot + 60, "The cost: a new question sent with unrelated history loses up to 0.013 nDCG@10 "
+                             "(docs/diy-vs-nrag.md).", 13, INK2),
     ]
     return card(h, body, "Dumbbell chart: nDCG@10 on TopiOCQA follow-up turns without and with history, "
                          "for 8 retrievers.")

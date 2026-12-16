@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from nrag import Cleaner, clean
+from nrag import Cleaner, to_query
 
 KYS = {"กยศ": "กองทุนเงินให้กู้ยืมเพื่อการศึกษา"}
 SLA = {"SLA": "service level agreement"}
@@ -52,7 +52,7 @@ IDS = {
 )
 def test_latin_key_inside_a_longer_token_is_left_alone(text):
     """URLs, paths, e-mails, file names and hyphenated IDs stay contiguous (spec: whole tokens)."""
-    assert Cleaner(IDS)(text) == clean(text)
+    assert Cleaner(IDS)(text) == to_query(text)
 
 
 @pytest.mark.parametrize(
@@ -91,7 +91,7 @@ FDA = {"อย": "สำนักงานคณะกรรมการอา�
 )
 def test_short_thai_key_never_splits_a_word(glossary, text):
     """A key of 1-2 Thai characters is everywhere inside longer words: it must stand alone."""
-    assert Cleaner(glossary)(text) == clean(text)
+    assert Cleaner(glossary)(text) == to_query(text)
 
 
 @pytest.mark.parametrize(
@@ -142,11 +142,11 @@ def test_every_occurrence_expanded():
 def test_clean_kwarg_matches_cleaner():
     for t in ("กยศ กู้ได้กี่บาทครับ", "what is our sla?", "nothing to expand"):
         g = {**KYS, **SLA}
-        assert clean(t, glossary=g) == Cleaner(g)(t)
+        assert to_query(t, glossary=g) == Cleaner(g)(t)
 
 
 def test_empty_glossary_is_identity():
-    assert Cleaner({})("what is our sla?") == clean("what is our sla?")
+    assert Cleaner({})("what is our sla?") == to_query("what is our sla?")
 
 
 @pytest.mark.parametrize(
@@ -171,7 +171,7 @@ def test_non_mapping_glossary_rejected(bad):
     with pytest.raises(TypeError, match="glossary must be a mapping"):
         Cleaner(bad)
     with pytest.raises(TypeError, match="glossary must be a mapping"):
-        clean("what is our sla?", glossary=bad)
+        to_query("what is our sla?", glossary=bad)
 
 
 def test_any_mapping_is_a_glossary():
@@ -180,7 +180,7 @@ def test_any_mapping_is_a_glossary():
 
     for g in (OrderedDict(SLA), MappingProxyType(SLA)):
         assert Cleaner(g)("what is our sla?") == "what is our sla (service level agreement)?"
-    assert clean("what is our sla?", glossary={}) == "what is our sla?"
+    assert to_query("what is our sla?", glossary={}) == "what is our sla?"
 
 
 @pytest.mark.parametrize(
@@ -194,7 +194,7 @@ def test_any_mapping_is_a_glossary():
 )
 def test_turkish_dotted_i_is_left_alone(glossary, text):
     """re's IGNORECASE matches Turkish dotted/dotless I to i, casefold() does not: no crash."""
-    assert Cleaner(glossary)(text) == clean(text)
+    assert Cleaner(glossary)(text) == to_query(text)
 
 
 def test_turkish_dotted_i_in_history():
@@ -234,7 +234,7 @@ def test_keys_are_normalized_like_the_text(glossary, text, expected):
 
 def test_full_form_is_normalized_like_the_text():
     text = "ม.6 คือ มัธยมศึกษาปีที่ \u0e56 ใช่ไหม"  # already written out, with a Thai digit
-    assert Cleaner({"ม.6": "มัธยมศึกษาปีที่ \u0e56"})(text) == clean(text)
+    assert Cleaner({"ม.6": "มัธยมศึกษาปีที่ \u0e56"})(text) == to_query(text)
 
 
 def test_key_that_normalizes_to_nothing_rejected():
@@ -275,7 +275,7 @@ def test_the_carry_cut_never_shortens_a_key_into_another():
     g = {"สปส": "สำนักงานประกันสังคม", "สปสช": "สำนักงานหลักประกันสุขภาพแห่งชาติ"}
     body = "รายละเอียดเพิ่มเติมเกี่ยวกับสิทธิการรักษาพยาบาลของผู้ประกันตนและครอบครัว" * 5
     turn = body[:197] + "สปสชคุ้มครองไหม" + "เพิ่มเติมอีกนิด" * 5
-    assert clean(turn) == turn
+    assert to_query(turn) == turn
     assert Cleaner(g)("แล้วอันนั้นล่ะ", history=[turn]) == body[:197] + " แล้วอันนั้นล่ะ"
 
 
@@ -293,11 +293,14 @@ def test_a_glossary_term_turn_is_not_an_ack(glossary, turn):
     out = Cleaner(glossary)(
         "is there a python library for it?", history=["How do I reset my router password?", turn]
     )
-    assert out == f"{turn} ({glossary[turn]}) is there a python library for it?"
+    assert out == (
+        f"How do I reset my router password? {turn} ({glossary[turn]}) "
+        "is there a python library for it?"
+    )
 
 
 def test_noiser_overlap_under_half():
-    """At most half of the benchmark's noise templates may be ones clean() removes entirely.
+    """At most half of the benchmark's noise templates may be ones to_query() removes entirely.
 
     Keeps the benchmark measuring generalization, not the cleaner undoing its own noiser.
     Judged by behaviour, not string equality: " ขอบคุณครับ" counts as known
@@ -312,6 +315,6 @@ def test_noiser_overlap_under_half():
         for kind in ("greeting", "trailing"):
             temps = kinds[kind]
             removed = [
-                t for t in temps if clean(t + q if kind == "greeting" else q + t) == clean(q)
+                t for t in temps if to_query(t + q if kind == "greeting" else q + t) == to_query(q)
             ]
             assert len(removed) / len(temps) <= 0.5, (lang, kind, removed)

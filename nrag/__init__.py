@@ -2,18 +2,18 @@
 
 Public surface::
 
-    from nrag import clean, Cleaner, clean_document
+    from nrag import to_query, Cleaner, to_document
 
-    query = clean(user_message, history=earlier_user_messages)  # str -> str
-    chunk = clean_document(raw_chunk)                           # rule 1 only
+    query = to_query(user_message, history=earlier_user_messages)  # str -> str
+    chunk = to_document(raw_chunk)                              # rule 1 only
 
 No dependencies, no model, no network.
 """
 
 from __future__ import annotations
 
-from .cleaner import Cleaner, clean, clean_document
+from .cleaner import Cleaner, to_document, to_query
 
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
-__all__ = ["Cleaner", "__version__", "clean", "clean_document"]
+__all__ = ["Cleaner", "__version__", "to_document", "to_query"]

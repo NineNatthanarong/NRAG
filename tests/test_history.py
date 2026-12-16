@@ -4,7 +4,7 @@ from collections import UserList, deque
 
 import pytest
 
-from nrag import Cleaner, clean
+from nrag import Cleaner, to_query
 from nrag.rules import is_ack, needs_history
 
 
@@ -14,39 +14,48 @@ def test_thai_reference():
 
 
 def test_english_reference():
-    out = clean("what about the pro plan?", history=["How much is the basic plan?"])
+    out = to_query("what about the pro plan?", history=["How much is the basic plan?"])
     assert out == "How much is the basic plan? what about the pro plan?"
 
 
 def test_self_contained_untouched():
     q = "How do I reset my password on the mobile app"
-    assert clean(q, history=["What are your opening hours?"]) == q
+    assert to_query(q, history=["What are your opening hours?"]) == q
 
 
 @pytest.mark.parametrize("history", [None, [], ()])
 def test_no_history_no_carry(history):
-    assert clean("what about the pro plan?", history=history) == "what about the pro plan?"
+    assert to_query("what about the pro plan?", history=history) == "what about the pro plan?"
 
 
-def test_only_last_turn():
-    out = clean(
+def test_first_and_last_turn():
+    """The conversation's first question leads, then the previous turn: the topic and the context."""
+    out = to_query(
         "and for students?", history=["Do you ship to Japan?", "How much is the premium plan?"]
     )
-    assert out == "How much is the premium plan? and for students?"
+    assert out == "Do you ship to Japan? How much is the premium plan? and for students?"
+
+
+def test_first_question_is_taken_from_the_whole_history():
+    """The first question is read even outside the 3-turn window; acks before it are skipped."""
+    history = ["ok", "Which laptops do you sell?", "a", "b", "c", "How much is the X1?"]
+    assert to_query("and the X2?", history=history) == (
+        "Which laptops do you sell? How much is the X1? and the X2?"
+    )
 
 
 def test_it_does_not_trigger():
     q = "Is it possible to export data to CSV from the dashboard"
-    assert clean(q, history=["How much is the premium plan?"]) == q
+    assert to_query(q, history=["How much is the premium plan?"]) == q
 
 
 def test_previous_turn_is_cleaned_too():
-    out = clean("ตัวนี้ราคาเท่าไหร่คะ", history=["สวัสดีค่ะ มีบัตรเดบิตแบบไหนบ้างคะ 🙏"])
+    out = to_query("ตัวนี้ราคาเท่าไหร่คะ", history=["สวัสดีค่ะ มีบัตรเดบิตแบบไหนบ้างคะ 🙏"])
     assert out == "มีบัตรเดบิตแบบไหนบ้าง ตัวนี้ราคาเท่าไหร่"
 
 
 def test_empty_previous_turn_adds_nothing():
-    assert clean("what about the pro plan?", history=["   "]) == "what about the pro plan?"
+    assert to_query("what about the pro plan?", history=["   "]) == "what about the pro plan?"
 
 
 def test_glossary_applies_to_both_turns():
@@ -59,21 +68,21 @@ def test_glossary_applies_to_both_turns():
 @pytest.mark.parametrize("bad", ["a single string", b"bytes", 42, [None]])
 def test_bad_history_rejected(bad):
     with pytest.raises(TypeError, match="history"):
-        clean("what about it?", history=bad)
+        to_query("what about it?", history=bad)
 
 
 @pytest.mark.parametrize("box", [list, tuple, UserList, deque, lambda h: deque(h, maxlen=10)])
 def test_any_sequence_history_works_like_a_list(box):
     """deque(maxlen=N) is the usual chat-history buffer; it is a Sequence but cannot slice."""
     h = ["Do you ship to Japan?", "How much is the basic plan?", "ok", "thanks"]
-    assert clean("what about the pro plan?", history=box(h)) == (
-        "How much is the basic plan? what about the pro plan?"
+    assert to_query("what about the pro plan?", history=box(h)) == (
+        "Do you ship to Japan? How much is the basic plan? what about the pro plan?"
     )
-    assert clean("what about the pro plan?", history=box([h[0], "ok", "thanks", "ok"])) == (
+    assert to_query("what about the pro plan?", history=box([h[0], "ok", "thanks", "ok"])) == (
         "what about the pro plan?"
     )  # 4 turns back: outside the window
     with pytest.raises(TypeError, match="history items must be str, got int"):
-        clean("and that one?", history=box(["ok", 3]))
+        to_query("and that one?", history=box(["ok", 3]))
 
 
 @pytest.mark.parametrize(
@@ -113,7 +122,7 @@ def test_any_sequence_history_works_like_a_list(box):
         ("And does it come with a charger", True),
         # a marker inside a hyphenated word, or AND the operator, points nowhere
         ("why was I charged this one-time fee of $25", False),
-        ("the other one-way ticket was cheaper, why", False),
+        ("the other one-way ticket was cheaper, why", True),  # not for one-way: "other" points back
         ("AND operator not working in my Excel IF formula", False),
         ("that one-- is it waterproof and does it fold?", True),  # a double hyphen is a dash
         ("บัตรเครดิตมีค่าธรรมเนียมรายปีไหม", False),
@@ -361,8 +370,10 @@ def test_is_not_ack(text):
         (
             "แล้วกินยาอะไรได้บ้าง",
             ["iPhone 15 Pro ราคาเท่าไหร่", "สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม ทำไงดีคะ"],
-            "น้อง 3 เดือน ไม่ยอมกินนม ทำไงดี แล้วกินยาอะไรได้บ้าง",
-        ),  # ... but the baby is that turn's subject
+            # the baby is that turn's subject; known cost: the first question leads even after a
+            # topic switch (measured: TopiOCQA and unrelated history still gain, docs/diy-vs-nrag.md)
+            "iPhone 15 Pro ราคาเท่าไหร่ น้อง 3 เดือน ไม่ยอมกินนม ทำไงดี แล้วกินยาอะไรได้บ้าง",
+        ),
         (
             "what about the pro plan?",
             ["How much is the basic plan?", "ok thanks"],
@@ -461,7 +472,7 @@ def test_is_not_ack(text):
         (
             "how much is it?",
             ["Do you have the Sony WH-1000XM5 headphones in black?", "yes, the black one"],
-            "yes, the black one how much is it?",
+            "Do you have the Sony WH-1000XM5 headphones in black? yes, the black one how much is it?",
         ),
         # Thai follow-ups: a closing ล่ะ, a leading แล้ว
         ("ถ้าเป็นบัตรเดบิตล่ะคะ", ["บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหมคะ"], "บัตรเครดิตใช้ที่ญี่ปุ่นได้ไหม ถ้าเป็นบัตรเดบิตล่ะ"),
@@ -536,7 +547,7 @@ def test_is_not_ack(text):
     ],
 )
 def test_history_fuzz_cases(text, history, expected):
-    assert clean(text, history=history) == expected
+    assert to_query(text, history=history) == expected
 
 
 @pytest.mark.parametrize(
@@ -551,24 +562,24 @@ def test_history_fuzz_cases(text, history, expected):
     ],
 )
 def test_length_rule_is_for_english_and_thai_only(text, history):
-    assert clean(text, history=history) == clean(text)
+    assert to_query(text, history=history) == to_query(text)
 
 
 def test_bad_history_item_is_named():
     with pytest.raises(TypeError, match="history items must be str, got int"):
-        clean("and that one?", history=["ok", 3])
+        to_query("and that one?", history=["ok", 3])
 
 
 def test_accented_names_are_still_english():
     # é is a Latin letter: the English pronoun rule still applies
-    assert clean(
+    assert to_query(
         "who created Pokémon and when did it launch", history=["what does Nintendo make"]
     ) == ("what does Nintendo make who created Pokémon and when did it launch")
 
 
 def test_a_long_previous_turn_is_cut_to_its_start():
     prev = "I have been trying to verify my business account since Monday and nothing arrives. " * 6
-    out = clean("is it open on Sunday?", history=[prev])
+    out = to_query("is it open on Sunday?", history=[prev])
     assert out.startswith("I have been trying to verify my business account")
     assert out.endswith(" is it open on Sunday?")
     assert len(out) <= 200 + len(" is it open on Sunday?")
@@ -603,7 +614,7 @@ def test_the_carry_limit_counts_the_users_words_not_glossary_expansions():
         ("and?", True),
         # a short message with a word of its own is a new question
         ("vitamin d deficiency", False),
-        ("price of the pro plan", False),
+        ("price of the pro plan", True),  # "the" in a short lower-case message: measured to pay
         ("is there a fee", False),  # existential there
         ("Is it possible to export data to CSV from the dashboard", False),  # past 8 words
     ],
@@ -619,6 +630,6 @@ def test_a_greeting_opens_a_new_question(text):
 
 def test_short_topic_after_unrelated_history_is_untouched():
     assert (
-        clean("vitamin d deficiency", history=["how do I renew my passport?"])
+        to_query("vitamin d deficiency", history=["how do I renew my passport?"])
         == "vitamin d deficiency"
     )

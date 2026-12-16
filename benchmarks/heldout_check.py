@@ -1,8 +1,8 @@
-"""Does clean() keep what matters and drop the filler? An offline check: no embedder, no network.
+"""Does to_query() keep what matters and drop the filler? An offline check: no embedder, no network.
 
 Reads JSON Lines written by annotators who never saw the cleaner's rules (benchmarks/heldout/).
 Each line: {"id", "lang", "message", "history", "core", "must_keep", "must_drop", "trap"}.
-Per file it reports, for clean(message) without history:
+Per file it reports, for to_query(message) without history:
   keep  share of must_keep strings that survive (anything under 100% is a harm: listed below)
   drop  share of must_drop strings that are gone (recall of the filler rules)
   core  share of messages whose output equals the annotated core query, ignoring case and
@@ -24,7 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from nrag import clean  # noqa: E402
+from nrag import to_query  # noqa: E402
 from nrag.rules import normalize  # noqa: E402
 
 
@@ -43,7 +43,7 @@ def score(rows: list[dict]) -> dict:
     keep = kept = drop = dropped = core = 0
     lost, missed = [], []
     for r in rows:
-        out = clean(r["message"])
+        out = to_query(r["message"])
         for s in r["must_keep"]:
             keep += 1
             if _present(s, out):

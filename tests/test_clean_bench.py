@@ -397,7 +397,7 @@ def test_the_verdict_judges_the_plain_corpus_unless_asked(monkeypatch):
 
 
 def test_a_doc_variant_embeds_only_the_documents_it_changes(bench, monkeypatch):
-    from nrag import clean_document
+    from nrag import to_document
 
     messy = {
         d: (
@@ -411,9 +411,9 @@ def test_a_doc_variant_embeds_only_the_documents_it_changes(bench, monkeypatch):
     run = ("--phase", "0", "--datasets", "scifact", "--models", TE3, "--levels", "medium")
     bench(*run)
     before = len(Fake.sent)
-    bench(*run, "--doc-proc", "clean_document")
+    bench(*run, "--doc-proc", "to_document")
     texts = [clean_bench.doc_text(d) for d in messy.values()]
-    changed = {clean_document(t) for t in texts if clean_document(t) != t}
+    changed = {to_document(t) for t in texts if to_document(t) != t}
     assert len(changed) == 4
     assert [t for b in Fake.sent[before:] for t in b] == sorted(changed)
 
@@ -571,11 +571,11 @@ def test_per_query_scores_back_paired_cis_in_the_report(bench, monkeypatch):
         assert len(per) == r["n_queries"]
         assert sum(per.values()) / len(per) == pytest.approx(r["metrics"]["ndcg@10"])
     cols = _ci_cols(clean_bench.RESULTS_MD.read_text(encoding="utf-8"), "scifact", "bm25")
-    raw, noisy, cn = (float(cols[k]) for k in ("raw", "noisy", "clean(noisy)"))
+    raw, noisy, cn = (float(cols[k]) for k in ("raw", "noisy", "to_query(noisy)"))
     cis = {}
     for col, delta in (
         ("noisy−raw (95% CI)", noisy - raw),
-        ("clean(noisy)−noisy (95% CI)", cn - noisy),
+        ("to_query(noisy)−noisy (95% CI)", cn - noisy),
     ):
         point, lo, hi = map(float, re.match(r"(\S+) \[(\S+), (\S+)\]", cols[col]).groups())
         assert point == pytest.approx(delta, abs=1e-4) and lo <= point <= hi
@@ -628,7 +628,7 @@ def test_changed_is_the_share_an_arm_changed_of_its_own_input(bench, monkeypatch
     monkeypatch.setattr(clean_bench, "DATASETS", ("scifact",))
     monkeypatch.setattr(
         clean_bench,
-        "noise",  # clean() undoes every other one: back to raw
+        "noise",  # to_query() undoes every other one: back to raw
         lambda q, level, lang, rng: f"hey {q}" if len(q) % 2 else q,
     )
     bench("--phase", "2", "--datasets", "scifact", "--models", "bm25", "--levels", "medium")

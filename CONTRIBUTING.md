@@ -34,7 +34,7 @@ CI runs lint on every PR. Type checking is a non-blocking baseline; new code sho
 - A failing test first, for bug fixes and new rules.
 - A rule must not remove words that can be the question itself. Add the risky inputs to `tests/test_hazards.py` (or `tests/data/hazards.json`). A harm is worse than a miss.
 - Never tune the word lists in `nrag/lexicon.py` by reading the benchmark noise generator (`benchmarks/noiser.py`). `tests/test_glossary.py` caps how many of its templates the cleaner may remove, so the benchmark keeps measuring general rules.
-- Keep `clean()` fast. `benchmarks/perf_bench.py` must stay at p50 ≤ 50 µs.
+- Keep `to_query()` fast. `benchmarks/perf_bench.py` must stay at p50 ≤ 50 µs.
 - Benchmark claims need a checked-in, runnable script and a stated model, dataset and seed.
 - The package has no runtime dependencies. `tests/test_release_hygiene.py` enforces it.
 

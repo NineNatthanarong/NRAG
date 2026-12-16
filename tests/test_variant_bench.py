@@ -86,7 +86,7 @@ def test_an_identity_variant_changes_nothing_and_says_so(vb):
     assert r["variant(noisy)"] == r["noisy"] and r["variant(raw)"] == r["raw"]
     assert r["changed noisy / raw"] == "0% / 0%" and float(r["harm"]) == 0
     assert r["variant(raw)−raw (95% CI)"] == "+0.0000 [+0.0000, +0.0000]"
-    # the baseline is nrag.clean: variant−baseline on noisy is noisy − clean(noisy)
+    # the baseline is nrag.to_query: variant−baseline on noisy is noisy − to_query(noisy)
     point = float(r["variant(noisy)−baseline(noisy) (95% CI)"].split()[0])
     assert point == pytest.approx(float(r["noisy"]) - float(r["baseline(noisy)"]), abs=1e-4)
 
@@ -120,7 +120,7 @@ def test_a_gap_on_min_gap_gets_a_recovery_as_the_gates_judge_it(vb, monkeypatch)
 
 
 def test_a_callable_spec_must_name_a_callable():
-    assert variant_bench.load_callable("nrag:clean").__name__ == "clean"
+    assert variant_bench.load_callable("nrag:to_query").__name__ == "to_query"
     for bad in ("nrag", "nrag:no_such_thing", "nrag:__version__"):
         with pytest.raises(SystemExit):
             variant_bench.load_callable(bad)

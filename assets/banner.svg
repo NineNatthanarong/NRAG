@@ -30,7 +30,7 @@
   <text x="64" y="280" class="mono mid" font-size="18"><tspan class="dim">$</tspan> pip install nrag</text>
 
   <!-- hunk header: the call -->
-  <text x="380" y="46" class="mono mid" font-size="18"><tspan class="dim">@@</tspan> <tspan class="hi">clean</tspan>(message, history=...) <tspan class="dim">@@</tspan></text>
+  <text x="380" y="46" class="mono mid" font-size="18"><tspan class="dim">@@</tspan> <tspan class="hi">to_query</tspan>(message, history=...) <tspan class="dim">@@</tspan></text>
 
   <!-- hunk 1: English. Emoji come from a second copy of the line, so layout stays identical. -->
   <rect x="357" y="60" width="842" height="38" fill="#ffffff" fill-opacity="0.025"/>

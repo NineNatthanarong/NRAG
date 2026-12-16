@@ -148,6 +148,28 @@ def _collapse_latin(m: re.Match) -> str:
     return build((1,) * len(runs))
 
 
+_RUN4 = re.compile(r"([A-Za-z])\1{3,}")
+_RUN_WORD = re.compile(r"(?<![#@/\w.])[A-Za-z]+")
+
+
+def _collapse_run_word(m: re.Match) -> str:
+    w = m.group(0)
+    if not _RUN4.search(w) or _RUN4.fullmatch(w):
+        return w
+    return _RUN4.sub(r"\1", w)
+
+
+def collapse_runs(text: str) -> str:
+    """A Latin letter repeated 4+ times that rule 1 kept, to one letter: a word that starts with
+    its run ("aaaaand"), a stretch next to a hyphen ("high-faaaaat") or in capitals.
+
+    Runs on the finished query only: rule 1 keeps these for documents. Kept: a word that is only
+    the run (yyyy, AAAA), #/@ tokens and URLs (#ffffff). Measured on 6 embedders and BM25/TF-IDF:
+    heavy chat noise +0.001 to +0.037 nDCG@10, never a loss (docs/diy-vs-nrag.md).
+    """
+    return _RUN_WORD.sub(_collapse_run_word, text) if _RUN4.search(text) else text
+
+
 def _spaced(m: re.Match) -> str:
     return " " + unicodedata.normalize("NFKC", m.group()).replace("\u2044", "/") + " "
 
@@ -753,6 +775,13 @@ _SHORT_TOKENS = 4
 _LONG_THAI_CHARS = 40
 _LONG_TOKENS = 12
 _PRONOUN_TOKENS = 8
+# "what else?", "any other option?", "is there another one" point back in up to 12 words; a
+# lower-case message of up to 8 words about "the <thing>" ("what about the price?") does too.
+_ELSE_TOKENS = 12
+_THE_TOKENS = 8
+_EN_ELSE = re.compile(r"(?i)\b(?:else|other|another|besides|also)\b")
+_EN_THE = re.compile(r"(?i)\bthe\b")
+_CAP_OR_DIGIT = re.compile("[A-Z0-9]")
 _EN_PRONOUN = re.compile(
     rf"(?i)\b(?:{_alt(lex.EN_PRONOUNS)})(?![\w-])"
     # "there" as a place, not the existential "is there" / "there were"
@@ -841,9 +870,11 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
     """Rule 5 trigger: the cleaned message points back at an earlier turn.
 
     Thai: a reference marker or follow-up form, or a short message. English: a reference
-    marker, a pronoun in a message of at most 8 words ("who directed it?"), or at most 4
-    function words ("how much?"). A short English message with a word of its own ("refund
-    policy?") is a question of its own: measured on TopiOCQA and with unrelated history.
+    marker, a pronoun in a message of at most 8 words ("who directed it?"), at most 4
+    function words ("how much?"), else/other/another/besides/also in at most 12 words ("what
+    else?"), or "the" in a lower-case message of at most 8 words ("what about the price?"). A
+    short English message with a word of its own ("refund policy?") is a question of its own:
+    measured on TopiOCQA, QReCC and with unrelated history.
 
     ``opened``: the message began with a greeting or opener, so only a marker counts.
 
@@ -867,6 +898,10 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
     if tokens <= _PRONOUN_TOKENS and _EN_PRONOUN.search(text):
         return True
     words = _EN_WORD.findall(text.lower())
+    if tokens <= _SHORT_TOKENS and words and all(w in lex.EN_FUNCTION_WORDS for w in words):
+        return True
+    if tokens <= _ELSE_TOKENS and _EN_ELSE.search(text):
+        return True
     return (
-        tokens <= _SHORT_TOKENS and bool(words) and all(w in lex.EN_FUNCTION_WORDS for w in words)
+        tokens <= _THE_TOKENS and bool(_EN_THE.search(text)) and not _CAP_OR_DIGIT.search(text[1:])
     )
