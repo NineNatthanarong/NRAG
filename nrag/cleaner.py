@@ -1,7 +1,7 @@
 """Public API: turn a raw chat message into a cleaner query for any embedder.
 
-    from nrag import clean
-    q = clean(user_message, history=chat_history)   # str -> str
+from nrag import clean
+q = clean(user_message, history=chat_history)   # str -> str
 """
 
 from __future__ import annotations
@@ -25,14 +25,17 @@ class Cleaner:
 
     def __init__(self, glossary: Mapping[str, str] | None = None) -> None:
         if glossary is not None and not isinstance(glossary, Mapping):
-            raise TypeError("glossary must be a mapping of abbreviation to full form, "
-                            f"got {type(glossary).__name__}")
+            raise TypeError(
+                "glossary must be a mapping of abbreviation to full form, "
+                f"got {type(glossary).__name__}"
+            )
         self._expand, self._terms = rules.make_glossary(glossary or {})
 
     def __call__(self, text: str, history: Sequence[str] | None = None) -> str:
         _require_str(text, "clean")
-        if history is not None and (isinstance(history, (str, bytes))
-                                    or not isinstance(history, Sequence)):
+        if history is not None and (
+            isinstance(history, (str, bytes)) or not isinstance(history, Sequence)
+        ):
             raise TypeError("history must be a list of previous user messages, oldest first")
         # rule 5 looks back at most 3 turns. Indexed, not sliced: a deque is a Sequence but
         # cannot slice, and list(history) would copy a long history on every call.
@@ -79,8 +82,9 @@ class Cleaner:
 _DEFAULT = Cleaner()
 
 
-def clean(text: str, *, history: Sequence[str] | None = None,
-          glossary: Mapping[str, str] | None = None) -> str:
+def clean(
+    text: str, *, history: Sequence[str] | None = None, glossary: Mapping[str, str] | None = None
+) -> str:
     """Clean one chat message into a search query. Deterministic, no I/O, stdlib only.
 
     ``history`` is the list of previous user messages, oldest first. ``glossary`` maps an

@@ -35,7 +35,10 @@ def test_import_pulls_in_the_standard_library_only():
     # -S: no site, so no .pth hooks; the source tree is found through the working directory.
     out = subprocess.run(
         [sys.executable, "-S", "-X", "importtime", "-c", "import nrag"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stderr
     names = {
         line.rsplit("|", 1)[1].strip().split(".")[0]

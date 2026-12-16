@@ -37,7 +37,7 @@ def test_evaluate_run_aggregates():
 
 
 def test_per_query_scores_average_to_evaluate_run():
-    qrels = {"q1": {"a": 1}, "q2": {"b": 1}, "q3": {}}   # q3 has no judgments: left out
+    qrels = {"q1": {"a": 1}, "q2": {"b": 1}, "q3": {}}  # q3 has no judgments: left out
     run = {"q1": {"a": 3.0, "z": 1.0}, "q2": {"x": 2.0, "b": 1.0}}
     per = per_query(qrels, run, "ndcg@10")
     assert set(per) == {"q1", "q2"} and per["q1"] == 1.0

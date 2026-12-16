@@ -46,12 +46,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install ruff
+      - run: python -m pip install ruff==0.17.7  # pinned: a new ruff may format differently
       - name: Ruff lint
         run: ruff check nrag tests
       - name: Ruff format check
         run: ruff format --check nrag tests
-        continue-on-error: true  # ratchet: enforce once the codebase is formatted
 
   typecheck:
     name: type check
@@ -81,7 +80,7 @@ jobs:
         run: |
           python -m venv /tmp/smoke
           /tmp/smoke/bin/pip install dist/*.whl
-          /tmp/smoke/bin/python -c "from nrag import clean; assert clean('สวัสดีครับ ราคาเท่าไหร่ครับ') == 'ราคาเท่าไหร่'"
+          /tmp/smoke/bin/python -c "from nrag import to_query; assert to_query('สวัสดีครับ ราคาเท่าไหร่ครับ') == 'ราคาเท่าไหร่'"
           /tmp/smoke/bin/python -c "import nrag; print('smoke OK, version', nrag.__version__)"
       - name: Wheel is at most 100 KB
         run: python -c "import glob, os; whl = glob.glob('dist/*.whl')[0]; size = os.path.getsize(whl); print(whl, size); assert size <= 100_000, size"

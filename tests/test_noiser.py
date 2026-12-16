@@ -75,16 +75,19 @@ def test_bad_level_raises(level, lang):
         noise("q", level, lang, random.Random(0))
 
 
-
 def test_noise_output_is_byte_identical_to_the_benchmarked_noiser():
     """Every cached noisy arm and every row's noiser fingerprint depend on these bytes."""
     import hashlib
 
-    out = [noise(qs[i % len(qs)], level, lang, random.Random(f"golden:{i}:{level}"))
-           for i in range(300) for lang, qs in (("en", EN), ("th", TH))
-           for level in ("light", "medium", "heavy")]
+    out = [
+        noise(qs[i % len(qs)], level, lang, random.Random(f"golden:{i}:{level}"))
+        for i in range(300)
+        for lang, qs in (("en", EN), ("th", TH))
+        for level in ("light", "medium", "heavy")
+    ]
     assert hashlib.sha256("\x1f".join(out).encode()).hexdigest() == (
-        "d16e18f33f4e609a1e0c373df254cbfbb6fe99f2e624f4731075568b642df544")
+        "d16e18f33f4e609a1e0c373df254cbfbb6fe99f2e624f4731075568b642df544"
+    )
 
 
 def _stretched(q, out):
@@ -101,11 +104,11 @@ def test_noise_one_adds_exactly_one_element_of_its_type(kind):
         out = noise_one(q, kind, lang, random.Random(i))
         assert out == noise_one(q, kind, lang, random.Random(i))
         if kind == "greeting":
-            assert out.endswith(q) and out[:-len(q)] in t["greeting"]
+            assert out.endswith(q) and out[: -len(q)] in t["greeting"]
         elif kind == "trailing":
-            assert out.startswith(q) and out[len(q):] in t["trailing"]
+            assert out.startswith(q) and out[len(q) :] in t["trailing"]
         elif kind == "emoji":
-            tail = out[len(q):]
+            tail = out[len(q) :]
             assert out.startswith(q) and tail.lstrip(" ") in t["emoji"]
             glued += tail in t["emoji"]
             spaced += tail.startswith(" ")

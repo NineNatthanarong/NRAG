@@ -21,16 +21,23 @@ def test_latin_splits_on_word_chars_lowercased_and_nfc():
 
 def test_thai_runs_become_overlapping_bigrams():
     assert tokenize("ราคา") == ["รา", "าค", "คา"]
-    assert tokenize("กิน") == ["กิ", "ิน"]          # combining vowels stay inside the run
+    assert tokenize("กิน") == ["กิ", "ิน"]  # combining vowels stay inside the run
 
 
 def test_thai_and_latin_never_glue_together():
     assert tokenize("APIราคา") == ["api", "รา", "าค", "คา"]
-    assert tokenize("ก x") == ["ก", "x"]            # a one-letter Thai run is its own token
+    assert tokenize("ก x") == ["ก", "x"]  # a one-letter Thai run is its own token
 
 
-DOCS = ["the cat sat on the mat", "a dog sat on a log", "cats and dogs and cats",
-        "mat mat mat weaving", "ราคาบัตรเครดิต", "", "the the the the"]
+DOCS = [
+    "the cat sat on the mat",
+    "a dog sat on a log",
+    "cats and dogs and cats",
+    "mat mat mat weaving",
+    "ราคาบัตรเครดิต",
+    "",
+    "the the the the",
+]
 QUERIES = ["cat on mat", "dog dog", "ราคาบัตร", "unknownword", "the cat"]
 
 
@@ -85,6 +92,7 @@ def test_a_run_keeps_the_top_k_best_first_and_never_pads_with_zero_scores(kind):
 
 def test_run_scores_with_the_shared_metrics():
     ids = [f"d{i}" for i in range(len(DOCS))]
-    m = LexicalIndex("bm25", DOCS).run(["dog", "weaving"], ids, ["q1", "q2"],
-                                        {"q1": {"d1": 1}, "q2": {"d3": 1}})
+    m = LexicalIndex("bm25", DOCS).run(
+        ["dog", "weaving"], ids, ["q1", "q2"], {"q1": {"d1": 1}, "q2": {"d3": 1}}
+    )
     assert m["ndcg@10"] == pytest.approx(1.0) and m["recall@100"] == pytest.approx(1.0)
