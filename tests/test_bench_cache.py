@@ -53,8 +53,9 @@ class Fake:
             if isinstance(item, BaseException):
                 raise item
             return item
-        return Resp(200, {"data": [{"embedding": vec(t)} for t in json["input"]],
-                          "usage": Fake.usage})
+        return Resp(
+            200, {"data": [{"embedding": vec(t)} for t in json["input"]], "usage": Fake.usage}
+        )
 
     def close(self):
         pass
@@ -72,15 +73,16 @@ def fake(monkeypatch):
 
 
 def run(tmp_path, texts, kind="q", cost_cap=5.0):
-    return embed_all("m/x", texts, key="k", cache=tmp_path, dataset="d", cost_cap=cost_cap,
-                     kind=kind, batch=2)
+    return embed_all(
+        "m/x", texts, key="k", cache=tmp_path, dataset="d", cost_cap=cost_cap, kind=kind, batch=2
+    )
 
 
 def test_interrupted_reembed_never_serves_the_old_matrix(tmp_path, fake):
     a = [f"a{i}" for i in range(6)]
-    b = [f"bb{i}" for i in range(6)]          # same count, new texts (a new cleaner version)
+    b = [f"bb{i}" for i in range(6)]  # same count, new texts (a new cleaner version)
     run(tmp_path, a)
-    fake.fail_after = fake.calls + 1          # the re-embed dies after its first batch
+    fake.fail_after = fake.calls + 1  # the re-embed dies after its first batch
     with pytest.raises(KeyboardInterrupt):
         run(tmp_path, b)
     fake.fail_after = None
@@ -89,11 +91,11 @@ def test_interrupted_reembed_never_serves_the_old_matrix(tmp_path, fake):
 
 
 def test_resume_ignores_shards_of_other_kinds(tmp_path, fake):
-    fake.fail_after = fake.calls + 1          # an interrupted smoke run leaves a shard behind
+    fake.fail_after = fake.calls + 1  # an interrupted smoke run leaves a shard behind
     with pytest.raises(KeyboardInterrupt):
         run(tmp_path, ["s0", "s1", "s2", "s3"], kind="corpus_d2")
     texts = [f"t{i}" for i in range(6)]
-    fake.fail_after = fake.calls + 1          # then the full run is interrupted too
+    fake.fail_after = fake.calls + 1  # then the full run is interrupted too
     with pytest.raises(KeyboardInterrupt):
         run(tmp_path, texts, kind="corpus")
     fake.fail_after = None
@@ -102,12 +104,12 @@ def test_resume_ignores_shards_of_other_kinds(tmp_path, fake):
 
 
 def test_cost_cap_counts_only_this_runs_spend(tmp_path, fake):
-    texts = [f"t{i}" for i in range(6)]       # 3 batches at $0.01
+    texts = [f"t{i}" for i in range(6)]  # 3 batches at $0.01
     fake.fail_after = fake.calls + 2
     with pytest.raises(KeyboardInterrupt):
         run(tmp_path, texts)
     fake.fail_after = None
-    _, meta = run(tmp_path, texts, cost_cap=0.015)   # one batch left: $0.01 fits the cap
+    _, meta = run(tmp_path, texts, cost_cap=0.015)  # one batch left: $0.01 fits the cap
     assert meta["fresh_cost"] == pytest.approx(0.01)
 
 
@@ -119,19 +121,38 @@ def test_client_errors_fail_fast(tmp_path, fake):
 
 
 def test_transient_errors_are_retried(tmp_path, fake):
-    fake.script = [Resp(503), Resp(200, {"unexpected": True}),
-                   Resp(429, headers={"retry-after": "Wed, 21 Oct 2026 07:28:00 GMT"})]
+    fake.script = [
+        Resp(503),
+        Resp(200, {"unexpected": True}),
+        Resp(429, headers={"retry-after": "Wed, 21 Oct 2026 07:28:00 GMT"}),
+    ]
     mat, _ = run(tmp_path, ["a", "b"])
     assert mat.tolist() == [vec("a"), vec("b")] and len(fake.sleeps) == 3
 
 
 def test_identical_strings_share_one_vector(tmp_path, fake):
     known: dict = {}
-    raw, _ = embed_texts("m/x", ["x", "y", "x"], known, key="k", cache=tmp_path, dataset="d",
-                         kind="q_raw", cost_cap=5.0)
+    raw, _ = embed_texts(
+        "m/x",
+        ["x", "y", "x"],
+        known,
+        key="k",
+        cache=tmp_path,
+        dataset="d",
+        kind="q_raw",
+        cost_cap=5.0,
+    )
     calls = fake.calls
-    clean, fresh = embed_texts("m/x", ["x", "zz"], known, key="k", cache=tmp_path, dataset="d",
-                               kind="q_clean_raw", cost_cap=5.0)
+    clean, fresh = embed_texts(
+        "m/x",
+        ["x", "zz"],
+        known,
+        key="k",
+        cache=tmp_path,
+        dataset="d",
+        kind="q_clean_raw",
+        cost_cap=5.0,
+    )
     assert (clean[0] == raw[0]).all() and clean[1].tolist() == vec("zz")
     assert fake.calls == calls + 1 and fresh == pytest.approx(0.01)
 
@@ -140,14 +161,17 @@ KEY = "sk-or-v1-0123SECRET4567"
 
 
 @pytest.mark.parametrize("pad", [" ", "\r", "\r\n"])
-@pytest.mark.parametrize("error", [
-    # a transport error that quotes the Authorization header it was given: retried
-    lambda h: httpx.ConnectError(f"refused, headers={h!r}"),
-    # h11's own complaint about a header value: our request is malformed, no retry helps
-    lambda h: httpx.LocalProtocolError(f"Illegal header value {h['Authorization'].encode()!r}"),
-    # a server that echoes the key in its error body
-    lambda h: Resp(401, {"error": f"invalid key {h['Authorization']}"}),
-])
+@pytest.mark.parametrize(
+    "error",
+    [
+        # a transport error that quotes the Authorization header it was given: retried
+        lambda h: httpx.ConnectError(f"refused, headers={h!r}"),
+        # h11's own complaint about a header value: our request is malformed, no retry helps
+        lambda h: httpx.LocalProtocolError(f"Illegal header value {h['Authorization'].encode()!r}"),
+        # a server that echoes the key in its error body
+        lambda h: Resp(401, {"error": f"invalid key {h['Authorization']}"}),
+    ],
+)
 def test_the_api_key_never_reaches_any_output(tmp_path, fake, capsys, pad, error):
     import traceback
 
@@ -157,7 +181,7 @@ def test_the_api_key_never_reaches_any_output(tmp_path, fake, capsys, pad, error
     out = capsys.readouterr()
     shown = out.out + out.err + "".join(traceback.format_exception(exc.value))
     assert KEY not in shown and "SECRET" not in shown
-    assert fake.headers["Authorization"] == f"Bearer {KEY}"   # stray whitespace/CR stripped
+    assert fake.headers["Authorization"] == f"Bearer {KEY}"  # stray whitespace/CR stripped
 
 
 def test_a_malformed_request_fails_fast(tmp_path, fake):
@@ -194,51 +218,66 @@ def test_a_zero_cap_sends_no_request(tmp_path, fake, model):
 
 def test_the_cap_message_shows_a_sub_cent_cap(tmp_path, fake):
     with pytest.raises(RuntimeError, match=r"cost cap \$0\.000700 would be exceeded"):
-        embed_all("m/x", ["x" * 6000] * 2, key="k", cache=tmp_path, dataset="d",
-                  cost_cap=0.0007)
+        embed_all("m/x", ["x" * 6000] * 2, key="k", cache=tmp_path, dataset="d", cost_cap=0.0007)
 
 
-GEMINI = "google/gemini-embedding-001"   # $0.15 per 1M input tokens in the price table
-TEXTS = [f"{i}".ljust(1000, "x") for i in range(6)]   # 3 batches of 2000 chars ~ 1000 tokens
+GEMINI = "google/gemini-embedding-001"  # $0.15 per 1M input tokens in the price table
+TEXTS = [f"{i}".ljust(1000, "x") for i in range(6)]  # 3 batches of 2000 chars ~ 1000 tokens
 BATCH_USD = 1000 * 0.15 / 1e6
 
 
-THAI = [f"{i}".ljust(1000, "\u0e01") for i in range(6)]   # 3 batches of 2000 Thai letters
-BILLED = 2000 * 0.15 / 1e6            # a batch, if the tokenizer spends a token per Thai letter
+THAI = [f"{i}".ljust(1000, "\u0e01") for i in range(6)]  # 3 batches of 2000 Thai letters
+BILLED = 2000 * 0.15 / 1e6  # a batch, if the tokenizer spends a token per Thai letter
 
 
-@pytest.mark.parametrize("usage", [None, {}, {"prompt_tokens": 2000}, {"total_tokens": 2000},
-                                   {"cost": None, "prompt_tokens": 2000},
-                                   {"cost": 0, "prompt_tokens": 2000}])   # $0 on a priced model
+@pytest.mark.parametrize(
+    "usage",
+    [
+        None,
+        {},
+        {"prompt_tokens": 2000},
+        {"total_tokens": 2000},
+        {"cost": None, "prompt_tokens": 2000},
+        {"cost": 0, "prompt_tokens": 2000},
+    ],
+)  # $0 on a priced model
 def test_the_cap_holds_when_a_response_has_no_cost(tmp_path, fake, usage):
     fake.usage = usage
 
     def run_(cap):
-        return embed_all(GEMINI, THAI, key="k", cache=tmp_path, dataset="d", cost_cap=cap,
-                         batch=2)
+        return embed_all(GEMINI, THAI, key="k", cache=tmp_path, dataset="d", cost_cap=cap, batch=2)
 
     with pytest.raises(RuntimeError, match="cost cap"):
         run_(2.5 * BILLED)
     sent = fake.calls
-    assert sent * BILLED <= 2.5 * BILLED      # what was billed never passes the cap
-    mat, meta = run_(5.0)                     # resumes, sends only the rest, never under-counts
+    assert sent * BILLED <= 2.5 * BILLED  # what was billed never passes the cap
+    mat, meta = run_(5.0)  # resumes, sends only the rest, never under-counts
     assert fake.calls == 3 and meta["fresh_cost"] >= (3 - sent) * BILLED - 1e-12
     assert mat.tolist() == [vec(t) for t in THAI]
 
 
 def test_a_zero_cost_is_trusted_only_from_a_free_model(tmp_path, fake):
     fake.usage = {"cost": 0, "prompt_tokens": 1000}
-    _, meta = embed_all("nvidia/nemotron-3.5-embed-1b:free", TEXTS, key="k", cache=tmp_path,
-                        dataset="d", cost_cap=0.0, batch=2)
+    _, meta = embed_all(
+        "nvidia/nemotron-3.5-embed-1b:free",
+        TEXTS,
+        key="k",
+        cache=tmp_path,
+        dataset="d",
+        cost_cap=0.0,
+        batch=2,
+    )
     assert fake.calls == 3 and meta["fresh_cost"] == 0
-    _, meta = embed_all(GEMINI, TEXTS, key="k", cache=tmp_path, dataset="d", cost_cap=5.0,
-                        batch=2)                  # priced at $0.15/M: its $0 is not believed
+    _, meta = embed_all(
+        GEMINI, TEXTS, key="k", cache=tmp_path, dataset="d", cost_cap=5.0, batch=2
+    )  # priced at $0.15/M: its $0 is not believed
     assert fake.calls == 6 and meta["fresh_cost"] == pytest.approx(3 * BATCH_USD)
 
 
 def docs(tmp_path, texts, cost_cap=5.0):
-    return bench_common.embed_docs("m/x", texts, key="k", cache=tmp_path, dataset="d",
-                                   cost_cap=cost_cap, batch=2)
+    return bench_common.embed_docs(
+        "m/x", texts, key="k", cache=tmp_path, dataset="d", cost_cap=cost_cap, batch=2
+    )
 
 
 def test_corpus_vectors_are_cached_per_document_text(tmp_path, fake):
@@ -248,7 +287,7 @@ def test_corpus_vectors_are_cached_per_document_text(tmp_path, fake):
     assert mat.tolist() == [vec(t) for t in base] and fresh > 0
     calls = fake.calls
     mat, _ = docs(tmp_path, variant)
-    assert fake.calls == calls + 1                    # the 2 changed texts: one batch of 2
+    assert fake.calls == calls + 1  # the 2 changed texts: one batch of 2
     assert mat.tolist() == [vec(t) for t in variant]
     calls = fake.calls
     for texts in (base, variant, base[::-1], base + base):
@@ -258,7 +297,7 @@ def test_corpus_vectors_are_cached_per_document_text(tmp_path, fake):
 
 
 def test_an_interrupted_corpus_pass_resumes_without_paying_twice(tmp_path, fake):
-    texts = [f"doc {i}" for i in range(6)]            # 3 batches
+    texts = [f"doc {i}" for i in range(6)]  # 3 batches
     fake.fail_after = fake.calls + 2
     with pytest.raises(KeyboardInterrupt):
         docs(tmp_path, texts)
@@ -273,8 +312,10 @@ def test_token_estimate_counts_thai_denser_than_latin():
     assert bench_common.estimate_tokens("abcd" * 10) == 10
     assert bench_common.estimate_tokens("กขค") == pytest.approx(2.0)
     assert bench_common.estimate_tokens("ab กข") == pytest.approx(3 / 4 + 2 / 1.5)
-    assert bench_common.estimate_tokens("x" * 10 * bench_common.MAX_DOC_CHARS) == \
-        bench_common.MAX_DOC_CHARS / 4                      # what embed_all would send
+    assert (
+        bench_common.estimate_tokens("x" * 10 * bench_common.MAX_DOC_CHARS)
+        == bench_common.MAX_DOC_CHARS / 4
+    )  # what embed_all would send
 
 
 def test_a_dataset_file_already_on_disk_never_contacts_the_hub(tmp_path, monkeypatch):
@@ -289,7 +330,7 @@ def test_a_dataset_file_already_on_disk_never_contacts_the_hub(tmp_path, monkeyp
     f.write_text("{}")
     assert bench_common._hf_file("org/repo", "data/x.jsonl", str(tmp_path)) == str(f)
     with pytest.raises(AssertionError, match=r"hub for data/y\.jsonl"):
-        bench_common._hf_file("org/repo", "data/y.jsonl", str(tmp_path))    # missing: download
+        bench_common._hf_file("org/repo", "data/y.jsonl", str(tmp_path))  # missing: download
 
 
 def test_over_long_inputs_are_cut_and_resent_not_fatal(tmp_path, fake, monkeypatch):
@@ -301,14 +342,30 @@ def test_over_long_inputs_are_cut_and_resent_not_fatal(tmp_path, fake, monkeypat
     def limited(url, headers=None, json=None):
         sent.append(list(json["input"]))
         if any(len(t) > 900 for t in json["input"]):
-            return Resp(400, {"error": {"message": "This model's maximum context length is 512 "
-                                        "tokens. However, your prompt contains at least 513"}})
-        return Resp(200, {"data": [{"embedding": vec(t)} for t in json["input"]],
-                          "usage": {"cost": 0.0001}})
+            return Resp(
+                400,
+                {
+                    "error": {
+                        "message": "This model's maximum context length is 512 "
+                        "tokens. However, your prompt contains at least 513"
+                    }
+                },
+            )
+        return Resp(
+            200, {"data": [{"embedding": vec(t)} for t in json["input"]], "usage": {"cost": 0.0001}}
+        )
 
     monkeypatch.setattr(fake, "post", staticmethod(limited))
-    out, _ = embed_all("baai/bge-base-en-v1.5", ["x" * 5000, "short"], key="k",
-                       cache=tmp_path, dataset="d", cost_cap=5.0, kind="c", batch=2)
+    out, _ = embed_all(
+        "baai/bge-base-en-v1.5",
+        ["x" * 5000, "short"],
+        key="k",
+        cache=tmp_path,
+        dataset="d",
+        cost_cap=5.0,
+        kind="c",
+        batch=2,
+    )
     assert out.shape[0] == 2
     assert all(len(t) <= 900 for t in sent[-1])
     assert sent[-1][1] == "short"  # short inputs are never cut
@@ -323,8 +380,10 @@ def test_paired_ci_is_a_seeded_bootstrap_of_the_paired_deltas():
     noisy = {q: v + (0.3 if int(q[1:]) % 2 else -0.1) for q, v in a.items()}
     d, lo, hi = bench_common.paired_ci(noisy, a)
     assert lo < d < hi and d == pytest.approx(0.1)
-    assert bench_common.paired_ci(noisy, a) == (d, lo, hi)            # fixed seed
-    assert bench_common.paired_ci(noisy, {"q0": 0.0, "zz": 1.0})[0] == pytest.approx(-0.1)  # common qids
+    assert bench_common.paired_ci(noisy, a) == (d, lo, hi)  # fixed seed
+    assert bench_common.paired_ci(noisy, {"q0": 0.0, "zz": 1.0})[0] == pytest.approx(
+        -0.1
+    )  # common qids
 
 
 def test_topiocqa_topics_cover_every_dev_turn(tmp_path):
@@ -332,15 +391,25 @@ def test_topiocqa_topics_cover_every_dev_turn(tmp_path):
 
     f = tmp_path / "McGill-NLP__TopiOCQA" / "data" / "topiocqa_valid.jsonl"
     f.parent.mkdir(parents=True)
-    turns = [{"Conversation_no": 1, "Turn_no": 1, "Topic": "Dunkirk"},
-             {"Conversation_no": 1, "Turn_no": 2, "Topic": "", "Gold_passage": {}},
-             {"Conversation_no": 2, "Turn_no": 1, "Topic": "Nolan"},
-             # UNANSWERABLE: no Topic, but its gold passage's title names the topic
-             {"Conversation_no": 2, "Turn_no": 2, "Topic": "",
-              "Gold_passage": {"title": "Nolan [SEP] Early life"}}]
+    turns = [
+        {"Conversation_no": 1, "Turn_no": 1, "Topic": "Dunkirk"},
+        {"Conversation_no": 1, "Turn_no": 2, "Topic": "", "Gold_passage": {}},
+        {"Conversation_no": 2, "Turn_no": 1, "Topic": "Nolan"},
+        # UNANSWERABLE: no Topic, but its gold passage's title names the topic
+        {
+            "Conversation_no": 2,
+            "Turn_no": 2,
+            "Topic": "",
+            "Gold_passage": {"title": "Nolan [SEP] Early life"},
+        },
+    ]
     f.write_text("\n".join(json.dumps(t) for t in turns))
     assert bench_common.load_topiocqa_topics(str(tmp_path)) == {
-        "1_1": "Dunkirk", "1_2": "", "2_1": "Nolan", "2_2": "Nolan"}
+        "1_1": "Dunkirk",
+        "1_2": "",
+        "2_1": "Nolan",
+        "2_2": "Nolan",
+    }
 
 
 def test_cloudflare_origin_errors_are_retried(tmp_path, fake):

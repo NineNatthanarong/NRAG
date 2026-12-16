@@ -26,29 +26,43 @@ _INVISIBLE = re.compile(
 )
 # ZWNJ/ZWJ join letters in Persian, Arabic and Indic words (نرم‌افزار); next to Thai, Latin,
 # digits, space or emoji they are noise.
-_JOINER = re.compile("(?<![^\\W\\d_A-Za-z\u0e00-\u0e7f])[\u200c\u200d]"
-                     "|[\u200c\u200d](?![^\\W\\d_A-Za-z\u0e00-\u0e7f])")
+_JOINER = re.compile(
+    "(?<![^\\W\\d_A-Za-z\u0e00-\u0e7f])[\u200c\u200d]"
+    "|[\u200c\u200d](?![^\\W\\d_A-Za-z\u0e00-\u0e7f])"
+)
 # NFKC would change these into something else: 10⁶ into 106, 2ˣ into 2x, xᵢ into xi, nº into
 # no, ㅋㅋ into conjoining jamo, Lao ຳ into two marks.
-_NFKC_KEEP = re.compile("([\u00aa\u00b2\u00b3\u00b9\u00ba\u02b0-\u02b8\u02e0-\u02e4\u0eb3\u1d2c-\u1d6a"
-                        "\u1d9b-\u1dbf\u2070-\u209f\u3131-\u318e]+)")
+_NFKC_KEEP = re.compile(
+    "([\u00aa\u00b2\u00b3\u00b9\u00ba\u02b0-\u02b8\u02e0-\u02e4\u0eb3\u1d2c-\u1d6a"
+    "\u1d9b-\u1dbf\u2070-\u209f\u3131-\u318e]+)"
+)
 # NFKC would glue these onto their neighbours (circled 1 2 -> 12, 1½ -> 1 + 1/2 glued): give them spaces.
-_SPACED = re.compile("[\u00bc-\u00be\u2150-\u215f\u2189\u2460-\u24ff\u2776-\u2793"
-                     "\u3251-\u325f\u32b1-\u32bf]")
+_SPACED = re.compile(
+    "[\u00bc-\u00be\u2150-\u215f\u2189\u2460-\u24ff\u2776-\u2793\u3251-\u325f\u32b1-\u32bf]"
+)
 # One translate pass (only when needed: translate is slow on non-ASCII text), before NFKC:
 # drop ™ ℠ (NFKC would glue TM onto the name), fold unicode hyphens/en dash/minus to "-"
 # (not the em dash: it is punctuation), curly quotes and the acute accent to ASCII (iOS types a curly I'd), Thai
 # digits to ASCII.
-_FOLD = str.maketrans({"\u2122": None, "\u2120": None, "\u00b4": "'",
-                       **dict.fromkeys("\u2018\u2019", "'"), **dict.fromkeys("\u201c\u201d", '"'),
-                       **dict.fromkeys("\u2010\u2011\u2012\u2013\u2212", "-"),
-                       **{chr(0x0E50 + d): str(d) for d in range(10)}})
-_FOLD_ANY = re.compile("[\u00b4\u2120\u2122\u2010-\u2013\u2018\u2019\u201c\u201d\u2212\u0e50-\u0e59]")
+_FOLD = str.maketrans(
+    {
+        "\u2122": None,
+        "\u2120": None,
+        "\u00b4": "'",
+        **dict.fromkeys("\u2018\u2019", "'"),
+        **dict.fromkeys("\u201c\u201d", '"'),
+        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2212", "-"),
+        **{chr(0x0E50 + d): str(d) for d in range(10)},
+    }
+)
+_FOLD_ANY = re.compile(
+    "[\u00b4\u2120\u2122\u2010-\u2013\u2018\u2019\u201c\u201d\u2212\u0e50-\u0e59]"
+)
 # An identical Thai above/below vowel or tone mark typed twice in a row.
 _DUP_THAI_MARK = re.compile("([\u0e31\u0e34-\u0e3a\u0e47-\u0e4e])\\1+")
 # NFKC splits sara am (ำ) into nikhahit + sara aa; put it back, tone mark first.
 _SPLIT_SARA_AM = re.compile("\u0e4d([\u0e48-\u0e4b]?)\u0e32")
-_AM_TONE = re.compile("\u0e33([\u0e48-\u0e4b])")                # นำ้ -> น้ำ
+_AM_TONE = re.compile("\u0e33([\u0e48-\u0e4b])")  # นำ้ -> น้ำ
 _TONE_FIRST = re.compile("([\u0e48-\u0e4b])([\u0e31\u0e34-\u0e37])")  # ท่ี -> ที่
 # Elongation. Thai vowels and ๆ are never doubled in real words: collapse 2+ to one.
 _THAI_VOWEL_RUN = re.compile("([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\1+")
@@ -70,7 +84,9 @@ _SPACES = re.compile(r"\s+")
 
 def _thai_run(r: re.Match) -> str:
     s, ch = r.string, r.group(1)
-    if ch == "\u0e19" and (s[r.start() - 1:r.start()] == "\u0e16" or s[r.end():r.end() + 1] == "\u0e17"):
+    if ch == "\u0e19" and (
+        s[r.start() - 1 : r.start()] == "\u0e16" or s[r.end() : r.end() + 1] == "\u0e17"
+    ):
         return r.group(0)  # ถนน + น... road names and ...นนท... place names (ถนนนนทรี)
     return ch
 
@@ -96,7 +112,7 @@ _ROMAN = re.compile("(?i)[ivxlcdm]+$")
 def _double_word(word: str) -> bool:
     w = word.lower().strip(_EDGE_PUNCT)
     known = lex.EN_DOUBLE_LETTER_WORDS
-    return w in known or any(w.endswith(e) and w[:-len(e)] in known for e in _EN_ENDINGS)
+    return w in known or any(w.endswith(e) and w[: -len(e)] in known for e in _EN_ENDINGS)
 
 
 def _collapse_latin(m: re.Match) -> str:
@@ -110,15 +126,18 @@ def _collapse_latin(m: re.Match) -> str:
     tok = m.group(0)
     if len(tok) <= 4 or tok[0] == tok[1] or _ROMAN.match(tok):
         return tok
-    runs = [r for r in _LATIN_RUN.finditer(tok)  # a size (xxxl) is kept whole
-            if r[1] and (r.end() - r.start() > 3 or r[1] in "aeiouy" or r.end() == len(tok))]
+    runs = [
+        r
+        for r in _LATIN_RUN.finditer(tok)  # a size (xxxl) is kept whole
+        if r[1] and (r.end() - r.start() > 3 or r[1] in "aeiouy" or r.end() == len(tok))
+    ]
     if not runs:
         return tok
 
     def build(widths: tuple[int, ...]) -> str:
         out, last = [], 0
         for r, w in zip(runs, widths, strict=True):
-            out += (tok[last:r.start()], r[1] * w)
+            out += (tok[last : r.start()], r[1] * w)
             last = r.end()
         return "".join(out) + tok[last:]
 
@@ -127,6 +146,28 @@ def _collapse_latin(m: re.Match) -> str:
             if 2 in widths and _double_word(cand := build(widths)):
                 return cand
     return build((1,) * len(runs))
+
+
+_RUN4 = re.compile(r"([A-Za-z])\1{3,}")
+_RUN_WORD = re.compile(r"(?<![#@/\w.])[A-Za-z]+")
+
+
+def _collapse_run_word(m: re.Match) -> str:
+    w = m.group(0)
+    if not _RUN4.search(w) or _RUN4.fullmatch(w):
+        return w
+    return _RUN4.sub(r"\1", w)
+
+
+def collapse_runs(text: str) -> str:
+    """A Latin letter repeated 4+ times that rule 1 kept, to one letter: a word that starts with
+    its run ("aaaaand"), a stretch next to a hyphen ("high-faaaaat") or in capitals.
+
+    Runs on the finished query only: rule 1 keeps these for documents. Kept: a word that is only
+    the run (yyyy, AAAA), #/@ tokens and URLs (#ffffff). Measured on 6 embedders and BM25/TF-IDF:
+    heavy chat noise +0.001 to +0.037 nDCG@10, never a loss (docs/diy-vs-nrag.md).
+    """
+    return _RUN_WORD.sub(_collapse_run_word, text) if _RUN4.search(text) else text
 
 
 def _spaced(m: re.Match) -> str:
@@ -169,8 +210,10 @@ _HTML_TAG = re.compile(
 # **/node_modules/** are code, not bold. ~~ must not touch a letter of any script outside:
 # in 주문했는데~~아직 or ค่า~~ it is a tilde run, not strikethrough.
 # (Each branch starts with its literal, checked before the lookbehind: fast to rule out.)
-_EMPHASIS = re.compile(r"\*\*(?<![A-Za-z0-9]\*\*)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])\*\*(?![A-Za-z0-9])"
-                       r"|~~(?<!\w~~)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])~~(?!\w)")
+_EMPHASIS = re.compile(
+    r"\*\*(?<![A-Za-z0-9]\*\*)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])\*\*(?![A-Za-z0-9])"
+    r"|~~(?<!\w~~)(?=\w)([^*~]{1,300}?)(?<=[^\s*~])~~(?!\w)"
+)
 # "# Title" at the start; "what does # mean" asks about it. Only before a capital: "# of logins"
 # (number of), "# key" and "## operator" are content.
 _HEADING = re.compile(r"^#{1,6}(?=\s+[A-Z])")
@@ -186,10 +229,13 @@ _EMOTICON = re.compile(r"\^(?<![0-9A-Za-z_\[\]{}`^~@]\^)_?\^")
 
 
 # An emoji named by the word right next to it is the subject ("the 🔒 icon", "อีโมจิ 🙏").
-_EMOJI_WORD = "emojis?|emoticons?|icons?|symbols?|stickers?|reactions?|อีโมจิ|อิโมจิ|ไอคอน|สัญลักษณ์|สติกเกอร์"
+_EMOJI_WORD = (
+    "emojis?|emoticons?|icons?|symbols?|stickers?|reactions?|อีโมจิ|อิโมจิ|ไอคอน|สัญลักษณ์|สติกเกอร์"
+)
 # ... or by a question about its meaning ("what does 🙏 mean", "meaning of 😂", "🙏 หมายถึงอะไร").
-_NAMED_AFTER = re.compile(rf"\s*(?:{_EMOJI_WORD}|mean(?:s|ing)?|หมายถึง|หมายความว่า|แปลว่า)(?![a-z])",
-                          re.IGNORECASE)
+_NAMED_AFTER = re.compile(
+    rf"\s*(?:{_EMOJI_WORD}|mean(?:s|ing)?|หมายถึง|หมายความว่า|แปลว่า)(?![a-z])", re.IGNORECASE
+)
 _NAMED_BEFORE = re.compile(rf"(?<![a-z])(?:{_EMOJI_WORD}|meaning of)\s*$", re.IGNORECASE)
 
 
@@ -276,9 +322,9 @@ def _alt_stretch(words) -> str:
 
 _GREETING_AUX = _alt(lex.EN_GREETING_AUX)
 _EN_GREETING = re.compile(
-    rf"^(?:{_alt_stretch(lex.EN_GREETINGS)})(?!\s*,?\s*world\b)"   # "Hello, World!" is a program
-    rf"(?:(?:\s+(?:{_alt(lex.EN_GREETING_TAILS)}))?"                  # "hi there," not "hi there is"
-    rf"(?:\s*[,!.:;]+(?=\s|$)|\s*$|\s+{_TH_PART_LOOSE}(?=\s|$))"     # not hello.py
+    rf"^(?:{_alt_stretch(lex.EN_GREETINGS)})(?!\s*,?\s*world\b)"  # "Hello, World!" is a program
+    rf"(?:(?:\s+(?:{_alt(lex.EN_GREETING_TAILS)}))?"  # "hi there," not "hi there is"
+    rf"(?:\s*[,!.:;]+(?=\s|$)|\s*$|\s+{_TH_PART_LOOSE}(?=\s|$))"  # not hello.py
     rf"|(?:\s+(?:{_alt(t for t in lex.EN_GREETING_TAILS if t != 'all')})(?=\s))?"  # "hi there how do I"; "hi all my invoices" is content
     rf"(?:(?!\s+how\s+are\s+you\s+in\b)(?=\s+(?:{_alt(lex.EN_GREETING_NEXT)})\b)"  # "hello how are you in spanish"
     rf"|(?=\s+(?:{_GREETING_AUX})\s+(?:{_alt(lex.EN_GREETING_SUBJ)})\b))"
@@ -305,7 +351,8 @@ _TH_OPENER = (
     rf"(?:(?:{_alt(lex.TH_PREAMBLES)}){_TH_PREAMBLE_EDGE}{_TH_SOFT}*{_TH_PART_OPEN}?"
     rf"|(?:{_alt(lex.TH_PREAMBLES_SOFT)})"
     rf"(?:(?:{_TH_SOFT}+{_TH_PART_OPEN}?|{_TH_PART_OPEN})(?=\s|$)|{_TH_SOFT}*(?={_TH_NOUN_NEXT}))"
-    rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))")
+    rf"|(?:{_alt(lex.TH_HESITATIONS)})(?=\s))"
+)
 _TH_PREAMBLE = re.compile(f"^{_TH_OPENER}")
 # After a greeting and its particle the admin goes (สวัสดีค่ะแอดมิน); พี่, น้อง and เจ้าหน้าที่
 # only at the end or before an opener: "สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม" is about a baby.
@@ -313,7 +360,8 @@ _TH_GREETING = re.compile(
     rf"^(?:(?:{_alt(lex.TH_GREETINGS)})(?:{_TH_PART_LOOSE}"
     rf"(?:\s*(?:{_alt(lex.TH_VOCATIVES_AGENT)})(?=\s|$)|\s*{_TH_VOCATIVE}(?=$|\s+{_TH_OPENER}))?"
     rf"|(?=\s|$)(?P<stay>))"  # no particle: an opener, but rule 3 keeps it ("สวัสดี ภาษาจีน" asks about it)
-    rf"|{_TH_VOCATIVE}{_TH_PART_LOOSE}(?=\s|$))")
+    rf"|{_TH_VOCATIVE}{_TH_PART_LOOSE}(?=\s|$))"
+)
 # Thanks first, then the question ("Thanks! And how do I ...", "ขอบคุณค่ะ แล้ว..."). The Thai
 # one needs its particle: "ขอบคุณ ภาษาอังกฤษพูดว่าอะไร" asks about the word. Not "Thank U, Next"
 # (a song), and not regards or sincerely: a message that opens with "Kind regards," asks about it. A "for"
@@ -322,13 +370,23 @@ _TH_GREETING = re.compile(
 _EN_THANKS_LEAD = re.compile(
     rf"^(?:{_alt(t for t in lex.EN_THANKS if t != 'thank u' and 'regards' not in t)})"
     rf"(?:\s+for\s+(?:{_alt(lex.EN_THANKS_FOR)}|(?-i:[a-z'-]+)|[^.!?,]{{1,60}}(?P<stay>)))?"
-    rf"\s*[,.!]+(?=\s|$)", re.IGNORECASE)
+    rf"\s*[,.!]+(?=\s|$)",
+    re.IGNORECASE,
+)
 _TH_THANKS_LEAD = re.compile(rf"^(?:{_alt(lex.TH_THANKS)})(?:(?:นะ)?{_TH_PART_LOOSE}|น้า)(?=\s)")
 # A letter opener to a generic addressee: "Dear Sir/Madam," "Dear support team," (not "Dear Evan
 # Hansen tickets", "Dear Amazon Customer,").
 _DEAR_WHO = f"(?:{_alt(lex.EN_DEAR_ADDRESSEES)})"
 _EN_DEAR = re.compile(rf"^dear\s+(?:{_DEAR_WHO}\s+){{0,3}}{_DEAR_WHO}\s*,(?=\s|$)", re.IGNORECASE)
-_LEADING = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE, _EN_THANKS_LEAD, _TH_THANKS_LEAD)
+_LEADING = (
+    _EN_GREETING,
+    _EN_DEAR,
+    _EN_PREAMBLE,
+    _TH_GREETING,
+    _TH_PREAMBLE,
+    _EN_THANKS_LEAD,
+    _TH_THANKS_LEAD,
+)
 # What a removed opener leaves in front: separators glued to it, then spaces and stand-alone
 # separators. A run glued to the next token starts it (:= --force ./gradlew !=); a "." or "-"
 # before a letter or digit stays (.5 mg, -18, .NET).
@@ -339,13 +397,19 @@ _LEAD_PUNCT = re.compile(rf"^{_SEP}*(?:\s|{_SEP}+(?=\s|$))*")
 # a.k.a., Dr.) ends no sentence: "Dr. Tia", "i.e. TIA" are the subject.
 _EN_THANKS = re.compile(
     rf"([.!?])(?<!\bvs\.)(?<!\.\w\.)(?<!\b(?:dr|mr|ms|st|jr|sr)\.)(?<!\bmrs\.)(?<!\bprof\.)(?:(?<=[!?])\s*|\s+)(?:{_alt(lex.EN_THANKS + lex.EN_SIGNOFFS)}|(?<=\.\s)(?:{_alt(lex.EN_CLOSINGS)}))"
-    rf"[\s.!,]*$", re.IGNORECASE)
+    rf"[\s.!,]*$",
+    re.IGNORECASE,
+)
 # English thanks, with an optional Thai particle, after a closed Thai clause ("ส่งกี่วันคะ thank you
 # ค่ะ"); elsewhere "thank you" may be a title ("ขอเพลง thank you").
-_EN_THANKS_TH = re.compile(rf"\s(?:{_alt(lex.EN_THANKS)})(?:\s*{_TH_PART_LOOSE})?[\s.!]*$", re.IGNORECASE)
+_EN_THANKS_TH = re.compile(
+    rf"\s(?:{_alt(lex.EN_THANKS)})(?:\s*{_TH_PART_LOOSE})?[\s.!]*$", re.IGNORECASE
+)
 # Not after ว่า ("การ์ดเขียนว่า ขอบคุณน้า": the card's text). _closing_thanks decides on a bare one.
-_TH_THANKS = re.compile(rf"\s(?<!กับ\s)(?<!หรือ\s)(?<!ว่า\s)(?<!\band\s)(?<!\bor\s)(?<!\bvs\s)"
-                        rf"(?:{_alt(lex.TH_THANKS)})(?P<tail>(?:นะ|น้า){_TH_PART_LOOSE}?|{_TH_PART_LOOSE})?[\s.!]*$")
+_TH_THANKS = re.compile(
+    rf"\s(?<!กับ\s)(?<!หรือ\s)(?<!ว่า\s)(?<!\band\s)(?<!\bor\s)(?<!\bvs\s)"
+    rf"(?:{_alt(lex.TH_THANKS)})(?P<tail>(?:นะ|น้า){_TH_PART_LOOSE}?|{_TH_PART_LOOSE})?[\s.!]*$"
+)
 _CLOSED = (*lex.TH_PARTICLES, "?", "!")
 
 
@@ -363,7 +427,11 @@ def _no_en_thanks_th(s: str) -> str:
     if not m or not s.endswith(_CLOSED, 0, m.start()):
         return s
     # after a Thai particle (not ? or !) a capital is typed on purpose: "เปิดเพลงค่ะ Thank You" names a song
-    return s if s[m.start() + 1].isupper() and not s.endswith(("?", "!"), 0, m.start()) else s[:m.start()]
+    return (
+        s
+        if s[m.start() + 1].isupper() and not s.endswith(("?", "!"), 0, m.start())
+        else s[: m.start()]
+    )
 
 
 # A name-particle (จ๊ะ) right after these is the name: "เพลงใหม่ของจ๊ะ", "ลูกชื่อจ๊ะ".
@@ -376,12 +444,23 @@ def _particles() -> str:
     out = []
     for p in sorted(lex.TH_PARTICLES, key=len, reverse=True):
         # checked after the literal, so every branch starts with one (fast to rule out)
-        guard = "".join(f"(?<!{re.escape(w)})" for w in lex.TH_PARTICLE_WORDS
-                        if w.endswith(p) and len(w) > len(p))
-        out.append(re.escape(p) + f"(?<![\u0e40-\u0e44]{re.escape(p)})" + guard
-                   + ("บ*" if p == "ครับ" else ""))
-    out += [f"{re.escape(p)}(?<=\\S{re.escape(p)})" + "".join(f"(?<!{w}{re.escape(p)})" for w in _NAMED_BY)
-            + "(?=~*[\\s?!.]*$)" for p in lex.TH_PARTICLES_END_ONLY]
+        guard = "".join(
+            f"(?<!{re.escape(w)})"
+            for w in lex.TH_PARTICLE_WORDS
+            if w.endswith(p) and len(w) > len(p)
+        )
+        out.append(
+            re.escape(p)
+            + f"(?<![\u0e40-\u0e44]{re.escape(p)})"
+            + guard
+            + ("บ*" if p == "ครับ" else "")
+        )
+    out += [
+        f"{re.escape(p)}(?<=\\S{re.escape(p)})"
+        + "".join(f"(?<!{w}{re.escape(p)})" for w in _NAMED_BY)
+        + "(?=~*[\\s?!.]*$)"
+        for p in lex.TH_PARTICLES_END_ONLY
+    ]
     return "|".join(out)
 
 
@@ -396,8 +475,9 @@ _CLAUSE_END = ",.!?;:)]\"'"
 # filler is the subject, so nothing inside it is removed. A single quote right after or
 # before a Latin letter or digit is an apostrophe (what's, users'), not a quote.
 _MENTION = re.compile(
-    "\"[^\"]{1,300}\"|\u201c[^\u201d]{1,300}\u201d|`[^`]{1,300}`|\u2018[^\u2019]{1,300}\u2019"
-    "|(?<![A-Za-z0-9])'[^']{1,300}'(?![A-Za-z0-9])")
+    '"[^"]{1,300}"|\u201c[^\u201d]{1,300}\u201d|`[^`]{1,300}`|\u2018[^\u2019]{1,300}\u2019'
+    "|(?<![A-Za-z0-9])'[^']{1,300}'(?![A-Za-z0-9])"
+)
 _MENTION_CHAR = re.compile("[\"'`\u201c\u2018]")
 _CODE_TICKS = re.compile(r"`+([^`]*)`+")  # a lone backtick is the subject ("escape a ` in md")
 
@@ -415,12 +495,12 @@ _NAMES_NEXT = ("ว่า", "พูด", "ลงท้ายด้วย")
 
 def _drop_particle(m: re.Match) -> str:
     s, a, b = m.string, m.start(), m.end()
-    nxt = s[b:b + 1]
+    nxt = s[b : b + 1]
     if nxt and not (nxt.isspace() or nxt in _CLAUSE_END):
         return m.group()  # glued to a word: not at the end of a clause
     if _COORD_AFTER.match(s, b) or _COORD_BEFORE.search(s, max(0, a - 24), a):
         return m.group()
-    if s[a - 1:a] == " " and s[max(0, a - 12):a - 1].endswith(_NAMES_NEXT):
+    if s[a - 1 : a] == " " and s[max(0, a - 12) : a - 1].endswith(_NAMES_NEXT):
         return m.group()  # named, not used: "ผู้ชายพูด ค่ะ ได้ไหม", "ตอบว่า ครับ"
     return m.group() if _same_word_compared(s, a, b) else ""
 
@@ -433,15 +513,15 @@ def _same_word_compared(s: str, a: int, b: int) -> bool:
     stem = s[w:a]
     if not stem:
         return False
-    after, head = s[b:b + 80].lstrip(), s[max(0, w - 80):w].rstrip()
+    after, head = s[b : b + 80].lstrip(), s[max(0, w - 80) : w].rstrip()
     for c in ("กับ", "หรือ", "vs"):
-        other = after[len(c):].lstrip() if after.startswith(c) else ""
-        if other.startswith(stem) and other[len(stem):].startswith(lex.TH_PARTICLES):
+        other = after[len(c) :].lstrip() if after.startswith(c) else ""
+        if other.startswith(stem) and other[len(stem) :].startswith(lex.TH_PARTICLES):
             return True  # the first of the pair
         if stem.startswith(c):  # "หรือไหมค่ะ": the coordinator glued to the second
-            word, left = stem[len(c):], head
+            word, left = stem[len(c) :], head
         elif head.endswith(c):
-            word, left = stem, head[:-len(c)].rstrip()
+            word, left = stem, head[: -len(c)].rstrip()
         else:
             continue
         if word and left.endswith(tuple(word + p for p in lex.TH_PARTICLES)):
@@ -452,24 +532,41 @@ def _same_word_compared(s: str, a: int, b: int) -> bool:
 # A question about the words themselves: its greetings, thanks and particles are the subject
 # ("สวัสดี ภาษาจีนพูดว่าอะไร", "Good morning, good evening: when to use each?"), so rule 3 stands down.
 # Matched on the lowercased text, after a substring check (most messages fail it at once).
-_ABOUT_HINTS = ("translat", "how ", "when to use", "sign", "พูดว่า", "แปลว่า", "เรียกว่า", "หมายความว่า",
-                "สะกด", "เขียน")
+_ABOUT_HINTS = (
+    "translat",
+    "how ",
+    "when to use",
+    "sign",
+    "พูดว่า",
+    "แปลว่า",
+    "เรียกว่า",
+    "หมายความว่า",
+    "สะกด",
+    "เขียน",
+)
 _ABOUT_WORDS = re.compile(
     r"translat(?:e|ion)\b|how (?:do|would|should|can|to) (?:you |i |we )?(?:say|write|spell)\b"
-    r"|when to use\b|\bsign[- ]?offs?\b|พูดว่า|แปลว่า|เรียกว่า|หมายความว่า|สะกด|เขียนแบบไหน|เขียนยังไง")
+    r"|when to use\b|\bsign[- ]?offs?\b|พูดว่า|แปลว่า|เรียกว่า|หมายความว่า|สะกด|เขียนแบบไหน|เขียนยังไง"
+)
 
 
 # ... except what closes the question: a particle right after its question word ("แปลว่าอะไรครับ")
 # and thanks after its question mark ("how do you say 'thank you' in Thai? thanks!").
-_Q_TAIL = re.compile(rf"(อะไร|ไหม|มั้ย|ยังไง|ไง|ไหน|เท่าไหร่|เท่าไร|หรือเปล่า|ป่าว)(?:{_particles()})[\s?!.]*$")
-_EN_THANKS_AFTER_Q = re.compile(rf"\?\s*(?:{_alt(lex.EN_THANKS + lex.EN_SIGNOFFS + lex.EN_CLOSINGS)})[\s.!,]*$", re.IGNORECASE)
+_Q_TAIL = re.compile(
+    rf"(อะไร|ไหม|มั้ย|ยังไง|ไง|ไหน|เท่าไหร่|เท่าไร|หรือเปล่า|ป่าว)(?:{_particles()})[\s?!.]*$"
+)
+_EN_THANKS_AFTER_Q = re.compile(
+    rf"\?\s*(?:{_alt(lex.EN_THANKS + lex.EN_SIGNOFFS + lex.EN_CLOSINGS)})[\s.!,]*$", re.IGNORECASE
+)
 
 
 def _q_tail(m: re.Match) -> str:
     """The question word without its particle, unless the particle is one side of a comparison
     ("เขียนแบบไหนถูก ไหมคะ หรือ ไหมค่ะ", "ได้ไหมคะ หรือ ได้ไหมค่ะ")."""
     s, a = m.string, m.start()
-    w = s.rfind(" ", 0, a) + 1  # the word's start: a stem (ได้) or หรือ may come before the question word
+    w = (
+        s.rfind(" ", 0, a) + 1
+    )  # the word's start: a stem (ได้) or หรือ may come before the question word
     compared = any(_COORD_BEFORE.search(s, max(0, e - 24), e) for e in (a, w) if e)
     return m.group() if compared else m.group(1)
 
@@ -487,7 +584,9 @@ def _sub_unmentioned(rx: re.Pattern, text: str, drop) -> str:
     ends = [b for _, b in spans]  # finditer spans are sorted and disjoint, so their ends ascend
 
     def keep_or_drop(m: re.Match) -> str:
-        i = bisect_right(ends, m.start())  # the only span that can touch m: the first ending after its start
+        i = bisect_right(
+            ends, m.start()
+        )  # the only span that can touch m: the first ending after its start
         return m.group() if i < len(spans) and spans[i][0] < m.end() else drop(m)
 
     return rx.sub(keep_or_drop, text)
@@ -502,8 +601,12 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
     """
     if _about_words(text):
         s = _Q_TAIL.sub(_q_tail, text)
-        if _MENTION.search(s):  # the asked-about words are quoted, so thanks after "?" is the closer;
-            s = _EN_THANKS_AFTER_Q.sub("?", s)  # unquoted, it may be the subject ("...? Kind regards")
+        if _MENTION.search(
+            s
+        ):  # the asked-about words are quoted, so thanks after "?" is the closer;
+            s = _EN_THANKS_AFTER_Q.sub(
+                "?", s
+            )  # unquoted, it may be the subject ("...? Kind regards")
         return _SPACES.sub(" ", _CODE_TICKS.sub(r"\1", s)).strip()
     s = text
     for _ in range(4):  # "Hi! Quick question: ..." peels in rounds
@@ -511,12 +614,18 @@ def strip_filler(text: str, keep: re.Pattern | None = None) -> str:
         for rx in _LEADING:
             m = rx.match(new)  # anchored: match() never scans past position 0
             # "stay": a greeting word that may be the subject ("Hiya does not ...") opens, not goes
-            if m and m.lastgroup != "stay" and not (keep and (k := keep.match(new)) and k.end() > m.end()):
-                new = new[m.end():]
+            if (
+                m
+                and m.lastgroup != "stay"
+                and not (keep and (k := keep.match(new)) and k.end() > m.end())
+            ):
+                new = new[m.end() :]
         if new == s:
             break
-        s = new[_LEAD_PUNCT.match(new).end():]
-    if s[:3].casefold() == "or " and s != text:  # "Hi, or Dear, for a cover letter?": openers compared
+        s = new[_LEAD_PUNCT.match(new).end() :]
+    if (
+        s[:3].casefold() == "or " and s != text
+    ):  # "Hi, or Dear, for a cover letter?": openers compared
         s = text
     for _ in range(3):  # "Thanks in advance. Cheers!" closes in layers: peel each
         new = _TH_THANKS.sub(_closing_thanks, _no_en_thanks_th(_EN_THANKS.sub(r"\1", s)))
@@ -543,7 +652,11 @@ def _in_longer_token(s: str, a: int, b: int) -> bool:
 
     A whole token may sit inside one ( [ " ' and be followed by closing punctuation.
     """
-    if a and _GLUE.match(s, a - 1) and (s[a - 1] not in "([\"'" or (a > 1 and _GLUE.match(s, a - 2))):
+    if (
+        a
+        and _GLUE.match(s, a - 1)
+        and (s[a - 1] not in "([\"'" or (a > 1 and _GLUE.match(s, a - 2)))
+    ):
         return True
     return bool(_GLUE.match(s, _CLOSERS.match(s, b).end()))
 
@@ -608,8 +721,9 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
     # key must touch no Thai character on either side.
     short = {k for k in thai if len(_THAI_CHAR.findall(k)) <= 2}
     # Thai first: a key holding a Thai letter is never shorter than a Latin key it starts with.
-    parts = ([_trie(thai)] if thai else []) + \
-            ([rf"(?<!\w)(?i:{_trie(latin)})(?!\w)"] if latin else [])
+    parts = ([_trie(thai)] if thai else []) + (
+        [rf"(?<!\w)(?i:{_trie(latin)})(?!\w)"] if latin else []
+    )
     pattern = re.compile("|".join(parts))
 
     def expand(text: str) -> str:
@@ -619,12 +733,14 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
         def repl(m: re.Match) -> str:
             hit = m.group(0)
             full = table.get(hit) or table.get(hit.casefold())
-            if full is None:  # (?i) matches Turkish dotted/dotless I to i, casefold() does not: leave it
+            if (
+                full is None
+            ):  # (?i) matches Turkish dotted/dotless I to i, casefold() does not: leave it
                 return hit
             s, a, b = m.string, m.start(), m.end()
             if hit in short:
                 # a dotted key may touch a Thai name after it (จ.เชียงใหม่), not another dotted letter (ม.ค.)
-                glued = _THAI_CHAR.match(s, b) and not (hit[-1] == "." and s[b + 1:b + 2] != ".")
+                glued = _THAI_CHAR.match(s, b) and not (hit[-1] == "." and s[b + 1 : b + 2] != ".")
                 if (a and _THAI_CHAR.match(s, a - 1)) or glued:
                     return hit
             elif not _THAI_CHAR.search(hit) and _in_longer_token(s, a, b):
@@ -646,7 +762,9 @@ _TH_REF = re.compile(_alt(lex.TH_REF_MARKERS))
 # Anywhere else a closing ล่ะ is emphasis (ทำไมยังไม่ได้เงินคืนล่ะ, ...เลยล่ะ) and แหละ always is;
 # a short สีดำล่ะ carries anyway, by the length rule, unless the message opens with a greeting or
 # opener ("สวัสดีค่ะ สีดำล่ะคะ": a new question, see opens_topic).
-_TH_FOLLOW = re.compile(r"^แล้ว(?!แต่)|^(?:(?:แต่)?ถ้า.*(?:ล่ะ|[^แ]หละ)|[^\u0e00-\u0e7f]+(?:ล่ะ|หละ))[\s?!.]*$")
+_TH_FOLLOW = re.compile(
+    r"^แล้ว(?!แต่)|^(?:(?:แต่)?ถ้า.*(?:ล่ะ|[^แ]หละ)|[^\u0e00-\u0e7f]+(?:ล่ะ|หละ))[\s?!.]*$"
+)
 # Not inside a hyphenated word ("this one-time fee", but "that one-- is it ..." points back); a
 # leading "and", but not AND the operator.
 _EN_REF = re.compile(rf"(?i)\b(?:{_alt(lex.EN_REF_MARKERS)})(?!-?\w)(?! of\b)")
@@ -657,10 +775,19 @@ _SHORT_TOKENS = 4
 _LONG_THAI_CHARS = 40
 _LONG_TOKENS = 12
 _PRONOUN_TOKENS = 8
-_EN_PRONOUN = re.compile(rf"(?i)\b(?:{_alt(lex.EN_PRONOUNS)})(?![\w-])"
-                         # "there" as a place, not the existential "is there" / "there were"
-                         r"|(?<!\bis )(?<!\bare )(?<!\bwas )(?<!\bwere )(?<!\bhas )(?<!\bhave )"
-                         r"\bthere\b(?! (?:is|are|was|were|be|been)\b)")
+# "what else?", "any other option?", "is there another one" point back in up to 12 words; a
+# lower-case message of up to 8 words about "the <thing>" ("what about the price?") does too.
+_ELSE_TOKENS = 12
+_THE_TOKENS = 8
+_EN_ELSE = re.compile(r"(?i)\b(?:else|other|another|besides|also)\b")
+_EN_THE = re.compile(r"(?i)\bthe\b")
+_CAP_OR_DIGIT = re.compile("[A-Z0-9]")
+_EN_PRONOUN = re.compile(
+    rf"(?i)\b(?:{_alt(lex.EN_PRONOUNS)})(?![\w-])"
+    # "there" as a place, not the existential "is there" / "there were"
+    r"|(?<!\bis )(?<!\bare )(?<!\bwas )(?<!\bwere )(?<!\bhas )(?<!\bhave )"
+    r"\bthere\b(?! (?:is|are|was|were|be|been)\b)"
+)
 _EN_WORD = re.compile(r"[a-z']+")
 # Letters outside Latin and Thai. The length rule is tuned for English and Thai: Chinese has no
 # spaces (any message is one token) and a short Russian question is complete.
@@ -669,14 +796,24 @@ _OPENERS = (_EN_GREETING, _EN_DEAR, _EN_PREAMBLE, _TH_GREETING, _TH_PREAMBLE)
 # particles too: rule 3 keeps one glued to ๆ (ครับๆ, ค่ะๆ), and is_ack reads it without the ๆ;
 # greetings too: rule 3 keeps one with no particle ("สวัสดี"); and vocatives, which rule 3 keeps
 # after a greeting unless an opener follows ("สวัสดีค่ะ พี่ ขอบคุณค่ะ" -> "พี่")
-_ACK_WORDS = lex.ACKS + lex.EN_THANKS + lex.EN_CLOSINGS + lex.TH_THANKS + lex.TH_PARTICLES + lex.TH_GREETINGS + lex.TH_VOCATIVES
+_ACK_WORDS = (
+    lex.ACKS
+    + lex.EN_THANKS
+    + lex.EN_CLOSINGS
+    + lex.TH_THANKS
+    + lex.TH_PARTICLES
+    + lex.TH_GREETINGS
+    + lex.TH_VOCATIVES
+)
 # Each piece must read one way only, or a failed match backtracks over every split (exponential):
 # a run of 5s is taken whole, and "ok thanks" is left to its two halves, "ok" and "thanks".
 _ACK_PIECES = [w for w in _ACK_WORDS if not (" " in w and set(w.split(" ", 1)) <= set(_ACK_WORDS))]
 # Check and cross marks (rule 2 keeps them: notation) count as separators here: "ok ✔". A k run is
 # laughter from 5 up (rule 1 keeps a run that starts its token); KKK may be the subject.
-_ACK_ONLY = re.compile(rf"(?i)^(?:(?:{_alt(_ACK_PIECES)})(?![a-z])|5{{3,}}(?!5)|k{{5,}}(?![a-z])"
-                       rf"|[\s,.!?~:;\u2713-\u2718-])+$")
+_ACK_ONLY = re.compile(
+    rf"(?i)^(?:(?:{_alt(_ACK_PIECES)})(?![a-z])|5{{3,}}(?!5)|k{{5,}}(?![a-z])"
+    rf"|[\s,.!?~:;\u2713-\u2718-])+$"
+)
 
 
 def _no_emoticons(text: str) -> str:
@@ -696,7 +833,7 @@ def is_ack(text: str) -> bool:
     # ๆ repeats the word before it (โอเคๆ, ฮ่าๆ); not a separator, or ขอบคุณมากๆ reads two ways
     text = _no_emoticons(text).replace("ๆ", "")
     m = _EN_THANKS_LEAD.match(text)  # rule 3 keeps a "for" clause that may name something
-    rest = text[m.end():] if m else text
+    rest = text[m.end() :] if m else text
     return (m is not None and not rest.strip()) or bool(_ACK_ONLY.match(rest))
 
 
@@ -711,27 +848,33 @@ def _without_bare_filler(text: str, opened: bool) -> str:
     for words in (lex.TH_GREETINGS, lex.TH_VOCATIVES if opened else ()):
         for w in words:
             if text.startswith(w + " "):
-                text = text[len(w) + 1:]
+                text = text[len(w) + 1 :]
                 break
     m = _TH_THANKS.search(text)
-    return text[:m.start()] if m else text
+    return text[: m.start()] if m else text
 
 
 def _ack_then_follow(text: str) -> bool:
-    """"โอเค แล้วถ้า…ล่ะ": rule 3 leaves the ack in front of a what-about follow-up."""
+    """ "โอเค แล้วถ้า…ล่ะ": rule 3 leaves the ack in front of a what-about follow-up."""
     head, _, rest = text.partition(" ")
     end = rest.rstrip(" ?!.")
-    return (end.endswith(("ล่ะ", "หละ")) and not end.endswith("แหละ") and is_ack(head)
-            and bool(_TH_FOLLOW.search(rest)))
+    return (
+        end.endswith(("ล่ะ", "หละ"))
+        and not end.endswith("แหละ")
+        and is_ack(head)
+        and bool(_TH_FOLLOW.search(rest))
+    )
 
 
 def needs_history(text: str, *, opened: bool = False) -> bool:
     """Rule 5 trigger: the cleaned message points back at an earlier turn.
 
     Thai: a reference marker or follow-up form, or a short message. English: a reference
-    marker, a pronoun in a message of at most 8 words ("who directed it?"), or at most 4
-    function words ("how much?"). A short English message with a word of its own ("refund
-    policy?") is a question of its own: measured on TopiOCQA and with unrelated history.
+    marker, a pronoun in a message of at most 8 words ("who directed it?"), at most 4
+    function words ("how much?"), else/other/another/besides/also in at most 12 words ("what
+    else?"), or "the" in a lower-case message of at most 8 words ("what about the price?"). A
+    short English message with a word of its own ("refund policy?") is a question of its own:
+    measured on TopiOCQA, QReCC and with unrelated history.
 
     ``opened``: the message began with a greeting or opener, so only a marker counts.
 
@@ -755,4 +898,10 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
     if tokens <= _PRONOUN_TOKENS and _EN_PRONOUN.search(text):
         return True
     words = _EN_WORD.findall(text.lower())
-    return tokens <= _SHORT_TOKENS and bool(words) and all(w in lex.EN_FUNCTION_WORDS for w in words)
+    if tokens <= _SHORT_TOKENS and words and all(w in lex.EN_FUNCTION_WORDS for w in words):
+        return True
+    if tokens <= _ELSE_TOKENS and _EN_ELSE.search(text):
+        return True
+    return (
+        tokens <= _THE_TOKENS and bool(_EN_THE.search(text)) and not _CAP_OR_DIGIT.search(text[1:])
+    )

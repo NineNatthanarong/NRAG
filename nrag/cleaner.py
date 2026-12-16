@@ -1,7 +1,7 @@
-"""Public API: turn a raw chat message into a cleaner query for any embedder.
+"""Public API: turn a raw chat message into a search query for any embedder.
 
-    from nrag import clean
-    q = clean(user_message, history=chat_history)   # str -> str
+from nrag import to_query
+q = to_query(user_message, history=chat_history)   # str -> str
 """
 
 from __future__ import annotations
@@ -25,14 +25,17 @@ class Cleaner:
 
     def __init__(self, glossary: Mapping[str, str] | None = None) -> None:
         if glossary is not None and not isinstance(glossary, Mapping):
-            raise TypeError("glossary must be a mapping of abbreviation to full form, "
-                            f"got {type(glossary).__name__}")
+            raise TypeError(
+                "glossary must be a mapping of abbreviation to full form, "
+                f"got {type(glossary).__name__}"
+            )
         self._expand, self._terms = rules.make_glossary(glossary or {})
 
     def __call__(self, text: str, history: Sequence[str] | None = None) -> str:
-        _require_str(text, "clean")
-        if history is not None and (isinstance(history, (str, bytes))
-                                    or not isinstance(history, Sequence)):
+        _require_str(text, "to_query")
+        if history is not None and (
+            isinstance(history, (str, bytes)) or not isinstance(history, Sequence)
+        ):
             raise TypeError("history must be a list of previous user messages, oldest first")
         # rule 5 looks back at most 3 turns. Indexed, not sliced: a deque is a Sequence but
         # cannot slice, and list(history) would copy a long history on every call.
@@ -54,8 +57,23 @@ class Cleaner:
             for turn in reversed(recent):
                 previous = self._content(turn)
                 if previous:
-                    return f"{previous} {current}"
-        return current
+                    # led by the conversation's first question, its topic: a follow-up's
+                    # previous turn is often a follow-up itself ("and the second one?")
+                    first = self._first_content(history, n)
+                    parts = dict.fromkeys(p for p in (first, previous, current) if p)
+                    return rules.collapse_runs(" ".join(parts))
+        return rules.collapse_runs(current)
+
+    def _first_content(self, history: Sequence[str], n: int) -> str:
+        """The earliest turn of the whole history that says something; "" if none does."""
+        for i in range(n):
+            turn = history[i]
+            if not isinstance(turn, str):
+                raise TypeError(f"history items must be str, got {type(turn).__name__}")
+            first = self._content(turn)
+            if first:
+                return first
+        return ""
 
     def _content(self, turn: str) -> str:
         """A previous turn cleaned by rules 1-4; "" if it is only filler or an acknowledgement."""
@@ -79,9 +97,10 @@ class Cleaner:
 _DEFAULT = Cleaner()
 
 
-def clean(text: str, *, history: Sequence[str] | None = None,
-          glossary: Mapping[str, str] | None = None) -> str:
-    """Clean one chat message into a search query. Deterministic, no I/O, stdlib only.
+def to_query(
+    text: str, *, history: Sequence[str] | None = None, glossary: Mapping[str, str] | None = None
+) -> str:
+    """Turn one chat message into a search query. Deterministic, no I/O, stdlib only.
 
     ``history`` is the list of previous user messages, oldest first. ``glossary`` maps an
     abbreviation to its full form; for many calls with the same glossary, build a
@@ -91,10 +110,10 @@ def clean(text: str, *, history: Sequence[str] | None = None,
     return cleaner(text, history=history)
 
 
-def clean_document(text: str) -> str:
+def to_document(text: str) -> str:
     """Normalize a document the same way queries are normalized (rule 1 only).
 
     Optional: only for users who re-embed their corpus. Queries never depend on it.
     """
-    _require_str(text, "clean_document")
+    _require_str(text, "to_document")
     return rules.normalize(text)

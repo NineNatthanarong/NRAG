@@ -1,4 +1,4 @@
-"""How much does clean() cost per message? Target: p50 <= 50 µs for ~200 chars.
+"""How much does to_query() cost per message? Target: p50 <= 50 µs for ~200 chars.
 
 Messages are synthetic chat turns (Thai and English base questions wrapped in medium-level
 noise by the benchmark noiser), padded to about 200 characters. No network, no datasets.
@@ -23,7 +23,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from noiser import noise  # noqa: E402
 
-from nrag import clean  # noqa: E402
+from nrag import to_query  # noqa: E402
 
 BASE = {
     "en": [
@@ -69,18 +69,18 @@ def main() -> int:
 
     msgs = messages(args.n)
     for m in msgs[:500]:  # warm up
-        clean(m)
+        to_query(m)
     times = []
     for m in msgs:
         t = time.perf_counter_ns()
-        clean(m)
+        to_query(m)
         times.append((time.perf_counter_ns() - t) / 1000)
     times.sort()
     p50 = statistics.median(times)
     p99 = times[int(len(times) * 0.99) - 1]
     avg_len = sum(map(len, msgs)) / len(msgs)
     print(f"messages: {len(msgs)}  avg length: {avg_len:.0f} chars")
-    print(f"clean() p50: {p50:.1f} µs   p99: {p99:.1f} µs   target: p50 <= 50 µs "
+    print(f"to_query() p50: {p50:.1f} µs   p99: {p99:.1f} µs   target: p50 <= 50 µs "
           f"-> {'OK' if p50 <= 50 else 'OVER'}")
     print(f"import nrag.cleaner: {import_time() * 1000:.1f} ms (cold, includes the nrag package)")
     return 0

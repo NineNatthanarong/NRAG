@@ -1,7 +1,7 @@
 """Does rule-based query cleaning help real embedders?
 
 Phase 0 — does chat noise hurt?   arms: raw, noisy@level           (no nrag import)
-Phase 2 — does clean() help?      arms: + clean(noisy@level), clean(raw)
+Phase 2 — does to_query() help?   arms: + to_query(noisy@level), to_query(raw)
 --conv  — does history carry-over help on TopiOCQA? (phase 2 only)
 --conv-arms — which history to carry (research E3)? TopiOCQA turns after the first
 
@@ -26,7 +26,7 @@ Flags:
     --datasets / --levels   scifact nfcorpus fiqa miracl-th / light medium heavy
     --noise-types T ...     greeting trailing emoji elongation (E2): one more noisy arm per type,
                             every query given exactly one element of it (noiser.noise_one, seeded
-                            "{dataset}:{qid}:{type}"), plus clean() of it in phase 2; reported
+                            "{dataset}:{qid}:{type}"), plus to_query() of it in phase 2; reported
                             per type, never judged. Elongation leaves a query with nothing to
                             stretch unchanged: the report gives the share each type changed
     --conv-arms             E3 (implies --conv): on every TopiOCQA turn after the first, seven
@@ -38,7 +38,7 @@ Flags:
                             One fixed noise draw per document: across 4 draws, heavy noise on
                             scifact moved bm25 by ~0.01 and tfidf by ~0.02 nDCG@10, so gaps
                             under ~0.01 between doc variants are not resolved by one run
-    --doc-proc PROC         none | clean_document | normalize_markup, applied to every document
+    --doc-proc PROC         none | to_document | normalize_markup, applied to every document
                             (after --doc-noise) before indexing or embedding
     --judge-doc-variant     verdicts judge this run's doc variant (default: the plain corpus)
     --dry-run               texts, est. tokens and USD per (model, dataset), total; then exit
@@ -50,7 +50,7 @@ Flags:
 
 Per-query nDCG@10 of every row goes to a sidecar next to the rows (PATH.perq.jsonl, keyed by
 the row's ``pq``), so the report prints paired-bootstrap 95% CIs (1000 resamples over
-queries, seed 0) for noisy−raw and clean(noisy)−noisy. Rows older than the sidecar show "—".
+queries, seed 0) for noisy−raw and to_query(noisy)−noisy. Rows older than the sidecar show "—".
 
 The API key is read from OPENROUTER_API_KEY only — never from argv or files.
 """
@@ -113,7 +113,7 @@ DATASETS = ("scifact", "nfcorpus", "fiqa", "miracl-th")
 LEVELS = ("light", "medium", "heavy")
 GATE_LEVEL = "medium"
 PLAN = tuple(short for _, short in MODELS)  # the verdict is on both embedders
-DOC_PROCS = ("none", "clean_document", "normalize_markup")
+DOC_PROCS = ("none", "to_document", "normalize_markup")
 PLAIN = ("none", "none")  # (doc_proc, doc_noise) of the corpus as published
 
 
@@ -189,7 +189,7 @@ PRONOUN = re.compile(r"\b(?:it|that|this|they|them|those|these|its|their|he|she|
 def history_arms(text: str, history: list[str], same_topic: bool, clean) -> dict[str, str]:
     """E3's query for one turn under each arm: ``clean`` is nrag's cleaner, ``history`` the
     previous user turns (oldest first), ``same_topic`` whether the dataset keeps the previous
-    turn's topic. A first turn (no history) is clean(text) under every arm."""
+    turn's topic. A first turn (no history) is to_query(text) under every arm."""
     cur = clean(text)
     if not history:
         return dict.fromkeys(E3_ARMS, cur)
@@ -218,10 +218,10 @@ def doc_text(doc: dict) -> str:
 def doc_proc_fn(name: str):
     if name == "none":
         return lambda t: t
-    if name == "clean_document":
-        from nrag import clean_document  # lazy: phase 0 on the plain corpus needs no nrag
+    if name == "to_document":
+        from nrag import to_document  # lazy: phase 0 on the plain corpus needs no nrag
 
-        return clean_document
+        return to_document
     from nrag.rules import normalize, strip_markup
 
     return lambda t: strip_markup(normalize(t))
@@ -277,8 +277,8 @@ def _render_variant(rows: list[dict], judged, judge: bool, perq: dict) -> list[s
         if not cells:
             continue
         out += [f"### Noise {'level' if level in LEVELS else 'type'}: {level}", "",
-                "| dataset | embedder | raw | noisy | clean(noisy) | clean(raw) | gap | recovery "
-                "| noisy−raw (95% CI) | clean(noisy)−noisy (95% CI) |",
+                "| dataset | embedder | raw | noisy | to_query(noisy) | to_query(raw) | gap | recovery "
+                "| noisy−raw (95% CI) | to_query(noisy)−noisy (95% CI) |",
                 "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for c in cells:
             gap, pq = c["raw"] - c["noisy"], c.get("pq", {})
@@ -443,7 +443,7 @@ def main() -> int:
         return 2
     args.conv = args.conv or args.conv_arms
     if args.conv and args.phase != 2:
-        ap.error("--conv needs --phase 2 (it measures clean() with and without history)")
+        ap.error("--conv needs --phase 2 (it measures to_query() with and without history)")
 
     results = Path(args.results) if args.results else RESULTS_JSONL
     report = results.with_suffix(".md") if args.results else RESULTS_MD
@@ -496,7 +496,7 @@ def main() -> int:
                 fh.write(json.dumps({"pq": row["pq"], "ndcg@10": perq}) + "\n")
         if row["arm"] in CLEAN_ARMS or row["arm"].startswith("e3_"):
             row["cleaner"] = fingerprint
-        if row["level"]:  # noisy and clean(noisy): which noise they measured (gates.build_cells)
+        if row["level"]:  # noisy and to_query(noisy): which noise they measured (gates.build_cells)
             row["noiser"] = noise_fp[row["level"]]
         row["doc_proc"], row["doc_noise"] = args.doc_proc, args.doc_noise
         new_rows.append(row)
@@ -586,7 +586,7 @@ def main() -> int:
         for arm, level, texts, kind in job["arms"]:
             known = by_level.setdefault(level, dict(by_level.get(None, {})))
             run = score(texts, known, kind)
-            # the arm's own input: clean(noisy) cleans that level's noisy queries
+            # the arm's own input: to_query(noisy) cleans that level's noisy queries
             src = noisy[level] if arm == "clean_noisy" else job["arms"][0][2]
             qrels, n_queries, extra = job["qrels"], len(job["qids"]), {}
             if arm.startswith("e3_"):  # turns after the first, split by topic

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_version():
-    assert nrag.__version__ == "0.2.1"
+    assert nrag.__version__ == "0.3.0"
 
 
 def test_no_runtime_dependencies():
@@ -26,7 +26,7 @@ def test_no_runtime_dependencies():
 
 
 def test_public_api_is_the_cleaner_only():
-    assert set(nrag.__all__) == {"clean", "Cleaner", "clean_document", "__version__"}
+    assert set(nrag.__all__) == {"to_query", "Cleaner", "to_document", "__version__"}
     for name in nrag.__all__:
         assert hasattr(nrag, name), name
 
@@ -35,7 +35,10 @@ def test_import_pulls_in_the_standard_library_only():
     # -S: no site, so no .pth hooks; the source tree is found through the working directory.
     out = subprocess.run(
         [sys.executable, "-S", "-X", "importtime", "-c", "import nrag"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stderr
     names = {
         line.rsplit("|", 1)[1].strip().split(".")[0]

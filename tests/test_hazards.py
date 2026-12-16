@@ -3,13 +3,14 @@
 Each English phrase must come back as normalize() leaves it; a Thai phrase may only lose
 polite particles at the end of its words. tests/data/hazards.json holds the phrases.
 """
+
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from nrag import clean
 from nrag import lexicon as lex
+from nrag import to_query
 from nrag.rules import normalize
 
 HAZARDS = json.loads((Path(__file__).parent / "data" / "hazards.json").read_text("utf-8"))
@@ -30,11 +31,14 @@ def _only_particles_lost(base: str, out: str) -> bool:
     words, kept = base.split(), out.split()
     if len(words) != len(kept):
         return False
-    return all(k == w or any(w == k + p for p in lex.TH_PARTICLES) for w, k in zip(words, kept, strict=True))
+    return all(
+        k == w or any(w == k + p for p in lex.TH_PARTICLES)
+        for w, k in zip(words, kept, strict=True)
+    )
 
 
 def test_english_hazards_survive():
-    damaged = [t for t in HAZARDS["en"] if t not in ACCEPTED_EN and clean(t) != normalize(t)]
+    damaged = [t for t in HAZARDS["en"] if t not in ACCEPTED_EN and to_query(t) != normalize(t)]
     assert damaged == []
 
 
@@ -43,5 +47,9 @@ def test_accepted_english_hazards_are_still_the_known_ones():
 
 
 def test_thai_hazards_survive():
-    damaged = [(t, clean(t)) for t in HAZARDS["th"] if not _only_particles_lost(normalize(t), clean(t))]
+    damaged = [
+        (t, to_query(t))
+        for t in HAZARDS["th"]
+        if not _only_particles_lost(normalize(t), to_query(t))
+    ]
     assert damaged == []

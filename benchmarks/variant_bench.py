@@ -10,11 +10,11 @@ equal its rows. Per row, nDCG@10 per arm and:
               variant(noisy) - baseline(noisy) and variant(raw) - raw
 
 Usage:
-    python benchmarks/variant_bench.py                    # nrag.clean vs itself: deltas are 0
+    python benchmarks/variant_bench.py                    # nrag.to_query vs itself: deltas are 0
     python benchmarks/variant_bench.py --variant my_rules:clean --noise-types elongation
     OPENROUTER_API_KEY=... python benchmarks/variant_bench.py --models bm25 baai/bge-m3
 
---variant / --baseline take module:callable, a str -> str cleaner (default nrag:clean). This
+--variant / --baseline take module:callable, a str -> str cleaner (default nrag:to_query). This
 checkout's nrag comes first on sys.path and the working directory last. A dense model reuses
 the corpus vectors clean_bench cached and its raw and noisy query vectors where it cached
 them (read only), and embeds the other queries only, through bench_common's capped client
@@ -89,8 +89,8 @@ def _fmt_ci(ci) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--variant", default="nrag:clean", help="module:callable, str -> str")
-    ap.add_argument("--baseline", default="nrag:clean", help="module:callable, str -> str")
+    ap.add_argument("--variant", default="nrag:to_query", help="module:callable, str -> str")
+    ap.add_argument("--baseline", default="nrag:to_query", help="module:callable, str -> str")
     ap.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS))
     ap.add_argument("--level", choices=LEVELS, default="medium")
     ap.add_argument("--noise-types", nargs="+", choices=NOISE_TYPES, default=[])

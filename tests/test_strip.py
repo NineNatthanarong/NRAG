@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from nrag import clean
+from nrag import to_document, to_query
 from nrag.rules import strip_filler, strip_markup
 
 
@@ -35,14 +35,14 @@ def test_strip_markup(raw, expected):
         "vector<int> error",
         "Map<A, B> type",
         "price © 2024 ®",
-        "what does <br> do",          # tag names asked about, not markup
+        "what does <br> do",  # tag names asked about, not markup
         "<div> vs <span>",
         "how to center a <div>",
         "how do I close </div> properly",
         "what's the difference between <b></b> and <strong></strong>",  # empty elements are named
         "why is my <span></span> collapsing",
         "how do I put a <div> inside a <span></span>",
-        "why does <span>{x}</span> render nothing",     # JSX: tags next to { or => are code
+        "why does <span>{x}</span> render nothing",  # JSX: tags next to { or => are code
         "const C: React.FC<P> = () => <div/>",
     ],
 )
@@ -68,7 +68,7 @@ def test_strip_markup_leaves_alone(text):
     ],
 )
 def test_clean_chat(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -82,32 +82,32 @@ def test_clean_chat(raw, expected):
         "how to write a thank you",
         "วิธีเขียนคำขอบคุณ",
         "สวัสดีปีใหม่ภาษาอังกฤษ",
-        "Hi John, how do refunds work?",   # greeting + name: kept, conservative
+        "Hi John, how do refunds work?",  # greeting + name: kept, conservative
         "can you tell me apart from my twin",
-        "ทรงคุณค่า",                      # ends in ค่า, which is a word here
+        "ทรงคุณค่า",  # ends in ค่า, which is a word here
     ],
 )
 def test_hazards_unchanged(text):
-    assert clean(text) == text
+    assert to_query(text) == text
 
 
 def test_particle_after_word_ending_in_na_keeps_the_word():
     # stripping a compound นะคะ would eat the นะ of ชนะ
-    assert clean("ทีมไหนชนะคะ") == "ทีมไหนชนะ"
+    assert to_query("ทีมไหนชนะคะ") == "ทีมไหนชนะ"
 
 
 def test_all_filler_not_empty():
     """Review Focus #2: stripped to nothing word-like -> the normalized original, never ""."""
-    assert clean("สวัสดีครับ") == "สวัสดีครับ"
-    assert clean("thanks!") == "thanks!"
-    assert clean("🙏") == "🙏"
-    assert clean("Hi!") == "Hi!"
-    assert clean("Hi, I have a question:") == "Hi, I have a question:"
-    assert clean("ครับ ๆ") == "ครับ ๆ"  # ๆ only repeats the particle: not a word on its own
+    assert to_query("สวัสดีครับ") == "สวัสดีครับ"
+    assert to_query("thanks!") == "thanks!"
+    assert to_query("🙏") == "🙏"
+    assert to_query("Hi!") == "Hi!"
+    assert to_query("Hi, I have a question:") == "Hi, I have a question:"
+    assert to_query("ครับ ๆ") == "ครับ ๆ"  # ๆ only repeats the particle: not a word on its own
     # ... but filler that a rule keeps on purpose leaves words behind, so the result is partial
-    assert clean("thanks 🙏") == "thanks"  # thanks is stripped only after sentence punctuation
-    assert clean("ขอบคุณนะครับ") == "ขอบคุณนะ"  # Thai thanks only after whitespace; bare นะ stays
-    assert clean("Hi, I have a question") == "I have a question"
+    assert to_query("thanks 🙏") == "thanks"  # thanks is stripped only after sentence punctuation
+    assert to_query("ขอบคุณนะครับ") == "ขอบคุณนะ"  # Thai thanks only after whitespace; bare นะ stays
+    assert to_query("Hi, I have a question") == "I have a question"
 
 
 def test_strip_filler_is_idempotent():
@@ -122,34 +122,48 @@ def test_strip_filler_is_idempotent():
         ("`pip install nrag` fails", "pip install nrag fails"),
         # Quoted or code text is mentioned, not used: its filler is the subject (spec: keep
         # the contents of inline code as they are).
-        ('อยากให้แชทบอทตอบลงท้ายด้วย "ครับ" แทน "ค่ะ" ต้องตั้งค่าตรงไหน',
-         'อยากให้แชทบอทตอบลงท้ายด้วย "ครับ" แทน "ค่ะ" ต้องตั้งค่าตรงไหน'),
-        ('ตั้งข้อความตอบกลับว่า "สวัสดีค่ะ ยินดีต้อนรับ" ใน LINE OA ยังไงคะ',
-         'ตั้งข้อความตอบกลับว่า "สวัสดีค่ะ ยินดีต้อนรับ" ใน LINE OA ยังไง'),
+        (
+            'อยากให้แชทบอทตอบลงท้ายด้วย "ครับ" แทน "ค่ะ" ต้องตั้งค่าตรงไหน',
+            'อยากให้แชทบอทตอบลงท้ายด้วย "ครับ" แทน "ค่ะ" ต้องตั้งค่าตรงไหน',
+        ),
+        (
+            'ตั้งข้อความตอบกลับว่า "สวัสดีค่ะ ยินดีต้อนรับ" ใน LINE OA ยังไงคะ',
+            'ตั้งข้อความตอบกลับว่า "สวัสดีค่ะ ยินดีต้อนรับ" ใน LINE OA ยังไง',
+        ),
         ("พูดว่า 'สวัสดีครับ' เป็นภาษาญี่ปุ่นยังไง", "พูดว่า 'สวัสดีครับ' เป็นภาษาญี่ปุ่นยังไง"),
-        ("ร้าน \u201cครับผม คาเฟ่\u201d สาขาอารีย์ เปิดกี่โมงคะ",
-         'ร้าน "ครับผม คาเฟ่" สาขาอารีย์ เปิดกี่โมง'),   # curly quotes fold to ASCII
+        (
+            "ร้าน \u201cครับผม คาเฟ่\u201d สาขาอารีย์ เปิดกี่โมงคะ",
+            'ร้าน "ครับผม คาเฟ่" สาขาอารีย์ เปิดกี่โมง',
+        ),  # curly quotes fold to ASCII
         ('"สวัสดีครับ" แปลว่าอะไร', '"สวัสดีครับ" แปลว่าอะไร'),
-        ("regex `(ครับ|ค่ะ|คะ)$` ลบคำว่า คะแนน ด้วย ทำไงครับ",
-         "regex (ครับ|ค่ะ|คะ)$ ลบคำว่า คะแนน ด้วย ทำไง"),
+        (
+            "regex `(ครับ|ค่ะ|คะ)$` ลบคำว่า คะแนน ด้วย ทำไงครับ",
+            "regex (ครับ|ค่ะ|คะ)$ ลบคำว่า คะแนน ด้วย ทำไง",
+        ),
         # apostrophes are not quotes; filler outside the quotes still goes
-        ("what's the difference between 'hi' and 'hey' ครับ",
-         "what's the difference between 'hi' and 'hey'"),
+        (
+            "what's the difference between 'hi' and 'hey' ครับ",
+            "what's the difference between 'hi' and 'hey'",
+        ),
         ("it's the users' fee ครับ", "it's the users' fee"),
     ],
 )
 def test_quoted_and_code_text_keeps_its_filler(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
     "raw,expected",
     [
         # an emoji named by the word next to it is the subject of the question
-        ("What does the \U0001f512 icon next to my card mean?",
-         "What does the \U0001f512 icon next to my card mean?"),
-        ("what does the \U0001f64f emoji mean when Thai people text it?",
-         "what does the \U0001f64f emoji mean when Thai people text it?"),
+        (
+            "What does the \U0001f512 icon next to my card mean?",
+            "What does the \U0001f512 icon next to my card mean?",
+        ),
+        (
+            "what does the \U0001f64f emoji mean when Thai people text it?",
+            "what does the \U0001f64f emoji mean when Thai people text it?",
+        ),
         ("อีโมจิ \U0001f64f แปลว่าอะไร", "อีโมจิ \U0001f64f แปลว่าอะไร"),
         ("the \U0001f44d reaction on my post", "the \U0001f44d reaction on my post"),
         # decoration still goes, even when the message talks about icons elsewhere
@@ -159,7 +173,7 @@ def test_quoted_and_code_text_keeps_its_filler(raw, expected):
     ],
 )
 def test_emoji_named_as_the_subject_is_kept(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -172,12 +186,17 @@ def test_emoji_named_as_the_subject_is_kept(raw, expected):
         ("# of failed logins before lockout", "# of failed logins before lockout"),
         ("# key not working on my keyboard", "# key not working on my keyboard"),
         ("## operator in C macros", "## operator in C macros"),
-        ("should I use <br> or <br />", "should I use <br> or <br />"),       # tags as the subject
-        ("why does the tokenizer add <s> at the start and </s> at the end",
-         "why does the tokenizer add <s> at the start and </s> at the end"),
+        ("should I use <br> or <br />", "should I use <br> or <br />"),  # tags as the subject
+        (
+            "why does the tokenizer add <s> at the start and </s> at the end",
+            "why does the tokenizer add <s> at the start and </s> at the end",
+        ),
         ("why is 2**31-1 the max int and not 2**32", "why is 2**31-1 the max int and not 2**32"),
         ("exclude **/node_modules/** in tsconfig", "exclude **/node_modules/** in tsconfig"),
-        ("def f(self, **kwargs): super().f(**kwargs)", "def f(self, **kwargs): super().f(**kwargs)"),
+        (
+            "def f(self, **kwargs): super().f(**kwargs)",
+            "def f(self, **kwargs): super().f(**kwargs)",
+        ),
         ("⌘⇧P doesn't open the palette", "⌘⇧P doesn't open the palette"),
         ("how to escape a ` in markdown", "how to escape a ` in markdown"),
         ("**Note:** refunds take 5 days", "Note: refunds take 5 days"),
@@ -190,7 +209,7 @@ def test_emoji_named_as_the_subject_is_kept(raw, expected):
     ],
 )
 def test_markup_rule_leaves_subjects_alone(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -223,21 +242,29 @@ def test_markup_rule_leaves_subjects_alone(raw, expected):
         ("Thanks for your help, how do I cancel?", "how do I cancel?"),
         ("thanks for everything! how do I close my account?", "how do I close my account?"),
         # ... but a "for" clause that names something is content: a ticket, card, airline, product
-        ("Thanks for the update on ticket #4821, is there an ETA?",
-         "Thanks for the update on ticket #4821, is there an ETA?"),
-        ("Thanks for the replacement card ending 4421, how do I activate it?",
-         "Thanks for the replacement card ending 4421, how do I activate it?"),
-        ("Thank you for flying Delta Air Lines, why was my bag fee $35?",
-         "Thank you for flying Delta Air Lines, why was my bag fee $35?"),
-        ("Thanks for fixing my netflix account, how do I add a profile?",
-         "Thanks for fixing my netflix account, how do I add a profile?"),
+        (
+            "Thanks for the update on ticket #4821, is there an ETA?",
+            "Thanks for the update on ticket #4821, is there an ETA?",
+        ),
+        (
+            "Thanks for the replacement card ending 4421, how do I activate it?",
+            "Thanks for the replacement card ending 4421, how do I activate it?",
+        ),
+        (
+            "Thank you for flying Delta Air Lines, why was my bag fee $35?",
+            "Thank you for flying Delta Air Lines, why was my bag fee $35?",
+        ),
+        (
+            "Thanks for fixing my netflix account, how do I add a profile?",
+            "Thanks for fixing my netflix account, how do I add a profile?",
+        ),
         ("ขอบคุณค่ะ แล้วไปเกาหลีล่ะคะ", "แล้วไปเกาหลีล่ะ"),
         # Thai words that end like a particle
         ("อยากเรียนโยคะค่ะ", "อยากเรียนโยคะ"),
         ("ยามาฮะ Fino ราคาเท่าไหร่", "ยามาฮะ Fino ราคาเท่าไหร่"),
         ("วิธีดับราคะ ตามหลักพุทธ", "วิธีดับราคะ ตามหลักพุทธ"),
         ("แว่นสำหรับคนตาไม่สู้แสงจ้า", "แว่นสำหรับคนตาไม่สู้แสงจ้า"),
-        ("ตั๋วเครื่องบินไปนาฮะ ราคาเท่าไหร่คะ", "ตั๋วเครื่องบินไปนาฮะ ราคาเท่าไหร่"),   # Naha, not นา
+        ("ตั๋วเครื่องบินไปนาฮะ ราคาเท่าไหร่คะ", "ตั๋วเครื่องบินไปนาฮะ ราคาเท่าไหร่"),  # Naha, not นา
         ("ขับรถตอนแดดจ้า ใส่แว่นแบบไหนดีคะ", "ขับรถตอนแดดจ้า ใส่แว่นแบบไหนดี"),
         ("เวลาแดดจ้า ควรทาครีมกันแดด SPF เท่าไหร่", "เวลาแดดจ้า ควรทาครีมกันแดด SPF เท่าไหร่"),
         ("ไฟหน้ารถสว่างจ้า ผิดกฎหมายไหม", "ไฟหน้ารถสว่างจ้า ผิดกฎหมายไหม"),
@@ -245,11 +272,11 @@ def test_markup_rule_leaves_subjects_alone(raw, expected):
         ("ซูเราะฮ์อัลฟาติฮะ อ่านตอนไหน", "ซูเราะฮ์อัลฟาติฮะ อ่านตอนไหน"),
         ("โภคะ กับ โภคทรัพย์ ต่างกันไหม", "โภคะ กับ โภคทรัพย์ ต่างกันไหม"),
         ("ทุกข์ สมุทัย นิโรธะ มัคคะ คืออะไร", "ทุกข์ สมุทัย นิโรธะ มัคคะ คืออะไร"),
-        ("ไปนาฮะครับ", "ไปนาฮะ"),                      # ... and a particle after them still goes
+        ("ไปนาฮะครับ", "ไปนาฮะ"),  # ... and a particle after them still goes
         ("แดดจ้าค่ะ", "แดดจ้า"),
         # จ๊ะ closes a question when glued to it; alone it may be a name (จ๊ะ อาร์สยาม, a singer)
         ("ไปวัดใส่กางเกงขาสั้นได้ไหมจ๊ะ", "ไปวัดใส่กางเกงขาสั้นได้ไหม"),
-        ("ส่งกี่วันคะ~", "ส่งกี่วัน"),                 # a tilde after the particle goes with it
+        ("ส่งกี่วันคะ~", "ส่งกี่วัน"),  # a tilde after the particle goes with it
         ("ราคาเท่าไหร่คะ~~ ส่งฟรีไหมคะ~", "ราคาเท่าไหร่ ส่งฟรีไหม"),
         ("git checkout HEAD~ ค่ะ", "git checkout HEAD~"),
         ("จ๊ะ อาร์สยาม เพลงใหม่", "จ๊ะ อาร์สยาม เพลงใหม่"),
@@ -257,7 +284,7 @@ def test_markup_rule_leaves_subjects_alone(raw, expected):
         ("พี่จ๊ะ อาร์สยาม เพลงใหม่", "พี่จ๊ะ อาร์สยาม เพลงใหม่"),
         ("สวัสดีจ๊ะ อาร์สยาม", "สวัสดีจ๊ะ อาร์สยาม"),
         ("เพลงใหม่ของ จ๊ะ อาร์สยาม", "เพลงใหม่ของ จ๊ะ อาร์สยาม"),
-        ("เพลงใหม่ของจ๊ะ", "เพลงใหม่ของจ๊ะ"),        # ... nor after ของ/ว่า/ชื่อ, which name it
+        ("เพลงใหม่ของจ๊ะ", "เพลงใหม่ของจ๊ะ"),  # ... nor after ของ/ว่า/ชื่อ, which name it
         ("ตั้งชื่อลูกว่าจ๊ะ", "ตั้งชื่อลูกว่าจ๊ะ"),
         ("ลูกชื่อจ๊ะ", "ลูกชื่อจ๊ะ"),
         ("ไปไหนจ๊ะ", "ไปไหน"),
@@ -269,25 +296,25 @@ def test_markup_rule_leaves_subjects_alone(raw, expected):
         ("ส่งฟรีไหมครับบ", "ส่งฟรีไหม"),
         ("ราคาเท่าไหร่ครับบบ", "ราคาเท่าไหร่"),
         ("สวัสดีค่า ร้านเปิดกี่โมง", "ร้านเปิดกี่โมง"),
-        ("สวัสดีค่าส่งเท่าไหร่", "สวัสดีค่าส่งเท่าไหร่"),    # ค่าส่ง is a word; glued greetings stay
+        ("สวัสดีค่าส่งเท่าไหร่", "สวัสดีค่าส่งเท่าไหร่"),  # ค่าส่ง is a word; glued greetings stay
         ("สอบถามค่ะ ส่งต่างประเทศได้ไหมคะ", "ส่งต่างประเทศได้ไหม"),
         ("สอบถามยอดเงินในบัญชี", "สอบถามยอดเงินในบัญชี"),  # a verb with its object
     ],
 )
 def test_filler_rule_fuzz_cases(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "hi there is a problem with my order",       # existential "there", not an addressee
+        "hi there is a problem with my order",  # existential "there", not an addressee
         "hello there are two charges on my card",
-        "hi all my invoices are missing",            # "all" is a quantifier here
+        "hi all my invoices are missing",  # "all" is a quantifier here
     ],
 )
 def test_addressee_needs_punctuation_after_it(text):
-    assert clean(text) == text
+    assert to_query(text) == text
 
 
 @pytest.mark.parametrize(
@@ -305,23 +332,32 @@ def test_addressee_needs_punctuation_after_it(text):
     ],
 )
 def test_greeting_word_as_subject_is_kept(text):
-    assert clean(text) == text
+    assert to_query(text) == text
 
 
 @pytest.mark.parametrize(
     "text,expected",
     [
-        ("hi is it possible to change my delivery address", "is it possible to change my delivery address"),
+        (
+            "hi is it possible to change my delivery address",
+            "is it possible to change my delivery address",
+        ),
         ("hello does anyone know the store hours", "does anyone know the store hours"),
-        ("hiii is the Hello Kitty plush 30cm back in stock?", "is the Hello Kitty plush 30cm back in stock?"),
-        ("heyyy do you have the oversized hoodie in xxxl?", "do you have the oversized hoodie in xxxl?"),
+        (
+            "hiii is the Hello Kitty plush 30cm back in stock?",
+            "is the Hello Kitty plush 30cm back in stock?",
+        ),
+        (
+            "heyyy do you have the oversized hoodie in xxxl?",
+            "do you have the oversized hoodie in xxxl?",
+        ),
         ("hii can i get my covid booster", "can i get my covid booster"),
         ("hey will my order ship today", "will my order ship today"),
         ("hi how are you, can you help me", "how are you, can you help me"),
     ],
 )
 def test_greeting_before_a_question_still_goes(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -331,15 +367,17 @@ def test_greeting_before_a_question_still_goes(text, expected):
         ("แอดมินคะ ส่งของกี่วัน", "ส่งของกี่วัน"),
         ("พี่ครับ ร้านเปิดกี่โมง", "ร้านเปิดกี่โมง"),
         ("สวัสดีค่ะแอดมิน ส่งของกี่วัน", "ส่งของกี่วัน"),
-        ("แอดมินไม่ตอบแชทเลย", "แอดมินไม่ตอบแชทเลย"),        # the admin is the subject
+        ("แอดมินไม่ตอบแชทเลย", "แอดมินไม่ตอบแชทเลย"),  # the admin is the subject
         ("สวัสดีครับพี่สาวผมอยากสมัครบัตร", "พี่สาวผมอยากสมัครบัตร"),  # sister, not a call
         # after a greeting, a bare พี่/น้อง/เจ้าหน้าที่ may be the subject (a baby, a patient, an officer)
         ("สวัสดีค่ะ น้อง 3 เดือน ไม่ยอมกินนม ทำไงดีคะ", "น้อง 3 เดือน ไม่ยอมกินนม ทำไงดี"),
         ("สวัสดีค่ะ น้อง 2 ขวบ ไข้สูง 39 องศา ทำยังไงดีคะ", "น้อง 2 ขวบ ไข้สูง 39 องศา ทำยังไงดี"),
         ("สวัสดีค่ะน้อง 3 เดือน ไม่ยอมกินนม", "น้อง 3 เดือน ไม่ยอมกินนม"),
         ("สวัสดีครับ เจ้าหน้าที่ ขอเงินใต้โต๊ะ แจ้งที่ไหนครับ", "เจ้าหน้าที่ ขอเงินใต้โต๊ะ แจ้งที่ไหน"),
-        ("สวัสดีค่ะ เจ้าหน้าที่ ที่สาขาบางนา พูดจาไม่สุภาพ ร้องเรียนได้ที่ไหนคะ",
-         "เจ้าหน้าที่ ที่สาขาบางนา พูดจาไม่สุภาพ ร้องเรียนได้ที่ไหน"),
+        (
+            "สวัสดีค่ะ เจ้าหน้าที่ ที่สาขาบางนา พูดจาไม่สุภาพ ร้องเรียนได้ที่ไหนคะ",
+            "เจ้าหน้าที่ ที่สาขาบางนา พูดจาไม่สุภาพ ร้องเรียนได้ที่ไหน",
+        ),
         ("สวัสดีค่ะ พี่ ป่วยติดเตียง ขอรถพยาบาลรับส่งได้ไหมคะ", "พี่ ป่วยติดเตียง ขอรถพยาบาลรับส่งได้ไหม"),
         ("สวัสดีค่ะ น้อง ถามว่าทำไมฟ้าสีฟ้า ตอบยังไงดีคะ", "น้อง ถามว่าทำไมฟ้าสีฟ้า ตอบยังไงดี"),
         ("สวัสดีครับพี่ ร้านเปิดกี่โมงครับ", "พี่ ร้านเปิดกี่โมง"),  # cost: a call to พี่ stays (a miss)
@@ -390,7 +428,7 @@ def test_greeting_before_a_question_still_goes(text, expected):
     ],
 )
 def test_research_lexicon_additions(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -402,23 +440,36 @@ def test_research_lexicon_additions(text, expected):
         ("ผ่อนได้กี่เดือน ขอบคุณน้า", "ผ่อนได้กี่เดือน"),
         ("แบบว่า แบบฟอร์มขอวีซ่าดาวน์โหลดตรงไหน", "แบบฟอร์มขอวีซ่าดาวน์โหลดตรงไหน"),
         ("แบบว่างเปล่าใช้ยังไง", "แบบว่างเปล่าใช้ยังไง"),
-        ("Dear Sir/Madam, please stop cheque no. 000412. Regards,", "please stop cheque no. 000412."),
-        ("Dear support team, any Dear Evan Hansen tickets left?", "any Dear Evan Hansen tickets left?"),
+        (
+            "Dear Sir/Madam, please stop cheque no. 000412. Regards,",
+            "please stop cheque no. 000412.",
+        ),
+        (
+            "Dear support team, any Dear Evan Hansen tickets left?",
+            "any Dear Evan Hansen tickets left?",
+        ),
         ("Dear Evan Hansen tickets for Saturday", "Dear Evan Hansen tickets for Saturday"),
         # only a generic addressee goes; a brand, name or department may be the subject
-        ("Dear Amazon Customer, your order has been cancelled. Is this email legit?",
-         "Dear Amazon Customer, your order has been cancelled. Is this email legit?"),
-        ("Dear Billing Department, why was I charged twice?", "Dear Billing Department, why was I charged twice?"),
+        (
+            "Dear Amazon Customer, your order has been cancelled. Is this email legit?",
+            "Dear Amazon Customer, your order has been cancelled. Is this email legit?",
+        ),
+        (
+            "Dear Billing Department, why was I charged twice?",
+            "Dear Billing Department, why was I charged twice?",
+        ),
         ("Dear Valued Customer, is this real?", "is this real?"),
         ("Dear Sir or Madam, please close my account.", "please close my account."),
         ("Dear Ma'am, where is my refund?", "where is my refund?"),
-        ("Kindly share the steps to update my KYC online. Thanks & Regards",
-         "Kindly share the steps to update my KYC online."),
+        (
+            "Kindly share the steps to update my KYC online. Thanks & Regards",
+            "Kindly share the steps to update my KYC online.",
+        ),
         ("How do I close my account? Best regards", "How do I close my account?"),
     ],
 )
 def test_heldout_misses(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -433,14 +484,20 @@ def test_heldout_misses(text, expected):
         ("ส่งฟรีไหมคะ ^_^", "ส่งฟรีไหม"),
         ("2^10 เท่ากับเท่าไหร่", "2^10 เท่ากับเท่าไหร่"),
         # ^^ glued to code is code: git's HEAD^^, a regex class
-        ("what's the difference between HEAD^^ and HEAD~2", "what's the difference between HEAD^^ and HEAD~2"),
+        (
+            "what's the difference between HEAD^^ and HEAD~2",
+            "what's the difference between HEAD^^ and HEAD~2",
+        ),
         ("git reset --hard 3f2a91^^ deleted my work", "git reset --hard 3f2a91^^ deleted my work"),
         ("what does [^^] mean in regex", "what does [^^] mean in regex"),
         ("`HEAD^^^` vs master^^", "HEAD^^^ vs master^^"),
         ("ขอบคุณค่ะ^^ ส่งไหม", "ส่งไหม"),
-        ("ส่งฟรีไหมคะ?^^", "ส่งฟรีไหม?"),                 # after sentence punctuation it is an emoticon
+        ("ส่งฟรีไหมคะ?^^", "ส่งฟรีไหม?"),  # after sentence punctuation it is an emoticon
         # a link keeps its target
-        ('why does <a href="/api/v2/users">Users</a> return 404', "why does /api/v2/users Users return 404"),
+        (
+            'why does <a href="/api/v2/users">Users</a> return 404',
+            "why does /api/v2/users Users return 404",
+        ),
         # ~~ is strikethrough only away from letters of any script
         ("주문했는데~~아직 안 왔어요~~", "주문했는데~~아직 안 왔어요~~"),
         ("~~old price~~ new price 990", "old price new price 990"),
@@ -464,12 +521,12 @@ def test_heldout_misses(text, expected):
         ("ภาษาเหนือ คำว่า ขอบคุณ", "ภาษาเหนือ คำว่า ขอบคุณ"),
         ("ทำไมผู้ใหญ่ชอบพูดคำว่า ขอบใจ", "ทำไมผู้ใหญ่ชอบพูดคำว่า ขอบใจ"),
         ("สติกเกอร์ไลน์ ขอบคุณ", "สติกเกอร์ไลน์ ขอบคุณ"),
-        ("ตู้ ATM ถอนได้ ฝากด้วย", "ตู้ ATM ถอนได้ ฝากด้วย"),        # deposit too, not "please see to it"
+        ("ตู้ ATM ถอนได้ ฝากด้วย", "ตู้ ATM ถอนได้ ฝากด้วย"),  # deposit too, not "please see to it"
         ("ซื้อของขวัญให้น้า การ์ดเขียนว่า ขอบคุณน้า", "ซื้อของขวัญให้น้า การ์ดเขียนว่า ขอบคุณน้า"),  # the card's text
-        ("หวัดดี ร้านเปิดกี่โมง", "หวัดดี ร้านเปิดกี่โมง"),        # cost: bare filler stays (a miss)
+        ("หวัดดี ร้านเปิดกี่โมง", "หวัดดี ร้านเปิดกี่โมง"),  # cost: bare filler stays (a miss)
         ("ร้านเปิดกี่โมง ขอบคุณ", "ร้านเปิดกี่โมง ขอบคุณ"),
         ("ตู้นี้ถอนได้ไหมคะ ฝากด้วย", "ตู้นี้ถอนได้ไหม ฝากด้วย"),  # deposit too: only ขอบ- thanks goes bare
-        ("ส่งกี่วันคะ ขอบคุณ", "ส่งกี่วัน"),               # ... but after a closed clause a bare thanks goes
+        ("ส่งกี่วันคะ ขอบคุณ", "ส่งกี่วัน"),  # ... but after a closed clause a bare thanks goes
         ("ส่งกี่วันคะ thank you ค่ะ", "ส่งกี่วัน"),  # code-mixed thanks after a closed Thai clause
         ("ราคาเท่าไหร่ครับ thx ครับ", "ราคาเท่าไหร่"),
         ("ส่งกี่วัน? Thanks ค่ะ", "ส่งกี่วัน?"),
@@ -480,32 +537,63 @@ def test_heldout_misses(text, expected):
         ("ร้านชื่ออะไรคะ Cheers", "ร้านชื่ออะไร Cheers"),
         ("ลงท้ายอีเมลยังไงดีคะ Best regards", "ลงท้ายอีเมลยังไงดี Best regards"),
         ("ราคาเท่าไหร่? ขอบคุณมากๆ", "ราคาเท่าไหร่?"),
-        ("Translate to Thai: I received your package. Thank you.",
-         "Translate to Thai: I received your package. Thank you."),
-        ("Translate to Japanese: Where is the train station? Thank you.",   # the passage ends in "?"
-         "Translate to Japanese: Where is the train station? Thank you."),
-        ("Is this sign-off too stiff for a client email? Kind regards",
-         "Is this sign-off too stiff for a client email? Kind regards"),
+        (
+            "Translate to Thai: I received your package. Thank you.",
+            "Translate to Thai: I received your package. Thank you.",
+        ),
+        (
+            "Translate to Japanese: Where is the train station? Thank you.",  # the passage ends in "?"
+            "Translate to Japanese: Where is the train station? Thank you.",
+        ),
+        (
+            "Is this sign-off too stiff for a client email? Kind regards",
+            "Is this sign-off too stiff for a client email? Kind regards",
+        ),
         # a formal closing goes only after a full stop: after a question it may be what is asked about
-        ("Is it ok to end a cover letter like this? Yours sincerely",
-         "Is it ok to end a cover letter like this? Yours sincerely"),
-        ("Should there be a comma after it? Sincerely", "Should there be a comma after it? Sincerely"),
-        ("Is it rude to end an email with this? Thank you for your time.",
-         "Is it rude to end an email with this? Thank you for your time."),
-        ("How formal is this closing? Thanks for your time!", "How formal is this closing? Thanks for your time!"),
-        ("Formal email sign-off: Best regards vs. Thanks", "Formal email sign-off: Best regards vs. Thanks"),
-        ("Regards, or Best regards, which sign off is better?",
-         "Regards, or Best regards, which sign off is better?"),          # "sign off" as well as "sign-off"
-        ("Kind regards, is this too formal for a first email?",
-         "Kind regards, is this too formal for a first email?"),          # nobody opens with regards
-        ("Hi, or Dear, for a cover letter?", "Hi, or Dear, for a cover letter?"),  # openers compared with "or"
+        (
+            "Is it ok to end a cover letter like this? Yours sincerely",
+            "Is it ok to end a cover letter like this? Yours sincerely",
+        ),
+        (
+            "Should there be a comma after it? Sincerely",
+            "Should there be a comma after it? Sincerely",
+        ),
+        (
+            "Is it rude to end an email with this? Thank you for your time.",
+            "Is it rude to end an email with this? Thank you for your time.",
+        ),
+        (
+            "How formal is this closing? Thanks for your time!",
+            "How formal is this closing? Thanks for your time!",
+        ),
+        (
+            "Formal email sign-off: Best regards vs. Thanks",
+            "Formal email sign-off: Best regards vs. Thanks",
+        ),
+        (
+            "Regards, or Best regards, which sign off is better?",
+            "Regards, or Best regards, which sign off is better?",
+        ),  # "sign off" as well as "sign-off"
+        (
+            "Kind regards, is this too formal for a first email?",
+            "Kind regards, is this too formal for a first email?",
+        ),  # nobody opens with regards
+        (
+            "Hi, or Dear, for a cover letter?",
+            "Hi, or Dear, for a cover letter?",
+        ),  # openers compared with "or"
         ("Good morning, or Good afternoon at 12pm?", "Good morning, or Good afternoon at 12pm?"),
         ("Hi! can you turn the design off? Thanks!", "can you turn the design off?"),
         ("Hi! Oracle or Postgres for a small shop?", "Oracle or Postgres for a small shop?"),
-        ("Good morning, good afternoon, good evening: when to use each?",
-         "Good morning, good afternoon, good evening: when to use each?"),
+        (
+            "Good morning, good afternoon, good evening: when to use each?",
+            "Good morning, good afternoon, good evening: when to use each?",
+        ),
         ("สวัสดีค่ะ หรือ สวัสดีคะ เขียนแบบไหนถูก", "สวัสดีค่ะ หรือ สวัสดีคะ เขียนแบบไหนถูก"),
-        ("เขียนแบบไหนถูก ไหมคะ หรือ ไหมค่ะ", "เขียนแบบไหนถูก ไหมคะ หรือ ไหมค่ะ"),  # the last particle is compared
+        (
+            "เขียนแบบไหนถูก ไหมคะ หรือ ไหมค่ะ",
+            "เขียนแบบไหนถูก ไหมคะ หรือ ไหมค่ะ",
+        ),  # the last particle is compared
         ("สะกดแบบไหนถูก ได้ไหมคะ หรือ ได้ไหมค่ะ", "สะกดแบบไหนถูก ได้ไหมคะ หรือ ได้ไหมค่ะ"),
         ("สะกดแบบไหนถูก ไหมคะ หรือไหมค่ะ", "สะกดแบบไหนถูก ไหมคะ หรือไหมค่ะ"),
         ("ค่ะ กับ คะ ใช้ต่างกันยังไง", "ค่ะ กับ คะ ใช้ต่างกันยังไง"),
@@ -519,11 +607,16 @@ def test_heldout_misses(text, expected):
         ("ผู้ชายพูด ค่ะ ได้ไหม", "ผู้ชายพูด ค่ะ ได้ไหม"),
         ("ลงท้ายด้วย จ้ะ สุภาพไหม", "ลงท้ายด้วย จ้ะ สุภาพไหม"),
         ("ลูกค้าตอบว่า ครับ แล้ววางสายไป", "ลูกค้าตอบว่า ครับ แล้ววางสายไป"),
-        ("what is the difference between ขอบคุณ and ขอบใจ", "what is the difference between ขอบคุณ and ขอบใจ"),
+        (
+            "what is the difference between ขอบคุณ and ขอบใจ",
+            "what is the difference between ขอบคุณ and ขอบใจ",
+        ),
         # ... while ordinary questions still lose their filler
         ("สวัสดีค่ะ แอปนี้มีภาษาไทยไหมคะ", "แอปนี้มีภาษาไทยไหม"),
-        ("Hi! What's the difference between the Basic and Pro plans? Thanks!",
-         "What's the difference between the Basic and Pro plans?"),
+        (
+            "Hi! What's the difference between the Basic and Pro plans? Thanks!",
+            "What's the difference between the Basic and Pro plans?",
+        ),
         ("บัตรเดบิตกับบัตรเครดิตต่างกันยังไงคะ", "บัตรเดบิตกับบัตรเครดิตต่างกันยังไง"),
         ("ราคาเท่าไหร่คะ และส่งฟรีไหมคะ", "ราคาเท่าไหร่ และส่งฟรีไหม"),
         ("หวัดดีครับ ร้านเปิดกี่โมง", "ร้านเปิดกี่โมง"),
@@ -533,7 +626,7 @@ def test_heldout_misses(text, expected):
     ],
 )
 def test_fuzz_batch_4(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -541,8 +634,10 @@ def test_fuzz_batch_4(text, expected):
     [
         ("เคลมตรงได้ไหมคะ หรือต้องสำรองจ่ายก่อน", "เคลมตรงได้ไหม หรือต้องสำรองจ่ายก่อน"),  # clause "or"
         ("ขอบคุณภาษาเกาหลีพูดว่าอะไรคะ", "ขอบคุณภาษาเกาหลีพูดว่าอะไร"),
-        ("git push ขึ้น ! [rejected] main -> main (fetch first) แปลว่าอะไรครับ",
-         "git push ขึ้น ! [rejected] main -> main (fetch first) แปลว่าอะไร"),
+        (
+            "git push ขึ้น ! [rejected] main -> main (fetch first) แปลว่าอะไรครับ",
+            "git push ขึ้น ! [rejected] main -> main (fetch first) แปลว่าอะไร",
+        ),
         ("how do you say 'thank you' in Thai? thanks!", "how do you say 'thank you' in Thai?"),
         ("ผู้หญิงต้องพูดว่า ค่ะ หรือ คะ", "ผู้หญิงต้องพูดว่า ค่ะ หรือ คะ"),
         ("ข้อความนี้แปลว่าอะไรคะ", "ข้อความนี้แปลว่าอะไร"),
@@ -551,7 +646,7 @@ def test_fuzz_batch_4(text, expected):
     ],
 )
 def test_language_questions_still_lose_their_closing_filler(text, expected):
-    assert clean(text) == expected
+    assert to_query(text) == expected
 
 
 @pytest.mark.parametrize(
@@ -560,9 +655,18 @@ def test_language_questions_still_lose_their_closing_filler(text, expected):
         ("How do I reset my password? Thanks in advance. Cheers!", "How do I reset my password?"),
         ("Where is my order? Thanks! Best regards", "Where is my order?"),
         ("ลืมรหัสผ่านต้องทำยังไงคะ ขอบคุณค่ะ ขอบคุณมากค่ะ", "ลืมรหัสผ่านต้องทำยังไง"),
-        ("Who sang Thank You? Thanks!", "Who sang Thank You?"),  # the title is not after punctuation
-        ("Please cancel my subscription. Thank you for your time.", "Please cancel my subscription."),
-        ("Please send my records for Jan-Jun 2026. Sincerely,", "Please send my records for Jan-Jun 2026."),
+        (
+            "Who sang Thank You? Thanks!",
+            "Who sang Thank You?",
+        ),  # the title is not after punctuation
+        (
+            "Please cancel my subscription. Thank you for your time.",
+            "Please cancel my subscription.",
+        ),
+        (
+            "Please send my records for Jan-Jun 2026. Sincerely,",
+            "Please send my records for Jan-Jun 2026.",
+        ),
         # a thanks word the question is about stays under the closing thanks after it
         ("เนื้อเพลง ขอบคุณ ขอบคุณครับ", "เนื้อเพลง ขอบคุณ"),
         ("ภาษาเกาหลี ขอบคุณ ขอบคุณค่ะ", "ภาษาเกาหลี ขอบคุณ"),
@@ -574,8 +678,8 @@ def test_language_questions_still_lose_their_closing_filler(text, expected):
     ],
 )
 def test_stacked_closing_thanks_go_in_one_call(raw, expected):
-    assert clean(raw) == expected
-    assert clean(clean(raw)) == clean(raw)
+    assert to_query(raw) == expected
+    assert to_query(to_query(raw)) == to_query(raw)
 
 
 @pytest.mark.parametrize(
@@ -592,7 +696,7 @@ def test_stacked_closing_thanks_go_in_one_call(raw, expected):
     ],
 )
 def test_a_request_or_sign_off_after_the_question_goes(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -602,7 +706,7 @@ def test_a_request_or_sign_off_after_the_question_goes(raw, expected):
         "How do I say please in French?",
         "Please help me find the claim form",
         "Can I write tia in a formal email?",
-        "Help pls",                       # nothing else: the message stays whole
+        "Help pls",  # nothing else: the message stays whole
         # an abbreviation's period is not the end of a sentence: what follows is the subject
         "Dr. Tia",
         "i.e. TIA",
@@ -613,7 +717,7 @@ def test_a_request_or_sign_off_after_the_question_goes(raw, expected):
     ],
 )
 def test_a_request_word_that_is_the_question_stays(text):
-    assert clean(text) == text
+    assert to_query(text) == text
 
 
 @pytest.mark.parametrize(
@@ -626,7 +730,7 @@ def test_a_request_word_that_is_the_question_stays(text):
     ],
 )
 def test_an_opener_before_a_question_goes(raw, expected):
-    assert clean(raw) == expected
+    assert to_query(raw) == expected
 
 
 @pytest.mark.parametrize(
@@ -634,9 +738,29 @@ def test_an_opener_before_a_question_goes(raw, expected):
     [
         "hello there how are you in spanish",
         "Hey There Delilah chords",
-        "hi all my invoices are missing",   # "all my invoices" is the subject
+        "hi all my invoices are missing",  # "all my invoices" is the subject
         "hello there is a typo on the invoice",
     ],
 )
 def test_an_opener_that_is_the_subject_stays(text):
-    assert clean(text) == text
+    assert to_query(text) == text
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("Chronic Headaches aaaaand Pork", "Chronic Headaches and Pork"),  # starts with its run
+        ("a high-faaaaat meal", "a high-fat meal"),  # next to a hyphen
+        ("WHYYYY is it slow", "WHY is it slow"),  # capitals
+        ("yyyy-MM-dd vs YYYY-MM-dd", "yyyy-MM-dd vs YYYY-MM-dd"),  # only the run: a format
+        ("#fff vs #ffffff in CSS", "#fff vs #ffffff in CSS"),  # a colour
+        ("see https://aaaa.example.com/bbbbb", "see https://aaaa.example.com/bbbbb"),
+        ("ราคาาาาาา เท่าไหร่", to_query("ราคาาาาาา เท่าไหร่")),  # Thai: rule 1's job
+    ],
+)
+def test_runs_of_four_left_by_rule_1_collapse_in_the_query(raw, expected):
+    assert to_query(raw) == expected
+
+
+def test_runs_stay_in_documents():
+    assert to_document("aaaaand") == "aaaaand"

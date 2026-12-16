@@ -4,6 +4,35 @@ All notable changes to NRAG are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/)
 (pre-1.0: minor versions may break APIs).
 
+## [0.3.0] — 2026-12-16
+
+**Breaking.** Two functions are renamed. They take the same arguments and return the same
+output as in 0.2.1. There are no aliases for the old names.
+
+### Changed
+
+- `clean()` is now `to_query()`: replace `from nrag import clean` with
+  `from nrag import to_query`. The new name says what the function returns, a search query,
+  rather than only what it removes.
+- `clean_document()` is now `to_document()`. The benchmark's `--doc-proc clean_document`
+  option is now `--doc-proc to_document`.
+- **Rule 5 (history):** a follow-up is now led by the conversation's first message that has
+  content, then the latest one: `"and for students?"` after `"Do you ship to Japan?"` and
+  `"How much is the premium plan?"` gives `"Do you ship to Japan? How much is the premium plan?
+  and for students?"`. The first message is read from the whole history, not only the last
+  three. English follow-ups are also spotted by *else*, *other*, *another*, *besides* or *also*
+  (up to 12 words) and by *the* in a lower-case message of up to 8 words. On TopiOCQA the gain
+  from `history` goes from +0.03–0.06 to +0.11–0.13 nDCG@10 across the 8 retrievers; a new
+  question sent with unrelated history loses up to 0.013 (fiqa, MIRACL-th).
+- **Stretched letters:** in a query, a Latin letter repeated four or more times that rule 1
+  keeps goes to one letter (`aaaaand` → `and`, `high-faaaaat` → `high-fat`, `PLEEEEASE` →
+  `PLEASE`), except in a word that is only the run (`yyyy`), `#`/`@` tags and URLs. Documents
+  are unchanged. With heavy noise, `to_query()` now wins back 75–88% of the loss on the English
+  datasets (60–69% in 0.2.1).
+
+The comparison with hand-written cleaning that led to both changes, on BM25, TF-IDF and six
+embedders, is in `docs/diy-vs-nrag.md`.
+
 ## [0.2.1] — 2026-12-10
 
 Documentation only. `clean()`, `Cleaner` and `clean_document` behave exactly as in 0.2.0.

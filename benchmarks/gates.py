@@ -8,8 +8,8 @@ never averaged.
 from __future__ import annotations
 
 MIN_GAP = 0.01        # raw - noisy below this is run-to-run noise
-MIN_RECOVERY = 0.5    # clean(noisy) must win back at least half the gap
-MAX_HARM = 0.002      # clean(raw) may cost at most this much
+MIN_RECOVERY = 0.5    # to_query(noisy) must win back at least half the gap
+MAX_HARM = 0.002      # to_query(raw) may cost at most this much
 EPS = 1e-9            # float slack so a boundary value counts as on the boundary
 
 ARMS_BY_LEVEL = ("noisy", "clean_noisy")   # depend on the noise level
@@ -43,10 +43,10 @@ def phase2_verdict(cells: list[dict]) -> tuple[str, list[str]]:
         if gap >= MIN_GAP - EPS:
             rec = (c["clean_noisy"] - c["noisy"]) / gap
             if rec < MIN_RECOVERY - EPS:
-                reasons.append(f"{_name(c)}: clean(noisy) recovers {rec:.0%} of a {gap:.4f} gap "
+                reasons.append(f"{_name(c)}: to_query(noisy) recovers {rec:.0%} of a {gap:.4f} gap "
                                f"(needs {MIN_RECOVERY:.0%})")
         if c["clean_raw"] < c["raw"] - MAX_HARM - EPS:
-            reasons.append(f"{_name(c)}: clean(raw) {c['clean_raw']:.4f} < raw {c['raw']:.4f} "
+            reasons.append(f"{_name(c)}: to_query(raw) {c['clean_raw']:.4f} < raw {c['raw']:.4f} "
                            f"- {MAX_HARM}")
     return ("fail", reasons) if reasons else ("ship", [])
 
@@ -75,7 +75,7 @@ def build_cells(rows: list[dict], level: str) -> list[dict]:
 
     Only rows of the cell's newest setup count (``latest_setup``). Clean arms count only
     when the newest cleaner produced them (``row["cleaner"]``), so a verdict never mixes
-    scores from two versions of the rules. clean(noisy) counts only when it cleaned the
+    scores from two versions of the rules. to_query(noisy) counts only when it cleaned the
     very noise of the cell's latest noisy row (``row["noiser"]``, a sha of the noisy
     queries), so a re-run after a noiser edit never pairs new noise with old cleaning.
     """
