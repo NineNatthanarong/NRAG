@@ -11,7 +11,7 @@ import pytest
 
 from nrag import retrieve as R
 from nrag import to_query
-from nrag.retrieve import Index
+from nrag.retrieve import Index, Session
 
 # Snowball English 3.2.1 (what the vendored file is); checked against the package on 108k
 # corpus words in scratch/exp/lex/t7_stemcheck.py
@@ -302,3 +302,67 @@ def test_explicit_k1_applies_to_thai_too(monkeypatch):
     ix.add(DATED, ["plain", "dated"])
     acc, _ = ix._words.bm25(ix._words.query("สร้าง"), 1.2, R.B)
     assert [s for _, s in ix.search("สร้าง")] == [acc[0], acc[1]]
+
+
+@pytest.mark.parametrize("fusion", [True, False])
+def test_session_repeats_a_follow_up_and_adds_the_last_best_title(monkeypatch, fusion):
+    ix = Index(fusion=fusion)
+    ix.add(
+        ["a song by Dido from 1998", "solar panels cost 300 dollars"],
+        ["song", "solar"],
+        titles=["Thank You", ""],
+    )
+    texts: list[str] = []
+    rank = ix._rank
+    monkeypatch.setattr(ix, "_rank", lambda text, k, *a: (texts.append(text), rank(text, k, *a))[1])
+    chat = Session(ix)
+    first, follow = "Tell me about the song by Dido", "who produced it?"
+    assert chat.search(first)[0][0] == "song"
+    chat.search(follow)
+    carried, alone = to_query(follow, history=[first]), to_query(follow)
+    assert carried != alone  # the history rule fired
+    assert texts[-1] == f"{carried} {alone} thank you"  # as is: to_query would drop the title
+    assert to_query(texts[-1]) != texts[-1]
+    assert chat.search("solar panels cost") == ix.search("solar panels cost")  # nothing carried
+
+
+@pytest.mark.parametrize("fusion", [True, False])
+def test_session_without_titles_is_search_with_the_earlier_messages(fusion):
+    ix = Index(fusion=fusion)
+    ix.add(DOCS, ["a", "b", "c", "d", "e", "f"])
+    chat, said = Session(ix), []
+    for message in ["where did the cat sit?", "and the dog?", "what about it?", "stock markets"]:
+        assert chat.search(message, k=3) == ix.search(message, k=3, history=said)
+        said.append(message)
+
+
+def test_session_reset_forgets_and_bad_input_keeps_nothing():
+    ix = Index(fusion=False)  # BM25 scores show what was searched
+    ix.add(
+        ["solar panels cost about 300 dollars each", "a dog sat on a log"],
+        ["solar", "dog"],
+        titles=["Solar power", "Dogs"],
+    )
+    first, follow = "Tell me about solar panels", "how much does it cost?"
+    chat, fresh = Session(ix), Session(ix)
+    for s in (chat, fresh):
+        s.search(first)
+    with pytest.raises(TypeError):
+        chat.search(None)  # type: ignore[arg-type]
+    hits = chat.search(follow)
+    assert hits == fresh.search(follow) != ix.search(follow, history=[first])  # title carried
+    chat.reset()
+    assert chat.search(follow) == ix.search(follow)
+
+
+@pytest.mark.parametrize(("between", "k"), [("zzzqqq", 10), ("Tell me about solar panels", 0)])
+def test_session_carries_no_title_after_a_search_with_no_hits(between, k):
+    ix = Index(fusion=False)
+    ix.add(["solar panels cost about 300 dollars each"], ["solar"], titles=["Solar power"])
+    first, follow = "Tell me about solar panels", "how much does it cost?"
+    chat = Session(ix)
+    assert chat.search(first)
+    assert chat.search(between, k=k) == []
+    said = [first, between]
+    assert to_query(follow, history=said) != to_query(follow)  # the history rule fires
+    assert chat.search(follow) == ix.search(follow, history=said)  # but no title is added

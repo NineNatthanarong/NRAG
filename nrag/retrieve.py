@@ -1,10 +1,13 @@
 """Model-free retrieval: search your chunks with BM25, the query cleaned by ``to_query``.
 
-    from nrag.retrieve import Index
+    from nrag.retrieve import Index, Session
 
     index = Index()
     index.add(chunks, ids)                                   # titles=... optional
     hits = index.search(message, k=5, history=earlier_user_messages)   # [(id, score), ...]
+
+    chat = Session(index)              # or let it keep the conversation (uses titles)
+    hits = chat.search(message, k=5)   # chat.reset() for a new one
 
 No model, no network, standard library only. Documents go through ``to_document``,
 queries through ``to_query``. A query without Thai is ranked by reciprocal-rank fusion
@@ -261,7 +264,7 @@ class Index:
         self._words = _Field(_terms, keep_docs=self._fusion)
         self._grams = _Field(_grams)
         self._titles = _Field(_terms)
-        self._title_of: list[str] = []  # lowercased, for the Thai title rule
+        self._title_of: list[str] = []  # lowercased: the Thai title rule, Session
         self._flags = bytearray()  # per document: _DIGIT_F | _DATE_F | _LEAD_F
         self._titled = False
 
@@ -318,13 +321,15 @@ class Index:
         if not 0 <= lead_prior < math.inf:  # written so that NaN fails too
             raise ValueError("need 0 <= lead_prior < inf")
         text = to_query(query, history=history)
+        return [(self._ids[d], s) for d, s in self._rank(text, k, lead_prior)]
+
+    def _rank(self, text: str, k: int, lead_prior: float = 0.0) -> list[tuple[int, float]]:
+        """The ``k`` best doc numbers for a query that is already cleaned."""
         if not self._ids or k < 1:
             return []
         if _THAI.search(text):
-            ranked = self._thai_ranking(text, k, lead_prior)
-        else:
-            ranked = self._ranking(text, k)
-        return [(self._ids[d], s) for d, s in ranked]
+            return self._thai_ranking(text, k, lead_prior)
+        return self._ranking(text, k)
 
     def _ranking(self, text: str, k: int) -> list[tuple[int, float]]:
         q = self._words.query(text)
@@ -438,3 +443,39 @@ class Index:
             acc[d] += x * unit
         head.sort(key=acc.__getitem__, reverse=True)  # stable: ties keep BM25 order
         return [(d, acc[d]) for d in (head + top[RERANK_DEPTH:])[:k]]
+
+
+class Session:
+    """One conversation over an :class:`Index`: it keeps the user's earlier messages and the
+    title of the previous answer's best document.
+
+    A message goes through ``to_query`` with the earlier messages, as ``Index.search`` with
+    ``history`` does. When that carries earlier turns in (the query differs from
+    ``to_query(message)`` alone) and the previous search's best document has a title, the
+    message is added once more and then that title: the conversation's topic stays in the
+    query without drowning the message. Otherwise it ranks as ``Index.search`` would, so it
+    adds nothing on documents added without titles. Picked and measured on English
+    conversations (TopiOCQA); not measured on Thai ones."""
+
+    def __init__(self, index: Index) -> None:
+        self._index = index
+        self._history: list[str] = []
+        self._title = ""
+
+    def reset(self) -> None:
+        """Forget the conversation, to start a new one."""
+        self._history.clear()
+        self._title = ""
+
+    def search(self, message: str, k: int = 10) -> list[tuple[Hashable, float]]:
+        """The ``k`` best documents for the next user message as ``(id, score)``, best first.
+        The message is kept even when nothing is returned; then no title is carried."""
+        text = to_query(message, history=self._history)
+        alone = to_query(message)
+        if self._title and text != alone:
+            text = f"{text} {alone} {self._title}"
+        ix = self._index
+        ranked = ix._rank(text, k)  # not search(): to_query again could drop title words
+        self._history.append(message)
+        self._title = ix._title_of[ranked[0][0]] if ranked else ""
+        return [(ix._ids[d], s) for d, s in ranked]
