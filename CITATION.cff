@@ -21,6 +21,7 @@ abstract: >-
   NRAG cleans chat messages before they are embedded or searched. Deterministic rules
   normalize Unicode and stretched letters, remove emoji and markup, remove greetings,
   thanks and Thai polite particles at the edges of a message, expand a glossary, and carry
-  the previous message into a follow-up question. It has no dependencies and uses no model.
-  On eight retrievers (BM25, TF-IDF and six embedders) it recovers 53-97% of the nDCG@10 lost
-  to heavy chat noise, and passing history adds 17-23% on TopiOCQA.
+  earlier messages into a follow-up question. It has no dependencies and uses no model.
+  On eight retrievers (BM25, TF-IDF and six embedders) it recovers 66-104% of the nDCG@10
+  lost to heavy chat noise, and passing history adds 44-77% on TopiOCQA. Its nrag.retrieve
+  module searches text chunks by BM25 with the same cleaning, also without a model.

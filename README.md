@@ -109,10 +109,10 @@ chat = Session(index)          # or let a Session keep the conversation
 chat.search(message, k=5)      # chat.reset() to start a new one
 ```
 
-- **Which path a query takes:** any Thai character in the cleaned query sends it down the Thai path; any other query takes the English path. A mixed query such as `ราคา iphnoe` is ranked as Thai, so its English words lose the typo rescue below. A query finds nothing in a corpus written only in the other language.
-- **English path:** three BM25 runs fused by reciprocal rank: Snowball-stemmed words re-scored by score regularisation, character 4-grams (they survive typos), and stemmed words expanded by RM3 feedback. The score is the fusion score, comparable only within one search. `Index(fusion=False)` ranks by the first run alone, a single BM25 run: searches are 10 to 100 times faster and the index is a third to half the size, for 0.006 to 0.018 lower nDCG@10.
+- **Which path a query takes:** any Thai character in the cleaned query sends it down the Thai path; any other query takes the English path. A mixed query such as `ราคา iphnoe` is ranked as Thai, so its English words lose the typo rescue below. A query finds nothing in a corpus written only in the other language. In a `Session`, a Thai title carried into an English follow-up sends it down the Thai path too.
+- **English path:** three BM25 runs fused by reciprocal rank: Snowball-stemmed words re-scored by score regularisation, character 4-grams (they survive typos), and stemmed words expanded by RM3 feedback. The score is the fusion score, comparable only within one search. `Index(fusion=False)` ranks by one plain BM25 run over stemmed words (no fusion, regularisation or RM3): English queries search 10 to 100 times faster and the index is a third to half the size. It costs 0.006 to 0.018 nDCG@10 on the original queries and 0.011 to 0.041 under heavy chat noise, where the loss is significant on all three English sets.
 - **Thai path:** BM25 over Thai words and character bigrams, with question words (`อะไร`, `เมื่อไหร่`, `กี่`, ...) left out, plus a boost for matches in `titles`. When documents have titles, the first 100 are re-ranked twice. A document moves up when its title is in the query as whole words. It also moves up when it holds the kind of answer asked: a year or month for "when" (`เมื่อไหร่`), a digit for "how many" (`กี่`). Without pythainlp, Thai is searched by character bigrams and question words stay in, which scores 0.652 instead of 0.691 on MIRACL-th. `add(..., lead=first_passage_flags)` with `search(..., lead_prior=0.1)` also lifts the first passage of each article. It is off by default; on MIRACL-th's full corpus it adds +0.027.
-- **`Session`:** passes the earlier messages as `history`. When a follow-up carries them in, it repeats the message and adds the title of the previous answer's best document. On TopiOCQA dev (2,514 turns) it scores 0.310 against 0.283 for `Index.search(..., history=...)`: +0.027 [+0.018, +0.035], conversations resampled. This was measured on English conversations only. Without titles it ranks exactly as `search` with `history`.
+- **`Session`:** passes the earlier messages as `history`. When a follow-up carries them in, it repeats the message and adds the title of the previous answer's best document. On TopiOCQA dev (2,514 turns) it scores 0.310 against 0.283 for `Index.search(..., history=...)`: +0.027 [+0.018, +0.035], conversations resampled. This was measured on English conversations only, and TopiOCQA dev is not pristine (the history rule was designed on it), so read the gain as somewhat optimistic. Without titles it ranks exactly as `search` with `history`.
 - `add()` can be called again after searching. Do not call it while another thread searches.
 
 nDCG@10 on the test splits with the original queries; every setting was chosen on the train/dev splits:
@@ -127,7 +127,7 @@ nDCG@10 on the test splits with the original queries; every setting was chosen o
 | multilingual-e5-large | 0.703 | 0.339 | 0.438 | 0.870 |
 | text-embedding-3-small | 0.732 | 0.385 | 0.449 | 0.598 |
 | bge-base-en-v1.5 | 0.742 | 0.375 | 0.404 | – |
-| Qwen3-Embedding-4B | 0.776 | 0.410 | 0.591 | 0.867 |
+| Qwen3-Embedding-4B | 0.776 | 0.410 | 0.591 | 0.866 |
 
 `Index()` beats BM25 on plain words on all four. How it compares with the embedders (paired CIs):
 
@@ -237,4 +237,4 @@ Each run takes a cost cap, `--cost-cap` ($5 by default). Embeddings are cached i
 
 ## License
 
-MIT
+MIT. `nrag/_snowball.py` is the Snowball English stemmer under BSD-3-Clause; its notice is in the file.

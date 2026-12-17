@@ -251,8 +251,8 @@ class Index:
     ``k1`` and ``b`` are the BM25 settings; ``k1`` is 0.9 by default, or 0.6 for a query
     with Thai (a ``k1`` you pass applies to Thai queries too). ``fusion=False`` ranks a
     query without Thai by one BM25 run over stemmed words instead of fusing three runs: it
-    searches several times faster, needs less memory and was slightly less accurate (see
-    the README)."""
+    searches such a query 10 to 100 times faster, needs a third to half the memory and was
+    slightly less accurate (see the README)."""
 
     def __init__(self, k1: float | None = None, b: float = B, fusion: bool = True) -> None:
         if (k1 is not None and not 0 <= k1 < math.inf) or not 0 <= b <= 1:  # NaN fails too
