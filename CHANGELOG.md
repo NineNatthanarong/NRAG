@@ -37,8 +37,10 @@ nDCG@10 on test splits (TopiOCQA: dev); every setting was picked on train or tun
 - `Index()`: scifact 0.691, nfcorpus 0.337, fiqa 0.255, MIRACL-th 0.691 (the benchmark's
   57k-passage sample). It beats BM25 on plain words on all four, by +0.023 to +0.144.
 - On the full MIRACL-th corpus (542,166 passages) the Thai rules raise `Index()` from 0.510 to
-  0.583, +0.073 [+0.058, +0.088]. With `lead_prior=0.1` it reaches 0.610. The rule ideas came
-  from earlier looks at test results, so read this gain as somewhat optimistic.
+  0.585, +0.074 [+0.060, +0.090]. With `lead_prior=0.1` it reaches 0.611. The rule ideas came
+  from earlier looks at test results, so read this gain as somewhat optimistic. One fix came
+  after the test splits were scored ("how many" no longer fires on `กี่` inside `เกี่ยว`); it
+  changed 4 queries.
 - Against embedders:
   - scifact: it beats all-MiniLM-L6-v2 and bge-m3 (+0.046, +0.047) and ties
     multilingual-e5-large.
@@ -61,7 +63,7 @@ nDCG@10 on test splits (TopiOCQA: dev); every setting was picked on train or tun
 - Any Thai character sends a query down the Thai path. A mixed query such as `ราคา iphnoe`
   then loses the fusion and its typo rescue.
 - A new question sent with unrelated history loses 0.007 nDCG@10 on MIRACL-th
-  [−0.012, −0.002], with `Session` or with `history`. This comes from `to_query()`'s
+  [−0.013, −0.002], with `Session` or with `history`. This comes from `to_query()`'s
   history rule (0.3.0).
 - A Thai title with `.` or `?` in it, such as `ป.ป.ช.`, never matches the title rule.
 - Every `add()` checks each document for digits and dates, which only Thai queries use. This
