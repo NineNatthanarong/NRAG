@@ -34,7 +34,8 @@ by `to_query()`. No model and no dependencies; Thai words with the optional `nra
 ### Measured
 
 nDCG@10 on test splits (TopiOCQA: dev); every setting was picked on train or tuning splits.
-Every number here comes from `benchmarks/retrieve_bench.py`.
+Every number here comes from `benchmarks/retrieve_bench.py`; the embedder scores it compares
+against come from a `clean_bench.py` phase-2 run.
 - `Index()`: scifact 0.691, nfcorpus 0.337, fiqa 0.255, MIRACL-th 0.691 (the benchmark's
   57k-passage sample). It beats BM25 on plain words on all four, by +0.023 to +0.144.
 - On the full MIRACL-th corpus (542,166 passages) the Thai rules raise `Index()` from 0.510 to
@@ -68,7 +69,8 @@ Every number here comes from `benchmarks/retrieve_bench.py`.
   `to_query()`'s history rule (0.3.0).
 - A Thai title with `.` or `?` in it, such as `ป.ป.ช.`, never matches the title rule.
 - Every `add()` checks each document for digits and dates, which only Thai queries use. This
-  makes building an English index about 15% slower (a third with `fusion=False`).
+  makes building an English index slower: about 15%, a third with `fusion=False` (measured
+  once, not by `retrieve_bench.py`).
 
 ## [0.3.0] — 2026-12-16
 
