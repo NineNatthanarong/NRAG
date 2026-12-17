@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Rule-based query cleaning for RAG: a few lines, zero dependencies, no LLM."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = { text = "MIT AND BSD-3-Clause" }  # BSD: the vendored Snowball stemmer
 authors = [{ name = "NineNatthanarong" }]
 keywords = ["rag", "query-cleaning", "preprocessing", "thai", "embedding", "semantic-search", "chatbot", "retrieval"]
 classifiers = [
@@ -16,6 +16,7 @@ classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: BSD License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
@@ -31,6 +32,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff", "mypy"]
+thai = ["pythainlp"]  # nrag.retrieve: Thai words by dictionary (newmm), not only bigrams
 bench = ["numpy>=1.23", "huggingface_hub>=0.20", "httpx>=0.24"]  # benchmarks/ only, not the library
 
 [project.urls]
@@ -51,6 +53,7 @@ include = ["/nrag", "/README.md", "/LICENSE", "/pyproject.toml"]
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+extend-exclude = ["nrag/_snowball.py"]  # vendored Snowball stemmer, kept as generated
 
 [tool.ruff.lint]
 # Conservative baseline focused on real bugs; ratchet stricter over time.
