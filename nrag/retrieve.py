@@ -10,9 +10,12 @@ No model, no network, standard library only. Documents go through ``to_document`
 queries through ``to_query``. A query without Thai is ranked by reciprocal-rank fusion
 of three BM25 runs: Snowball-stemmed words re-scored by score regularisation, character
 4-grams (typos, word variants), and stemmed words expanded by RM3 feedback. A query with
-Thai is ranked by BM25 over Thai words and character bigrams plus a title boost. Thai
-words come from pythainlp's dictionary segmenter when it is installed
-(``pip install nrag[thai]``); without it Thai is matched by character bigrams alone.
+Thai is ranked by BM25 over Thai words and character bigrams, its question words left out,
+plus a title boost. When documents have titles, the first 100 are then re-ranked by two
+rules: the document's title is in the query as whole words, and the document holds the kind
+of answer asked (a date for "when", a number for "how many"). Thai words come from pythainlp's
+dictionary segmenter when it is installed (``pip install nrag[thai]``); without it Thai is
+matched by character bigrams alone and question words stay in.
 The settings were picked on tuning splits of SciFact, NFCorpus, FiQA and MIRACL-th.
 """
 
@@ -21,11 +24,13 @@ from __future__ import annotations
 import heapq
 import math
 import re
+import sys
 import unicodedata
 from array import array
 from collections import Counter
 from collections.abc import Callable, Hashable, Sequence
 from functools import lru_cache
+from itertools import accumulate
 from operator import itemgetter
 
 from ._snowball import EnglishStemmer
@@ -37,6 +42,7 @@ STOP = frozenset(
     "then there these they this to was will with".split()
 )
 _WORD = re.compile(r"([\u0e00-\u0e7f]+)|[^\W\u0e00-\u0e7f]+")  # a Thai run, or a word
+_TOKEN = re.compile(_WORD.pattern + r"|\S")  # ... or any other mark
 _THAI = re.compile(r"[\u0e00-\u0e7f]")
 
 K1, B = 0.9, 0.75  # BM25
@@ -44,7 +50,30 @@ DEPTH = 1000  # documents per run before fusion
 RRF_K = 60
 REG_DEPTH, REG_ALPHA, REG_KNN = 100, 0.3, 10  # score regularisation
 FB_DOCS, FB_TERMS, FB_LAM = 10, 10, 0.7  # RM3
-TITLE_W = 0.3  # Thai: title-only BM25 added at this weight
+TH_K1 = 0.6  # Thai: k1 of the text when Index(k1=None)
+TITLE_W, TITLE_B = 0.3, 0.5  # Thai: title-only BM25 added at TITLE_W
+RERANK_DEPTH = 100  # Thai: documents the rules below may move
+TQ_W, TQ_MIN = 0.1, 3  # Thai, titles given: bonus when the title (>= TQ_MIN chars) is in the query
+ATYPE_W = 0.3  # Thai, titles given: bonus when the document holds the kind of answer asked
+# Thai question words and sentence particles, listed from grammar (t4 research round).
+QWORDS = frozenset(
+    "อะไร ใคร ไหน ที่ไหน เมื่อไหร่ เมื่อไร เมื่อใด เมื่อไหร ไหร่ กี่ อย่างไร ยังไง ไง ไหม มั้ย "  # noqa: SIM905
+    "หรือไม่ หรือเปล่า เปล่า เท่าไร เท่าไหร่ เท่าใด ใด ทำไม บ้าง คือ ครับ ค่ะ คะ นะ จ้ะ จ๊ะ".split()
+)
+_WHEN_Q = re.compile(
+    r"เมื่อไหร่|เมื่อไร|เมื่อใด|เมื่อไหร|ปีใด|ปีไหน|ปีอะไร|ปีที่เท่าไร|วันที่เท่าไร|วันไหน|วันใด|ช่วงไหน"
+    r"|ช่วงใด|พ\.ศ\.ใด|ค\.ศ\.ใด|\bwhen\b"
+)
+_NUM_Q = re.compile(r"กี่|เท่าไร|เท่าไหร่|เท่าใด|how many|how much")
+_DATE = re.compile(
+    r"(?<![0-9])(1[0-9]{3}|2[0-9]{3})(?![0-9])|พ\.ศ\.|ค\.ศ\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน"
+    r"|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม"
+)
+_DIGIT = re.compile(r"[0-9\u0e50-\u0e59]")
+_DIGIT_F, _DATE_F, _LEAD_F = 1, 2, 4  # per-document flags
+_SPACE = re.compile(r"\s+")
+_PAREN = re.compile(r"\s*\(.*?\)\s*$")  # "Mercury (planet)" is also "Mercury"
+_QPUNCT = re.compile("[?!.,\"'\u201c\u201d]+")
 
 
 @lru_cache(maxsize=1 << 18)
@@ -62,13 +91,49 @@ def _thai_segmenter() -> Callable[..., list[str]] | None:
     return word_tokenize  # type: ignore[no-any-return]
 
 
-def _thai(run: str) -> list[str]:
-    """A Thai run as dictionary words (if pythainlp is installed) plus character bigrams."""
-    grams = [run[i : i + 2] for i in range(len(run) - 1)] or [run]
+def _segment(run: str) -> list[str]:
+    """A Thai run as dictionary words; [] without pythainlp."""
     seg = _thai_segmenter()
     if seg is None:
-        return grams
-    return [w for w in seg(run, engine="newmm", keep_whitespace=False) if w.strip()] + grams
+        return []
+    return [w for w in seg(run, engine="newmm", keep_whitespace=False) if w.strip()]
+
+
+def _thai(run: str) -> list[str]:
+    """A Thai run as dictionary words (if pythainlp is installed) plus character bigrams."""
+    return _segment(run) + ([run[i : i + 2] for i in range(len(run) - 1)] or [run])
+
+
+def _strip_qwords(text: str) -> str:
+    """The text with Thai question words blanked out; unchanged without pythainlp, as a
+    question word cannot be told from a part of a longer word ("กี่" in "เกี่ยว")."""
+    if _thai_segmenter() is None:
+        return text
+    return " ".join(
+        "".join(" " if w in QWORDS else w for w in _segment(m.group())) if m.group(1) else m.group()
+        for m in _WORD.finditer(text)
+    )
+
+
+def _tokens(text: str) -> list[str]:
+    """Whole tokens, whitespace dropped: Thai words (a Thai run is one token without
+    pythainlp), other words, and each other mark."""
+    out: list[str] = []
+    for m in _TOKEN.finditer(text):
+        out += (_segment(m.group()) or [m.group()]) if m.group(1) else [m.group()]
+    return out
+
+
+def _title_in(title: str, q: str, edges: set[int]) -> bool:
+    """The title (or the title without a trailing "(...)"), spaces dropped, is a run of whole
+    tokens of ``q``: it starts and ends on ``edges``, so "วัด" is not in "จังหวัด"."""
+    for key in {_SPACE.sub("", title), _SPACE.sub("", _PAREN.sub("", title))}:
+        i = q.find(key) if len(key) >= TQ_MIN else -1
+        while i >= 0:
+            if i in edges and i + len(key) in edges:
+                return True
+            i = q.find(key, i + 1)
+    return False
 
 
 def _words(text: str) -> list[tuple[str, bool]]:
@@ -180,51 +245,85 @@ def _top(acc: list[float], hit: set[int], k: int) -> list[int]:
 class Index:
     """An in-memory search index over text chunks. Not safe to change while searching.
 
-    ``k1`` and ``b`` are the BM25 settings. ``fusion=False`` ranks a query without Thai by
-    one BM25 run over stemmed words instead of fusing three runs: it searches several
-    times faster, needs less memory and was slightly less accurate (see the README)."""
+    ``k1`` and ``b`` are the BM25 settings; ``k1`` is 0.9 by default, or 0.6 for a query
+    with Thai (a ``k1`` you pass applies to Thai queries too). ``fusion=False`` ranks a
+    query without Thai by one BM25 run over stemmed words instead of fusing three runs: it
+    searches several times faster, needs less memory and was slightly less accurate (see
+    the README)."""
 
-    def __init__(self, k1: float = K1, b: float = B, fusion: bool = True) -> None:
-        if not k1 >= 0 or not 0 <= b <= 1:  # written so that NaN fails too
+    def __init__(self, k1: float | None = None, b: float = B, fusion: bool = True) -> None:
+        if (k1 is not None and not k1 >= 0) or not 0 <= b <= 1:  # written so NaN fails too
             raise ValueError("need k1 >= 0 and 0 <= b <= 1")
-        self._k1, self._b, self._fusion = float(k1), float(b), bool(fusion)
+        self._k1 = K1 if k1 is None else float(k1)
+        self._th_k1 = None if k1 is None else self._k1  # None: TH_K1
+        self._b, self._fusion = float(b), bool(fusion)
         self._ids: list[Hashable] = []
         self._words = _Field(_terms, keep_docs=self._fusion)
         self._grams = _Field(_grams)
         self._titles = _Field(_terms)
+        self._title_of: list[str] = []  # lowercased, for the Thai title rule
+        self._flags = bytearray()  # per document: _DIGIT_F | _DATE_F | _LEAD_F
+        self._titled = False
 
     def __len__(self) -> int:
         return len(self._ids)
 
     def add(
-        self, docs: Sequence[str], ids: Sequence[Hashable], titles: Sequence[str] | None = None
+        self,
+        docs: Sequence[str],
+        ids: Sequence[Hashable],
+        titles: Sequence[str] | None = None,
+        lead: Sequence[bool] | None = None,
     ) -> None:
         """Add documents. ``ids`` are returned by search; ``titles`` (optional) are searched
-        with the text and, for Thai queries, on their own as well."""
+        with the text and, for Thai queries, on their own and by the title rules as well.
+        ``lead`` (optional) flags the first passage of each article, for ``lead_prior``."""
         titles = [""] * len(docs) if titles is None else titles
-        if not len(docs) == len(ids) == len(titles):
-            raise ValueError("docs, ids and titles must have the same length")
+        lead = [False] * len(docs) if lead is None else lead
+        if not len(docs) == len(ids) == len(titles) == len(lead):
+            raise ValueError("docs, ids, titles and lead must have the same length")
         # all checked first: a bad one adds nothing
         for doc, title in zip(docs, titles, strict=True):
             if not isinstance(doc, str) or not isinstance(title, str):
                 raise TypeError("docs and titles must be str")
-        for doc, doc_id, title in zip(docs, ids, titles, strict=True):
+        for doc, doc_id, title, first in zip(docs, ids, titles, lead, strict=True):
             text = to_document(f"{title} {doc}")
             self._ids.append(doc_id)
             self._words.add(text)
             if self._fusion:
                 self._grams.add(text)
-            self._titles.add(to_document(title))
+            title = to_document(title)
+            self._titles.add(title)
+            self._title_of.append(sys.intern(title.lower()))  # an article's passages share it
+            self._titled = self._titled or bool(title)
+            flat = _SPACE.sub("", text)
+            self._flags.append(
+                (_DIGIT_F if _DIGIT.search(flat) else 0)
+                | (_DATE_F if _DATE.search(flat) else 0)
+                | (_LEAD_F if first else 0)
+            )
 
     def search(
-        self, query: str, k: int = 10, history: Sequence[str] | None = None
+        self,
+        query: str,
+        k: int = 10,
+        history: Sequence[str] | None = None,
+        lead_prior: float = 0.0,
     ) -> list[tuple[Hashable, float]]:
         """The ``k`` best documents for a chat message as ``(id, score)``, best first.
-        ``history`` is the previous user messages, oldest first, as for ``to_query``."""
+        ``history`` is the previous user messages, oldest first, as for ``to_query``.
+        ``lead_prior`` (Thai queries only; opt-in, 0.1 was tuned on Thai Wikipedia) adds
+        that fraction of the best score to documents added with ``lead`` set. The Thai rules
+        read the message joined with its history, as ``to_query`` returns it."""
+        if not 0 <= lead_prior < math.inf:  # written so that NaN fails too
+            raise ValueError("need 0 <= lead_prior < inf")
         text = to_query(query, history=history)
         if not self._ids or k < 1:
             return []
-        ranked = self._thai_ranking(text, k) if _THAI.search(text) else self._ranking(text, k)
+        if _THAI.search(text):
+            ranked = self._thai_ranking(text, k, lead_prior)
+        else:
+            ranked = self._ranking(text, k)
         return [(self._ids[d], s) for d, s in ranked]
 
     def _ranking(self, text: str, k: int) -> list[tuple[int, float]]:
@@ -308,15 +407,34 @@ class Index:
             q2[i] = q2.get(i, 0.0) + (1 - FB_LAM) * v / ze
         return f.run(q2, self._k1, self._b)
 
-    def _thai_ranking(self, text: str, k: int) -> list[tuple[int, float]]:
-        q = self._words.query(text)
-        if not q:
-            return []
-        acc, hit = self._words.bm25(q, self._k1, self._b)
-        tq = self._titles.query(text)
+    def _thai_ranking(self, text: str, k: int, lead_prior: float) -> list[tuple[int, float]]:
+        qt = _strip_qwords(text)
+        q = self._words.query(qt)
+        if not q:  # nothing but question words: search with them after all
+            qt, q = text, self._words.query(text)
+            if not q:
+                return []
+        acc, hit = self._words.bm25(q, TH_K1 if self._th_k1 is None else self._th_k1, self._b)
+        tq = self._titles.query(qt)
         if tq:
-            tacc, thit = self._titles.bm25(tq, self._k1, 0.0)
+            tacc, thit = self._titles.bm25(tq, self._k1, TITLE_B)
             for d in thit:
                 acc[d] += TITLE_W * tacc[d]
             hit |= thit
-        return [(d, acc[d]) for d in _top(acc, hit, k)]
+        top = _top(acc, hit, max(k, RERANK_DEPTH))
+        if not top or not (self._titled or lead_prior):
+            return [(d, acc[d]) for d in top[:k]]
+        head = top[:RERANK_DEPTH]
+        lower = text.lower()
+        asks = _DATE_F if _WHEN_Q.search(lower) else _DIGIT_F if _NUM_Q.search(lower) else 0
+        toks = _tokens(_QPUNCT.sub(" ", lower))
+        q_flat, edges = "".join(toks), set(accumulate(map(len, toks), initial=0))
+        unit = acc[head[0]]  # bonuses are fractions of the best score: the tail keeps its order
+        for d in head:
+            x = lead_prior if self._flags[d] & _LEAD_F else 0.0
+            if self._titled:
+                x += TQ_W if _title_in(self._title_of[d], q_flat, edges) else 0.0
+                x += ATYPE_W if self._flags[d] & asks else 0.0
+            acc[d] += x * unit
+        head.sort(key=acc.__getitem__, reverse=True)  # stable: ties keep BM25 order
+        return [(d, acc[d]) for d in (head + top[RERANK_DEPTH:])[:k]]

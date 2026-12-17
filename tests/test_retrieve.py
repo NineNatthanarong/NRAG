@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from array import array
 from collections import Counter
+from itertools import accumulate
 
 import pytest
 
@@ -194,3 +195,110 @@ def test_without_fusion_one_bm25_run_ranks_and_scores():
     assert ix._grams.dl == array("i")  # no character grams kept
     assert ix._words.fwd is None
     assert ix.search("marathn") == []  # so no rescue for a typo
+
+
+# what newmm makes of these runs, so the Thai rules are tested without pythainlp
+SEG = {
+    "เมืองหลวงของญี่ปุ่นคืออะไร": ["เมืองหลวง", "ของ", "ญี่ปุ่น", "คือ", "อะไร"],
+    "เมืองหลวงของญี่ปุ่น": ["เมืองหลวง", "ของ", "ญี่ปุ่น"],  # the same, question words out
+    "จังหวัดเชียงใหม่มีกี่อำเภอ": ["จังหวัด", "เชียงใหม่", "มี", "กี่", "อำเภอ"],
+    "จ็อบส์เกิดที่ไหน": ["จ็อบส์", "เกิด", "ที่ไหน"],
+    "สร้างเมื่อไหร่": ["สร้าง", "เมื่อไหร่"],
+}
+
+
+@pytest.fixture
+def seg(monkeypatch):
+    monkeypatch.setattr(R, "_thai_segmenter", lambda: lambda run, **_: SEG.get(run, [run]))
+
+
+def _flat(query):
+    toks = R._tokens(query)
+    return "".join(toks), set(accumulate(map(len, toks), initial=0))
+
+
+def test_title_rule_matches_whole_words_only(seg):
+    assert not R._title_in("มือ", *_flat("เมืองหลวงของญี่ปุ่นคืออะไร"))
+    assert not R._title_in("วัด", *_flat("จังหวัดเชียงใหม่มีกี่อำเภอ"))
+    assert R._title_in("เชียงใหม่", *_flat("จังหวัดเชียงใหม่มีกี่อำเภอ"))
+    assert R._title_in("ญี่ปุ่น (ประเทศ)", *_flat("เมืองหลวงของญี่ปุ่นคืออะไร"))
+    assert R._title_in("สตีฟ จ็อบส์", *_flat("สตีฟ จ็อบส์เกิดที่ไหน"))  # spaces dropped
+    assert not R._title_in("มี", *_flat("จังหวัดเชียงใหม่มีกี่อำเภอ"))  # shorter than TQ_MIN
+
+
+def test_title_in_query_adds_a_fraction_of_the_best_score(seg, monkeypatch):
+    ix = Index()
+    ix.add(["อำเภอ", "อำเภอ"], ["cm", "wat"], titles=["เชียงใหม่", "วัด"])
+    query = "จังหวัดเชียงใหม่มีกี่อำเภอ"
+    hits, w = dict(ix.search(query)), R.TQ_W
+    monkeypatch.setattr(R, "TQ_W", 0.0)
+    plain = dict(ix.search(query))
+    assert hits["cm"] == pytest.approx(plain["cm"] + w * max(plain.values()))
+    assert hits["wat"] == plain["wat"]  # "วัด" is only part of "จังหวัด"
+
+
+DATED = ["สร้าง ปี", "สร้าง ปี 2550"]  # the dated one is longer: BM25 puts it second
+
+
+def test_answer_type_lifts_documents_with_the_kind_of_answer(seg):
+    ix = Index()
+    ix.add(DATED, ["plain", "dated"], titles=["ก", "ข"])
+    assert [i for i, _ in ix.search("สร้างเมื่อไหร่")] == ["dated", "plain"]  # when: a year
+    assert [i for i, _ in ix.search("สร้าง ปี กี่")] == ["dated", "plain"]  # how many: a digit
+    assert [i for i, _ in ix.search("สร้าง ปี")] == ["plain", "dated"]  # asks for neither
+
+
+def test_without_titles_no_title_rules(seg):
+    ix = Index()
+    ix.add(DATED, ["plain", "dated"])
+    hits = ix.search("สร้างเมื่อไหร่")
+    assert [i for i, _ in hits] == ["plain", "dated"]
+    acc, _ = ix._words.bm25(ix._words.query(R._strip_qwords("สร้างเมื่อไหร่")), R.TH_K1, R.B)
+    assert [s for _, s in hits] == [acc[0], acc[1]]  # plain BM25 with k1 TH_K1
+
+
+def test_lead_prior_is_opt_in():
+    ix, plain = Index(), Index()
+    ix.add(["สร้าง ปี", "สร้าง ปี"], ["a", "b"], lead=[False, True])
+    plain.add(["สร้าง ปี", "สร้าง ปี"], ["a", "b"])
+    assert ix.search("สร้าง") == plain.search("สร้าง")  # flags alone change nothing
+    hits = ix.search("สร้าง", lead_prior=0.1)
+    assert [i for i, _ in hits] == ["b", "a"]
+    assert hits[0][1] == pytest.approx(1.1 * hits[1][1])
+    assert ix.search("build", lead_prior=0.1) == []  # no Thai, no lead prior
+    for bad in (float("nan"), float("inf"), -0.1):
+        with pytest.raises(ValueError):
+            ix.search("สร้าง", lead_prior=bad)
+    with pytest.raises(ValueError):
+        ix.add(["x"], ["x"], lead=[True, False])
+
+
+def test_question_words_are_left_out_of_bm25(seg):
+    terms = R._terms(R._strip_qwords("เมืองหลวงของญี่ปุ่นคืออะไร"))
+    assert "เมืองหลวง" in terms and "คือ" not in terms and "อะไร" not in terms
+    ix = Index()
+    ix.add(["อะไร"], ["x"])
+    assert ix.search("อะไร")[0][0] == "x"  # nothing but question words: kept after all
+
+
+def test_without_pythainlp_thai_runs_are_whole_tokens(monkeypatch):
+    monkeypatch.setattr(R, "_thai_segmenter", lambda: None)
+    query = "จังหวัดเชียงใหม่มีกี่อำเภอ"
+    assert R._strip_qwords(query) == query  # cannot tell a question word from a part of one
+    assert R._tokens("จังหวัดเชียงใหม่ มีกี่อำเภอ?") == ["จังหวัดเชียงใหม่", "มีกี่อำเภอ", "?"]
+    assert not R._title_in("เชียงใหม่", *_flat(query))
+    assert R._title_in("จังหวัดเชียงใหม่", *_flat("จังหวัดเชียงใหม่ มีกี่อำเภอ"))
+
+
+def test_title_rule_with_pythainlp():
+    pytest.importorskip("pythainlp")
+    assert not R._title_in("มือ", *_flat("เมืองหลวงของญี่ปุ่นคืออะไร"))
+    assert R._title_in("ญี่ปุ่น", *_flat("เมืองหลวงของญี่ปุ่นคืออะไร"))
+
+
+def test_explicit_k1_applies_to_thai_too(monkeypatch):
+    monkeypatch.setattr(R, "_thai_segmenter", lambda: None)
+    ix = Index(k1=1.2)
+    ix.add(DATED, ["plain", "dated"])
+    acc, _ = ix._words.bm25(ix._words.query("สร้าง"), 1.2, R.B)
+    assert [s for _, s in ix.search("สร้าง")] == [acc[0], acc[1]]
