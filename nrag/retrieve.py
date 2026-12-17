@@ -67,7 +67,7 @@ _WHEN_Q = re.compile(
     r"เมื่อไหร่|เมื่อไร|เมื่อใด|เมื่อไหร|ปีใด|ปีไหน|ปีอะไร|ปีที่เท่าไร|วันที่เท่าไร|วันไหน|วันใด|ช่วงไหน"
     r"|ช่วงใด|พ\.ศ\.ใด|ค\.ศ\.ใด|\bwhen\b"
 )
-_NUM_Q = re.compile(r"กี่|เท่าไร|เท่าไหร่|เท่าใด|how many|how much")
+_NUM_Q = re.compile(r"(?<!เ)กี่|เท่าไร|เท่าไหร่|เท่าใด|how many|how much")  # not เกี่ยว ("about")
 _DATE = re.compile(
     r"(?<![0-9])(1[0-9]{3}|2[0-9]{3})(?![0-9])|พ\.ศ\.|ค\.ศ\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน"
     r"|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม"
@@ -255,8 +255,8 @@ class Index:
     the README)."""
 
     def __init__(self, k1: float | None = None, b: float = B, fusion: bool = True) -> None:
-        if (k1 is not None and not k1 >= 0) or not 0 <= b <= 1:  # written so NaN fails too
-            raise ValueError("need k1 >= 0 and 0 <= b <= 1")
+        if (k1 is not None and not 0 <= k1 < math.inf) or not 0 <= b <= 1:  # NaN fails too
+            raise ValueError("need 0 <= k1 < inf and 0 <= b <= 1")
         self._k1 = K1 if k1 is None else float(k1)
         self._th_k1 = None if k1 is None else self._k1  # None: TH_K1
         self._b, self._fusion = float(b), bool(fusion)
@@ -282,7 +282,7 @@ class Index:
         with the text and, for Thai queries, on their own and by the title rules as well.
         ``lead`` (optional) flags the first passage of each article, for ``lead_prior``."""
         titles = [""] * len(docs) if titles is None else titles
-        lead = [False] * len(docs) if lead is None else lead
+        lead = [False] * len(docs) if lead is None else [bool(x) for x in lead]
         if not len(docs) == len(ids) == len(titles) == len(lead):
             raise ValueError("docs, ids, titles and lead must have the same length")
         # all checked first: a bad one adds nothing
@@ -454,8 +454,9 @@ class Session:
     ``to_query(message)`` alone) and the previous search's best document has a title, the
     message is added once more and then that title: the conversation's topic stays in the
     query without drowning the message. Otherwise it ranks as ``Index.search`` would, so it
-    adds nothing on documents added without titles. Picked and measured on English
-    conversations (TopiOCQA); not measured on Thai ones."""
+    adds nothing on documents added without titles. A Thai title sends an English follow-up
+    down the Thai path. Picked and measured on English conversations (TopiOCQA); not
+    measured on Thai ones."""
 
     def __init__(self, index: Index) -> None:
         self._index = index

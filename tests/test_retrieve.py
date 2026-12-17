@@ -146,6 +146,14 @@ def test_bad_input_adds_nothing():
     with pytest.raises(TypeError):
         ix.add(["fine", None], ["x", "y"])  # type: ignore[list-item]
     assert len(ix) == 0
+
+    class Bad:
+        def __bool__(self):
+            raise TypeError("no truth value")
+
+    with pytest.raises(TypeError):
+        ix.add(["fine", "also fine"], ["x", "y"], lead=[True, Bad()])  # type: ignore[list-item]
+    assert len(ix) == len(ix._title_of) == len(ix._flags) == len(ix._words.dl) == 0
     with pytest.raises(TypeError):
         ix.search(None)  # type: ignore[arg-type]
 
@@ -178,7 +186,9 @@ def test_k1_and_b_reach_bm25():
         assert got[d] == pytest.approx(idf * tf * 2.5 / (tf + 1.5) if tf else 0.0)
 
 
-@pytest.mark.parametrize(("k1", "b"), [(-0.1, 0.75), (0.9, 1.5), (0.9, -0.1), (float("nan"), 0.5)])
+@pytest.mark.parametrize(
+    ("k1", "b"), [(-0.1, 0.75), (0.9, 1.5), (0.9, -0.1), (float("nan"), 0.5), (float("inf"), 0.75)]
+)
 def test_bad_settings_are_refused(k1, b):
     with pytest.raises(ValueError):
         Index(k1=k1, b=b)
@@ -246,6 +256,7 @@ def test_answer_type_lifts_documents_with_the_kind_of_answer(seg):
     assert [i for i, _ in ix.search("สร้างเมื่อไหร่")] == ["dated", "plain"]  # when: a year
     assert [i for i, _ in ix.search("สร้าง ปี กี่")] == ["dated", "plain"]  # how many: a digit
     assert [i for i, _ in ix.search("สร้าง ปี")] == ["plain", "dated"]  # asks for neither
+    assert [i for i, _ in ix.search("สร้าง ปี เกี่ยวกับ")] == ["plain", "dated"]  # กี่ in เกี่ยว
 
 
 def test_without_titles_no_title_rules(seg):
@@ -265,7 +276,9 @@ def test_lead_prior_is_opt_in():
     hits = ix.search("สร้าง", lead_prior=0.1)
     assert [i for i, _ in hits] == ["b", "a"]
     assert hits[0][1] == pytest.approx(1.1 * hits[1][1])
-    assert ix.search("build", lead_prior=0.1) == []  # no Thai, no lead prior
+    en = Index()
+    en.add(["build a house", "build a road"], ["house", "road"], lead=[False, True])
+    assert en.search("build", lead_prior=0.1) == en.search("build")  # no Thai, no lead prior
     for bad in (float("nan"), float("inf"), -0.1):
         with pytest.raises(ValueError):
             ix.search("สร้าง", lead_prior=bad)
