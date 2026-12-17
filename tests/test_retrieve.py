@@ -63,8 +63,7 @@ def test_thai_without_pythainlp_is_character_bigrams(monkeypatch):
 
 def test_thai_with_pythainlp_adds_dictionary_words():
     pytest.importorskip("pythainlp")
-    toks = R._terms("บัตรเครดิต")
-    assert "บัตร" in toks and "เครดิต" in toks and "บั" in toks
+    assert R._terms("ราคาน้ำมันวันนี้")[:4] == ["ราคา", "น้ำมัน", "วันนี้", "รา"]
 
 
 DOCS = [
