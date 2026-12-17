@@ -117,7 +117,7 @@ nDCG@10 on the test splits with the original queries; the settings were chosen o
 | all-MiniLM-L6-v2 | 0.645 | 0.317 | 0.369 | – |
 | multilingual-e5-large | 0.703 | 0.339 | 0.438 | 0.870 |
 
-It is on par with a small embedder on scifact and nfcorpus, and far behind embedders on fiqa (questions worded unlike their answers) and on Thai. On the Apple M4 below, shared with other jobs: scifact (5.2k chunks) builds in 9 s, holds 61 MB and searches in 40 ms (p50); fiqa (58k chunks) takes 49 s, 327 MB and 224 ms (p99 549 ms). It is pure Python, so it suits thousands to tens of thousands of chunks.
+It is on par with a small embedder on scifact and nfcorpus, and far behind embedders on fiqa (questions worded unlike their answers) and on Thai. On the Apple M4 below, with other jobs running: scifact (5.2k chunks) builds in 5 s, holds 61 MB and searches in 25 ms (p50; p99 49 ms); fiqa (58k chunks) takes 27 s, 327 MB and 80 ms (p99 140 ms); MIRACL-th (57k Thai passages, with pythainlp) 86 s, 293 MB and 150 ms. It is pure Python, so it suits thousands to tens of thousands of chunks.
 
 ## Benchmark details
 
