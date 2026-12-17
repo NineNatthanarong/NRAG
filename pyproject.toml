@@ -31,6 +31,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff", "mypy"]
+thai = ["pythainlp"]  # nrag.retrieve: Thai words by dictionary (newmm), not only bigrams
 bench = ["numpy>=1.23", "huggingface_hub>=0.20", "httpx>=0.24"]  # benchmarks/ only, not the library
 
 [project.urls]

@@ -4,6 +4,16 @@ All notable changes to NRAG are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/)
 (pre-1.0: minor versions may break APIs).
 
+## [Unreleased]
+
+### Added
+
+- `nrag.retrieve.Index`: an in-memory BM25 index searched with `to_query()`, no model and
+  no dependencies. `add(docs, ids, titles=None)`, `search(query, k=10, history=None)` ->
+  `[(id, score)]`. English: Snowball-stemmed words, character 4-grams and RM3 feedback fused
+  by reciprocal rank; Thai: words (with the optional `nrag[thai]` extra) and bigrams with a
+  title boost. Vendors the Snowball English stemmer (BSD-3-Clause) in `nrag/_snowball.py`.
+
 ## [0.3.0] — 2026-12-16
 
 **Breaking.** Two functions are renamed. They take the same arguments and return the same

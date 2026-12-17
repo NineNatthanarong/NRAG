@@ -52,6 +52,7 @@ def test_stemmer_is_snowball_english():
 def test_terms_drop_stopwords_and_stem_but_grams_pad_words():
     assert R._terms("The Cats are running") == ["cat", "run"]
     assert R._grams("the cat is ok") == ["#cat", "cat#", "#ok#"]
+    assert R._grams("ราคา ok") == ["#ok#"]
 
 
 def test_thai_without_pythainlp_is_character_bigrams(monkeypatch):

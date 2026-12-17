@@ -12,7 +12,7 @@ of three BM25 runs: Snowball-stemmed words re-scored by score regularisation, ch
 4-grams (typos, word variants), and stemmed words expanded by RM3 feedback. A query with
 Thai is ranked by BM25 over Thai words and character bigrams plus a title boost. Thai
 words come from pythainlp's dictionary segmenter when it is installed
-(``pip install pythainlp``); without it Thai is matched by character bigrams alone.
+(``pip install nrag[thai]``); without it Thai is matched by character bigrams alone.
 The settings were picked on tuning splits of SciFact, NFCorpus, FiQA and MIRACL-th.
 """
 
@@ -120,12 +120,12 @@ def _terms(text: str) -> list[str]:
 
 
 def _grams(text: str) -> list[str]:
-    """Character 4-grams of each padded non-stopword ("#word#"); Thai as it comes from _thai."""
+    """Character 4-grams of each padded non-stopword ("#word#"). Thai is skipped: a query
+    with Thai never uses these grams, so a Thai corpus is segmented once, not twice."""
     out: list[str] = []
-    for w, th in _words(text):
-        if th:
-            out.append(w)
-        elif w not in STOP:
+    for m in _WORD.finditer(unicodedata.normalize("NFC", text).lower()):
+        w = m.group()
+        if not m.group(1) and w not in STOP:
             s = f"#{w}#"
             out += [s[i : i + 4] for i in range(len(s) - 3)] or [s]
     return out
@@ -142,6 +142,7 @@ class _Field:
         self.dl: array[int] = array("i")  # doc number -> token count
         self.fwd: list[tuple[array[int], array[int]]] | None = [] if keep_docs else None
         self._norm: dict[float, list[float]] = {}  # b -> BM25 length norm per doc
+        self._idf: list[float] | None = None
 
     def add(self, text: str) -> None:
         toks = self.analyze(text)
@@ -161,6 +162,7 @@ class _Field:
         if self.fwd is not None:
             self.fwd.append((ids, array("i", counts.values())))
         self._norm.clear()
+        self._idf = None
 
     def query(self, text: str) -> dict[int, float]:
         """Term id -> count in the query, for the terms the documents have."""
@@ -170,9 +172,12 @@ class _Field:
             if t in self.vocab
         }
 
-    def idf(self, i: int) -> float:
-        df = len(self.docs[i])
-        return math.log1p((len(self.dl) - df + 0.5) / (df + 0.5))
+    def idf(self) -> list[float]:
+        """BM25 idf by term id, kept until the next add."""
+        if self._idf is None:
+            n = len(self.dl)
+            self._idf = [math.log1p((n - len(p) + 0.5) / (len(p) + 0.5)) for p in self.docs]
+        return self._idf
 
     def bm25(self, q: dict[int, float], b: float = B) -> tuple[list[float], set[int]]:
         """Scores of every document (a list by doc number) and the set that matched."""
@@ -180,10 +185,11 @@ class _Field:
         if norm is None:
             avgdl = sum(self.dl) / len(self.dl) or 1.0
             norm = self._norm[b] = [K1 * (1 - b + b * n / avgdl) for n in self.dl]
+        idf = self.idf()
         acc = [0.0] * len(self.dl)
         hit: set[int] = set()
         for i, qw in q.items():
-            w = qw * self.idf(i) * (K1 + 1)
+            w = qw * idf[i] * (K1 + 1)
             docs = self.docs[i]
             hit.update(docs)
             for d, f in zip(docs, self.tfs[i], strict=True):
@@ -222,9 +228,8 @@ class Index:
         titles = [""] * len(docs) if titles is None else titles
         if not len(docs) == len(ids) == len(titles):
             raise ValueError("docs, ids and titles must have the same length")
-        for doc, title in zip(
-            docs, titles, strict=True
-        ):  # all checked first: a bad one adds nothing
+        # all checked first: a bad one adds nothing
+        for doc, title in zip(docs, titles, strict=True):
             if not isinstance(doc, str) or not isinstance(title, str):
                 raise TypeError("docs and titles must be str")
         for doc, doc_id, title in zip(docs, ids, titles, strict=True):
@@ -264,19 +269,24 @@ class Index:
         toward the scores of its REG_KNN most similar ones (tf-idf cosine)."""
         head = top[:REG_DEPTH]
         f = self._words
-        vecs = []
-        for d in head:
+        idf = f.idf()
+        cols: dict[int, list[tuple[int, float]]] = {}  # term id -> (candidate, weight)
+        for a, d in enumerate(head):
             ids, tfs = f.fwd[d]  # type: ignore[index]
-            v = {i: (1 + math.log(c)) * f.idf(i) for i, c in zip(ids, tfs, strict=True)}
-            norm = math.sqrt(sum(x * x for x in v.values())) + 1e-9
-            vecs.append({i: x / norm for i, x in v.items()})
+            ws = [(1 + math.log(c)) * idf[i] for i, c in zip(ids, tfs, strict=True)]
+            norm = math.sqrt(sum(w * w for w in ws)) + 1e-9
+            for i, w in zip(ids, ws, strict=True):
+                cols.setdefault(i, []).append((a, w / norm))
         m = len(head)
         sim = [[0.0] * m for _ in range(m)]
+        for col in cols.values():  # term at a time: only pairs that share the term
+            for x, (a, wa) in enumerate(col):
+                row = sim[a]
+                for b, wb in col[x + 1 :]:
+                    row[b] += wa * wb
         for a in range(m):
-            va = vecs[a]
             for b in range(a + 1, m):
-                vb = vecs[b]
-                sim[a][b] = sim[b][a] = sum(va[i] * vb[i] for i in va.keys() & vb.keys())
+                sim[b][a] = sim[a][b]
         sc = [acc[d] for d in head]
         lo = min(sc)
         span = max(sc) - lo or 1.0
@@ -284,7 +294,7 @@ class Index:
         new = []
         for a in range(m):
             row = sim[a]
-            nb = heapq.nlargest(REG_KNN, (b for b in range(m) if b != a), key=row.__getitem__)
+            nb = sorted(range(m), key=row.__getitem__, reverse=True)[:REG_KNN]  # self: sim 0
             smooth = sum(row[b] * s[b] for b in nb) / (sum(row[b] for b in nb) + 1e-9)
             new.append((1 - REG_ALPHA) * s[a] + REG_ALPHA * smooth)
         order = sorted(range(m), key=lambda a: -new[a])

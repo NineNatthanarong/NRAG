@@ -92,6 +92,33 @@ cleaner("hi, how do I compute ROI? thanks!")                  # 'how do I comput
 
 Non-`str` input raises `TypeError`. The functions are pure: no I/O, no global state, thread-safe.
 
+## Search without an embedder
+
+`nrag.retrieve.Index` keeps your chunks in memory and ranks them by BM25, with the message cleaned by `to_query()` and the chunks by `to_document()`. No model, standard library only.
+
+```python
+from nrag.retrieve import Index
+
+index = Index()
+index.add(chunks, ids)                                      # titles=[...] optional
+index.search(message, k=5, history=earlier_user_messages)   # [(id, score), ...], best first
+```
+
+- **A query without Thai:** three BM25 runs fused by reciprocal rank: Snowball-stemmed words re-scored by score regularisation, character 4-grams (they survive typos), and stemmed words expanded by RM3 feedback. The score is the fusion score, comparable only within one search.
+- **A query with Thai:** BM25 over Thai words and character bigrams, plus a boost for matches in `titles`. Thai words come from pythainlp's dictionary segmenter (`pip install "nrag[thai]"`); without it Thai is searched by character bigrams alone, which costs 0.040 nDCG@10 on MIRACL-th (0.598 instead of 0.639).
+- `add()` can be called again after searching. Do not call it while another thread searches.
+
+nDCG@10 on the test splits with the original queries; the settings were chosen on the train/dev splits:
+
+| | scifact | nfcorpus | fiqa | MIRACL-th |
+|---|---|---|---|---|
+| `Index` | 0.691 | 0.337 | 0.255 | 0.639 |
+| BM25 on plain words | 0.662 | 0.304 | 0.232 | 0.546 |
+| all-MiniLM-L6-v2 | 0.645 | 0.317 | 0.369 | – |
+| multilingual-e5-large | 0.703 | 0.339 | 0.438 | 0.870 |
+
+It is on par with a small embedder on scifact and nfcorpus, and far behind embedders on fiqa (questions worded unlike their answers) and on Thai. On the Apple M4 below, shared with other jobs: scifact (5.2k chunks) builds in 9 s, holds 61 MB and searches in 40 ms (p50); fiqa (58k chunks) takes 49 s, 327 MB and 224 ms (p99 549 ms). It is pure Python, so it suits thousands to tens of thousands of chunks.
+
 ## Benchmark details
 
 Eight retrievers were measured on four datasets. Real queries were wrapped in synthetic chat noise at three levels, then searched four ways: raw, noisy, `to_query(noisy)` and `to_query(raw)`. The metric is nDCG@10, with 95% paired-bootstrap confidence intervals. The noise generator was written apart from the cleaner, and a test caps how many of its templates the cleaner may remove (at most half). The cleaner was still improved while watching these numbers (for example the stretched-letter rules), so read the noise results as in-sample. All numbers are from the 0.3.0 cleaner.
