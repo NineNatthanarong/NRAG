@@ -34,6 +34,7 @@ by `to_query()`. No model and no dependencies; Thai words with the optional `nra
 ### Measured
 
 nDCG@10 on test splits (TopiOCQA: dev); every setting was picked on train or tuning splits.
+Every number here comes from `benchmarks/retrieve_bench.py`.
 - `Index()`: scifact 0.691, nfcorpus 0.337, fiqa 0.255, MIRACL-th 0.691 (the benchmark's
   57k-passage sample). It beats BM25 on plain words on all four, by +0.023 to +0.144.
 - On the full MIRACL-th corpus (542,166 passages) the Thai rules raise `Index()` from 0.510 to
@@ -49,22 +50,22 @@ nDCG@10 on test splits (TopiOCQA: dev); every setting was picked on train or tun
   - fiqa: every embedder beats it, by 0.11 to 0.34.
   - MIRACL-th: it beats text-embedding-3-small by +0.092 and trails multilingual-e5-large,
     bge-m3 and Qwen3-Embedding-4B by 0.18 to 0.19.
-- `Index(fusion=False)` searches English queries 10 to 100 times faster and holds a third to
-  half the memory. It costs 0.009 on scifact, 0.018 on nfcorpus and 0.006 on fiqa on the
-  original queries (only nfcorpus significant), and 0.017, 0.041 and 0.011 under heavy chat
-  noise (all significant). Thai queries rank and search the same either way.
+- `Index(fusion=False)` searches English queries about 10 to 25 times faster and holds a
+  third to half the memory. It costs 0.009 on scifact, 0.018 on nfcorpus and 0.006 on fiqa
+  on the original queries (only nfcorpus significant), and 0.017, 0.041 and 0.011 under heavy
+  chat noise (all significant). Thai queries rank and search the same either way.
 - `Session` against `Index.search(message, history=...)` on TopiOCQA dev (2,514 turns):
   0.310 vs 0.283, +0.027 [+0.018, +0.035], with conversations resampled. This was measured on
   English only, on turns the history rule was designed on, so read it as somewhat optimistic.
-- Without pythainlp, MIRACL-th scores 0.652 (−0.039).
+- Without pythainlp, MIRACL-th scores 0.652 (−0.038).
 
 ### Known limits
 
 - Any Thai character sends a query down the Thai path. A mixed query such as `ราคา iphnoe`
   then loses the fusion and its typo rescue.
-- A new question sent with unrelated history loses 0.007 nDCG@10 on MIRACL-th
-  [−0.013, −0.002], with `Session` or with `history`. This comes from `to_query()`'s
-  history rule (0.3.0).
+- A new question sent with unrelated history loses 0.007 nDCG@10 on MIRACL-th, with
+  `Session` [−0.012, −0.002] or with `history` [−0.013, −0.002]. This comes from
+  `to_query()`'s history rule (0.3.0).
 - A Thai title with `.` or `?` in it, such as `ป.ป.ช.`, never matches the title rule.
 - Every `add()` checks each document for digits and dates, which only Thai queries use. This
   makes building an English index about 15% slower (a third with `fusion=False`).

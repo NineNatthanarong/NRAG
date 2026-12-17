@@ -110,7 +110,7 @@ chat.search(message, k=5)      # chat.reset() to start a new one
 ```
 
 - **Which path a query takes:** any Thai character in the cleaned query sends it down the Thai path; any other query takes the English path. A mixed query such as `ราคา iphnoe` is ranked as Thai, so its English words lose the typo rescue below. A query finds nothing in a corpus written only in the other language. In a `Session`, a Thai title carried into an English follow-up sends it down the Thai path too.
-- **English path:** three BM25 runs fused by reciprocal rank: Snowball-stemmed words re-scored by score regularisation, character 4-grams (they survive typos), and stemmed words expanded by RM3 feedback. The score is the fusion score, comparable only within one search. `Index(fusion=False)` ranks by one plain BM25 run over stemmed words (no fusion, regularisation or RM3): English queries search 10 to 100 times faster and the index is a third to half the size. It costs 0.006 to 0.018 nDCG@10 on the original queries and 0.011 to 0.041 under heavy chat noise, where the loss is significant on all three English sets.
+- **English path:** three BM25 runs fused by reciprocal rank: Snowball-stemmed words re-scored by score regularisation, character 4-grams (they survive typos), and stemmed words expanded by RM3 feedback. The score is the fusion score, comparable only within one search. `Index(fusion=False)` ranks by one plain BM25 run over stemmed words (no fusion, regularisation or RM3): English queries search about 10 to 25 times faster and the index is a third to half the size. It costs 0.006 to 0.018 nDCG@10 on the original queries and 0.011 to 0.041 under heavy chat noise, where the loss is significant on all three English sets.
 - **Thai path:** BM25 over Thai words and character bigrams, with question words (`อะไร`, `เมื่อไหร่`, `กี่`, ...) left out, plus a boost for matches in `titles`. When documents have titles, the first 100 are re-ranked twice. A document moves up when its title is in the query as whole words. It also moves up when it holds the kind of answer asked: a year or month for "when" (`เมื่อไหร่`), a digit for "how many" (`กี่`). Without pythainlp, Thai is searched by character bigrams and question words stay in, which scores 0.652 instead of 0.691 on MIRACL-th. `add(..., lead=first_passage_flags)` with `search(..., lead_prior=0.1)` also lifts the first passage of each article. It is off by default; on MIRACL-th's full corpus it adds +0.026.
 - **`Session`:** passes the earlier messages as `history`. When a follow-up carries them in, it repeats the message and adds the title of the previous answer's best document. On TopiOCQA dev (2,514 turns) it scores 0.310 against 0.283 for `Index.search(..., history=...)`: +0.027 [+0.018, +0.035], conversations resampled. This was measured on English conversations only, and TopiOCQA dev is not pristine (the history rule was designed on it), so read the gain as somewhat optimistic. Without titles it ranks exactly as `search` with `history`.
 - `add()` can be called again after searching. Do not call it while another thread searches.
@@ -141,13 +141,13 @@ So it does not replace a good embedder: it is search with no model, or a first s
 
 MIRACL-th here is the benchmark's 57k-passage sample. On the full corpus (542,166 passages), `Index()` scores 0.585, and 0.4.0's Thai rules add +0.074 [+0.060, +0.090] there. The rules were picked on MIRACL-th train, but the ideas came from looking at earlier test results, so read that gain as somewhat optimistic. One fix came after the test splits were scored ("how many" no longer fires on `กี่` inside `เกี่ยว`); it changed 4 queries.
 
-Cost on the Apple M4 below, one run each (load average 2 to 3):
+Cost on the Apple M4 below, one run each (load average 2 to 3), from `benchmarks/retrieve_bench.py --cost`:
 
 | | chunks | build | memory | search p50 (p99) | `fusion=False`: build, memory, p50 |
 |---|---|---|---|---|---|
-| scifact | 5.2k | 2.7 s | 61 MB | 11 ms (25 ms) | 1.6 s, 20 MB, 0.4 ms |
-| fiqa | 58k | 15 s | 327 MB | 41 ms (74 ms) | 8 s, 125 MB, 4.4 ms |
-| MIRACL-th (Thai, with pythainlp) | 57k | 25 s | 298 MB | 39 ms (108 ms) | 24 s, 162 MB, same search |
+| scifact | 5.2k | 2.7 s | 62 MB | 11 ms (25 ms) | 1.6 s, 21 MB, 0.4 ms |
+| fiqa | 58k | 14 s | 327 MB | 40 ms (71 ms) | 8 s, 125 MB, 4.4 ms |
+| MIRACL-th (Thai, with pythainlp) | 57k | 25 s | 298 MB | 38 ms (102 ms) | 24 s, 162 MB, same search |
 
 It is pure Python, so it suits thousands to tens of thousands of chunks.
 
@@ -234,6 +234,14 @@ OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 2 --conv
 ```
 
 Each run takes a cost cap, `--cost-cap` ($5 by default). Embeddings are cached in `.bench_cache/`.
+
+The `nrag.retrieve` numbers come from [`benchmarks/retrieve_bench.py`](https://github.com/NineNatthanarong/NRAG/blob/main/benchmarks/retrieve_bench.py), with no model and no key (pythainlp installed; its docstring lists each section and its run time):
+
+```bash
+HF_HUB_OFFLINE=1 python benchmarks/retrieve_bench.py --data-dir datasets
+```
+
+`--full` adds the full MIRACL-th corpus (about 3 GB of memory), `--cost` the cost table, and `--dense` the embedder comparison from a `clean_bench.py` phase-2 run. The expected numbers are in `benchmarks/results/retrieve_bench.json`.
 
 ## License
 
