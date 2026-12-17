@@ -1,10 +1,13 @@
 """Model-free retrieval: search your chunks with BM25, the query cleaned by ``to_query``.
 
-    from nrag.retrieve import Index
+    from nrag.retrieve import Index, Session
 
     index = Index()
     index.add(chunks, ids)                                   # titles=... optional
     hits = index.search(message, k=5, history=earlier_user_messages)   # [(id, score), ...]
+
+    chat = Session(index)              # or let it keep the conversation (uses titles)
+    hits = chat.search(message, k=5)   # chat.reset() for a new one
 
 No model, no network, standard library only. Documents go through ``to_document``,
 queries through ``to_query``. A query without Thai is ranked by reciprocal-rank fusion
@@ -192,6 +195,7 @@ class Index:
         self._words = _Field(_terms, keep_docs=self._fusion)
         self._grams = _Field(_grams)
         self._titles = _Field(_terms)
+        self._title_text: list[str] = []  # doc number -> its title after to_document
 
     def __len__(self) -> int:
         return len(self._ids)
@@ -214,18 +218,22 @@ class Index:
             self._words.add(text)
             if self._fusion:
                 self._grams.add(text)
-            self._titles.add(to_document(title))
+            title = to_document(title)
+            self._titles.add(title)
+            self._title_text.append(title)
 
     def search(
         self, query: str, k: int = 10, history: Sequence[str] | None = None
     ) -> list[tuple[Hashable, float]]:
         """The ``k`` best documents for a chat message as ``(id, score)``, best first.
         ``history`` is the previous user messages, oldest first, as for ``to_query``."""
-        text = to_query(query, history=history)
+        return [(self._ids[d], s) for d, s in self._rank(to_query(query, history=history), k)]
+
+    def _rank(self, text: str, k: int) -> list[tuple[int, float]]:
+        """The ``k`` best doc numbers for a query that is already cleaned."""
         if not self._ids or k < 1:
             return []
-        ranked = self._thai_ranking(text, k) if _THAI.search(text) else self._ranking(text, k)
-        return [(self._ids[d], s) for d, s in ranked]
+        return self._thai_ranking(text, k) if _THAI.search(text) else self._ranking(text, k)
 
     def _ranking(self, text: str, k: int) -> list[tuple[int, float]]:
         q = self._words.query(text)
@@ -320,3 +328,39 @@ class Index:
                 acc[d] += TITLE_W * tacc[d]
             hit |= thit
         return [(d, acc[d]) for d in _top(acc, hit, k)]
+
+
+class Session:
+    """One conversation over an :class:`Index`: it keeps the user's earlier messages and the
+    title of the previous answer's best document.
+
+    A message goes through ``to_query`` with the earlier messages, as ``Index.search`` with
+    ``history`` does. When that carries earlier turns in (the query differs from
+    ``to_query(message)`` alone) and the previous search's best document has a title, the
+    message is added once more and then that title: the conversation's topic stays in the
+    query without drowning the message. Otherwise it ranks as ``Index.search`` would, so it
+    adds nothing on documents added without titles. Picked and measured on English
+    conversations (TopiOCQA); not measured on Thai ones."""
+
+    def __init__(self, index: Index) -> None:
+        self._index = index
+        self._history: list[str] = []
+        self._title = ""
+
+    def reset(self) -> None:
+        """Forget the conversation, to start a new one."""
+        self._history.clear()
+        self._title = ""
+
+    def search(self, message: str, k: int = 10) -> list[tuple[Hashable, float]]:
+        """The ``k`` best documents for the next user message as ``(id, score)``, best first.
+        The message is kept even when nothing is returned; then no title is carried."""
+        text = to_query(message, history=self._history)
+        alone = to_query(message)
+        if self._title and text != alone:
+            text = f"{text} {alone} {self._title}"
+        ix = self._index
+        ranked = ix._rank(text, k)  # not search(): to_query again could drop title words
+        self._history.append(message)
+        self._title = ix._title_text[ranked[0][0]] if ranked else ""
+        return [(ix._ids[d], s) for d, s in ranked]
