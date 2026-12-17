@@ -6,13 +6,65 @@ All notable changes to NRAG are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-17
+
+Search without an embedder: `nrag.retrieve` ranks your chunks by BM25 with the message cleaned
+by `to_query()`. No model and no dependencies; Thai words with the optional `nrag[thai]` extra.
+`to_query()`, `to_document()` and `Cleaner` are unchanged.
+
 ### Added
 
-- `nrag.retrieve.Index`: an in-memory BM25 index searched with `to_query()`, no model and
-  no dependencies. `add(docs, ids, titles=None)`, `search(query, k=10, history=None)` ->
-  `[(id, score)]`. English: Snowball-stemmed words, character 4-grams and RM3 feedback fused
-  by reciprocal rank; Thai: words (with the optional `nrag[thai]` extra) and bigrams with a
-  title boost. Vendors the Snowball English stemmer (BSD-3-Clause) in `nrag/_snowball.py`.
+- `nrag.retrieve.Index(k1=None, b=0.75, fusion=True)`, an in-memory index:
+  `add(docs, ids, titles=None, lead=None)` and
+  `search(query, k=10, history=None, lead_prior=0.0)` -> `[(id, score)]`, best first.
+  - A query without Thai is ranked by reciprocal-rank fusion of three BM25 runs:
+    Snowball-stemmed words re-scored by score regularisation, character 4-grams, and RM3
+    feedback. `fusion=False` keeps only the first, a single BM25 run.
+  - A query with Thai is ranked by BM25 over Thai words and character bigrams, with question
+    words left out and a title boost. When documents have titles, the first 100 are re-ranked:
+    up when the title is in the query as whole words, and up when the document holds the kind
+    of answer asked (a date for "when", a number for "how many"). `lead` and `lead_prior` lift
+    the first passage of an article; they are off by default.
+  - Vendors the Snowball English stemmer (BSD-3-Clause) in `nrag/_snowball.py`.
+- `nrag.retrieve.Session(index)`: one conversation. `search(message, k=10)` passes the earlier
+  messages as `history` and, on a follow-up, adds the title of the previous answer's best
+  document. `reset()` starts a new conversation.
+- The `thai` extra: `pip install "nrag[thai]"` installs pythainlp for Thai words.
+
+### Measured
+
+nDCG@10 on test splits; every setting was picked on train or dev splits.
+- `Index()`: scifact 0.691, nfcorpus 0.337, fiqa 0.255, MIRACL-th 0.691 (the benchmark's
+  57k-passage sample). It beats BM25 on plain words on all four, by +0.023 to +0.144.
+- On the full MIRACL-th corpus (542,166 passages) the Thai rules raise `Index()` from 0.510 to
+  0.583, +0.073 [+0.058, +0.088]. With `lead_prior=0.1` it reaches 0.610. The rule ideas came
+  from earlier looks at test results, so read this gain as somewhat optimistic.
+- Against embedders:
+  - scifact: it beats all-MiniLM-L6-v2 and bge-m3 (+0.046, +0.047) and ties
+    multilingual-e5-large.
+  - nfcorpus: it beats bge-m3 and ties all-MiniLM-L6-v2 and multilingual-e5-large.
+  - On both, bge-base-en-v1.5, text-embedding-3-small and Qwen3-Embedding-4B beat it.
+  - fiqa: every embedder beats it, by 0.11 to 0.34.
+  - MIRACL-th: it beats text-embedding-3-small by +0.092 and trails multilingual-e5-large,
+    bge-m3 and Qwen3-Embedding-4B by 0.18 to 0.19.
+- `Index(fusion=False)` searches 10 to 100 times faster and holds a third to half the memory. It
+  costs 0.009 on scifact, 0.018 on nfcorpus and 0.006 on fiqa; only the nfcorpus loss is
+  significant. Thai queries rank the same either way.
+- `Session` against `Index.search(message, history=...)` on TopiOCQA dev (2,514 turns):
+  0.310 vs 0.283, +0.027 [+0.018, +0.035], with conversations resampled. This was measured on
+  English only.
+- Without pythainlp, MIRACL-th scores 0.652 (−0.039).
+
+### Known limits
+
+- Any Thai character sends a query down the Thai path. A mixed query such as `ราคา iphnoe`
+  then loses the fusion and its typo rescue.
+- A new question sent with unrelated history loses 0.007 nDCG@10 on MIRACL-th
+  [−0.012, −0.002], with `Session` or with `history`. This comes from `to_query()`'s
+  history rule (0.3.0).
+- A Thai title with `.` or `?` in it, such as `ป.ป.ช.`, never matches the title rule.
+- Every `add()` checks each document for digits and dates, which only Thai queries use. This
+  makes building an English index about 15% slower.
 
 ## [0.3.0] — 2026-12-16
 

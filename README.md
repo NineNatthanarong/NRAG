@@ -34,6 +34,8 @@ hits = vector_db.search(embed(q))                  # your existing code, unchang
 
 It works with any embedder or search engine (OpenAI, bge-m3, e5, Qwen3-Embedding, BM25, TF-IDF) because it only changes the text. English and Thai are supported.
 
+No embedder? [`nrag.retrieve`](#search-without-an-embedder) searches your chunks by BM25 with the same cleaning, standard library only.
+
 ## Results
 
 8 retrievers, nDCG@10, with paired-bootstrap 95% confidence intervals. The chat noise is synthetic: our own generator adds greetings, thanks, polite particles, emoji and stretched letters to the real queries of scifact, nfcorpus, fiqa and MIRACL-th (Thai). The follow-up questions are real conversations (TopiOCQA, English).
@@ -94,34 +96,64 @@ Non-`str` input raises `TypeError`. The functions are pure: no I/O, no global st
 
 ## Search without an embedder
 
-`nrag.retrieve.Index` keeps your chunks in memory and ranks them by BM25, with the message cleaned by `to_query()` and the chunks by `to_document()`. No model, standard library only.
+`nrag.retrieve.Index` keeps your chunks in memory and ranks them by BM25, with the message cleaned by `to_query()` and the chunks by `to_document()`. No model, standard library only. For Thai, `pip install "nrag[thai]"` adds pythainlp's word segmenter.
 
 ```python
-from nrag.retrieve import Index
+from nrag.retrieve import Index, Session
 
-index = Index()
-index.add(chunks, ids)                                      # titles=[...] optional
+index = Index()                                             # Index(fusion=False): faster, a little less accurate
+index.add(chunks, ids, titles=titles)                       # titles optional
 index.search(message, k=5, history=earlier_user_messages)   # [(id, score), ...], best first
+
+chat = Session(index)          # or let a Session keep the conversation
+chat.search(message, k=5)      # chat.reset() to start a new one
 ```
 
-- **A query without Thai:** three BM25 runs fused by reciprocal rank: Snowball-stemmed words re-scored by score regularisation, character 4-grams (they survive typos), and stemmed words expanded by RM3 feedback. The score is the fusion score, comparable only within one search.
-- **A query with Thai:** BM25 over Thai words and character bigrams, plus a boost for matches in `titles`. Thai words come from pythainlp's dictionary segmenter (`pip install "nrag[thai]"`); without it Thai is searched by character bigrams alone, which costs 0.040 nDCG@10 on MIRACL-th (0.598 instead of 0.639).
+- **Which path a query takes:** any Thai character in the cleaned query sends it down the Thai path; any other query takes the English path. A mixed query such as `ราคา iphnoe` is ranked as Thai, so its English words lose the typo rescue below. A query finds nothing in a corpus written only in the other language.
+- **English path:** three BM25 runs fused by reciprocal rank: Snowball-stemmed words re-scored by score regularisation, character 4-grams (they survive typos), and stemmed words expanded by RM3 feedback. The score is the fusion score, comparable only within one search. `Index(fusion=False)` ranks by the first run alone, a single BM25 run: searches are 10 to 100 times faster and the index is a third to half the size, for 0.006 to 0.018 lower nDCG@10.
+- **Thai path:** BM25 over Thai words and character bigrams, with question words (`อะไร`, `เมื่อไหร่`, `กี่`, ...) left out, plus a boost for matches in `titles`. When documents have titles, the first 100 are re-ranked twice. A document moves up when its title is in the query as whole words. It also moves up when it holds the kind of answer asked: a year or month for "when" (`เมื่อไหร่`), a digit for "how many" (`กี่`). Without pythainlp, Thai is searched by character bigrams and question words stay in, which scores 0.652 instead of 0.691 on MIRACL-th. `add(..., lead=first_passage_flags)` with `search(..., lead_prior=0.1)` also lifts the first passage of each article. It is off by default; on MIRACL-th's full corpus it adds +0.027.
+- **`Session`:** passes the earlier messages as `history`. When a follow-up carries them in, it repeats the message and adds the title of the previous answer's best document. On TopiOCQA dev (2,514 turns) it scores 0.310 against 0.283 for `Index.search(..., history=...)`: +0.027 [+0.018, +0.035], conversations resampled. This was measured on English conversations only. Without titles it ranks exactly as `search` with `history`.
 - `add()` can be called again after searching. Do not call it while another thread searches.
 
-nDCG@10 on the test splits with the original queries; the settings were chosen on the train/dev splits:
+nDCG@10 on the test splits with the original queries; every setting was chosen on the train/dev splits:
 
 | | scifact | nfcorpus | fiqa | MIRACL-th |
 |---|---|---|---|---|
-| `Index` | 0.691 | 0.337 | 0.255 | 0.639 |
+| `Index()` | 0.691 | 0.337 | 0.255 | 0.691 |
+| `Index(fusion=False)` | 0.682 | 0.319 | 0.249 | 0.691 |
 | BM25 on plain words | 0.662 | 0.304 | 0.232 | 0.546 |
 | all-MiniLM-L6-v2 | 0.645 | 0.317 | 0.369 | – |
+| bge-m3 | 0.644 | 0.316 | 0.413 | 0.883 |
 | multilingual-e5-large | 0.703 | 0.339 | 0.438 | 0.870 |
+| text-embedding-3-small | 0.732 | 0.385 | 0.449 | 0.598 |
+| bge-base-en-v1.5 | 0.742 | 0.375 | 0.404 | – |
+| Qwen3-Embedding-4B | 0.776 | 0.410 | 0.591 | 0.867 |
 
-It is on par with a small embedder on scifact and nfcorpus, and far behind embedders on fiqa (questions worded unlike their answers) and on Thai. On the Apple M4 below, with other jobs running: scifact (5.2k chunks) builds in 5 s, holds 61 MB and searches in 25 ms (p50; p99 49 ms); fiqa (58k chunks) takes 27 s, 327 MB and 80 ms (p99 140 ms); MIRACL-th (57k Thai passages, with pythainlp) 86 s, 293 MB and 150 ms. It is pure Python, so it suits thousands to tens of thousands of chunks.
+`Index()` beats BM25 on plain words on all four. How it compares with the embedders (paired CIs):
+
+- **scifact:** it beats all-MiniLM-L6-v2 and bge-m3 (+0.046, +0.047) and ties multilingual-e5-large.
+- **nfcorpus:** it beats bge-m3 (+0.021) and ties all-MiniLM-L6-v2 and multilingual-e5-large.
+- **On both:** bge-base-en-v1.5, text-embedding-3-small and Qwen3-Embedding-4B beat it by 0.04 to 0.09.
+- **fiqa:** every embedder beats it, by 0.11 to 0.34; its questions are worded unlike their answers.
+- **Thai:** it beats text-embedding-3-small by +0.092 and trails the multilingual embedders by 0.18 to 0.19.
+
+So it does not replace a good embedder: it is search with no model, or a first stage.
+
+MIRACL-th here is the benchmark's 57k-passage sample. On the full corpus (542,166 passages), `Index()` scores 0.583, and 0.4.0's Thai rules add +0.073 [+0.058, +0.088] there. The rules were picked on MIRACL-th train, but the ideas came from looking at earlier test results, so read that gain as somewhat optimistic.
+
+Cost on the Apple M4 below, one run each (load average 2 to 3):
+
+| | chunks | build | memory | search p50 (p99) | `fusion=False`: build, memory, p50 |
+|---|---|---|---|---|---|
+| scifact | 5.2k | 2.7 s | 61 MB | 11 ms (25 ms) | 1.6 s, 20 MB, 0.4 ms |
+| fiqa | 58k | 15 s | 327 MB | 41 ms (74 ms) | 8 s, 125 MB, 4.4 ms |
+| MIRACL-th (Thai, with pythainlp) | 57k | 25 s | 298 MB | 39 ms (108 ms) | 24 s, 162 MB, same search |
+
+It is pure Python, so it suits thousands to tens of thousands of chunks.
 
 ## Benchmark details
 
-Eight retrievers were measured on four datasets. Real queries were wrapped in synthetic chat noise at three levels, then searched four ways: raw, noisy, `to_query(noisy)` and `to_query(raw)`. The metric is nDCG@10, with 95% paired-bootstrap confidence intervals. The noise generator was written apart from the cleaner, and a test caps how many of its templates the cleaner may remove (at most half). The cleaner was still improved while watching these numbers (for example the stretched-letter rules), so read the noise results as in-sample. All numbers are from the 0.3.0 cleaner.
+Eight retrievers were measured on four datasets. Real queries were wrapped in synthetic chat noise at three levels, then searched four ways: raw, noisy, `to_query(noisy)` and `to_query(raw)`. The metric is nDCG@10, with 95% paired-bootstrap confidence intervals. The noise generator was written apart from the cleaner, and a test caps how many of its templates the cleaner may remove (at most half). The cleaner was still improved while watching these numbers (for example the stretched-letter rules), so read the noise results as in-sample. All numbers are from the 0.3.0 cleaner, which 0.4.0 does not change.
 
 Full report (Thai), with every table and the method: [docs/benchmark-report.md](https://github.com/NineNatthanarong/NRAG/blob/main/docs/benchmark-report.md).
 

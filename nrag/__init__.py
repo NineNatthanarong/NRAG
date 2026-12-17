@@ -14,6 +14,6 @@ from __future__ import annotations
 
 from .cleaner import Cleaner, to_document, to_query
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = ["Cleaner", "__version__", "to_document", "to_query"]

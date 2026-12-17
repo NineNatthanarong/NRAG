@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_version():
-    assert nrag.__version__ == "0.3.0"
+    assert nrag.__version__ == "0.4.0"
 
 
 def test_no_runtime_dependencies():
