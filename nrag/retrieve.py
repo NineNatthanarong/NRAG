@@ -1,0 +1,329 @@
+"""Model-free retrieval: search your chunks with BM25, the query cleaned by ``to_query``.
+
+    from nrag.retrieve import Index
+
+    index = Index()
+    index.add(chunks, ids)                                   # titles=... optional
+    hits = index.search(message, k=5, history=earlier_user_messages)   # [(id, score), ...]
+
+No model, no network, standard library only. Documents go through ``to_document``,
+queries through ``to_query``. A query without Thai is ranked by reciprocal-rank fusion
+of three BM25 runs: Snowball-stemmed words re-scored by score regularisation, character
+4-grams (typos, word variants), and stemmed words expanded by RM3 feedback. A query with
+Thai is ranked by BM25 over Thai words and character bigrams plus a title boost. Thai
+words come from pythainlp's dictionary segmenter when it is installed
+(``pip install pythainlp``); without it Thai is matched by character bigrams alone.
+The settings were picked on tuning splits of SciFact, NFCorpus, FiQA and MIRACL-th.
+"""
+
+from __future__ import annotations
+
+import heapq
+import math
+import re
+import unicodedata
+from array import array
+from collections import Counter
+from collections.abc import Callable, Hashable, Sequence
+from functools import lru_cache
+from operator import itemgetter
+
+from ._snowball import EnglishStemmer
+from .cleaner import to_document, to_query
+
+# Lucene's English stop set: small on purpose, idf takes care of the rest.
+STOP = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "but",
+        "by",
+        "for",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "no",
+        "not",
+        "of",
+        "on",
+        "or",
+        "such",
+        "that",
+        "the",
+        "their",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "to",
+        "was",
+        "will",
+        "with",
+    }
+)
+_WORD = re.compile(r"([฀-๿]+)|[^\W฀-๿]+")  # a Thai run, or a word
+_THAI = re.compile(r"[฀-๿]")
+
+K1, B = 0.9, 0.75  # BM25
+DEPTH = 1000  # documents per run before fusion
+RRF_K = 60
+REG_DEPTH, REG_ALPHA, REG_KNN = 100, 0.3, 10  # score regularisation
+FB_DOCS, FB_TERMS, FB_LAM = 10, 10, 0.7  # RM3
+TITLE_W = 0.3  # Thai: title-only BM25 added at this weight
+
+
+@lru_cache(maxsize=1 << 18)
+def _stem(word: str) -> str:
+    return EnglishStemmer().stemWord(word)  # a fresh stemmer: it keeps state while it works
+
+
+@lru_cache(maxsize=1)
+def _thai_segmenter() -> Callable[..., list[str]] | None:
+    """pythainlp's word_tokenize (dictionary maximal matching) if installed, else None."""
+    try:
+        from pythainlp.tokenize import word_tokenize
+    except ImportError:
+        return None
+    return word_tokenize  # type: ignore[no-any-return]
+
+
+def _thai(run: str) -> list[str]:
+    """A Thai run as dictionary words (if pythainlp is installed) plus character bigrams."""
+    grams = [run[i : i + 2] for i in range(len(run) - 1)] or [run]
+    seg = _thai_segmenter()
+    if seg is None:
+        return grams
+    return [w for w in seg(run, engine="newmm", keep_whitespace=False) if w.strip()] + grams
+
+
+def _words(text: str) -> list[tuple[str, bool]]:
+    out: list[tuple[str, bool]] = []
+    for m in _WORD.finditer(unicodedata.normalize("NFC", text).lower()):
+        if m.group(1):
+            out += [(t, True) for t in _thai(m.group())]
+        else:
+            out.append((m.group(), False))
+    return out
+
+
+def _terms(text: str) -> list[str]:
+    """Stemmed words without stopwords; Thai as it comes from _thai."""
+    return [w if th else _stem(w) for w, th in _words(text) if th or w not in STOP]
+
+
+def _grams(text: str) -> list[str]:
+    """Character 4-grams of each padded non-stopword ("#word#"); Thai as it comes from _thai."""
+    out: list[str] = []
+    for w, th in _words(text):
+        if th:
+            out.append(w)
+        elif w not in STOP:
+            s = f"#{w}#"
+            out += [s[i : i + 4] for i in range(len(s) - 3)] or [s]
+    return out
+
+
+class _Field:
+    """One analysis of every document: postings per term, and terms per document if asked."""
+
+    def __init__(self, analyze: Callable[[str], list[str]], keep_docs: bool = False) -> None:
+        self.analyze = analyze
+        self.vocab: dict[str, int] = {}
+        self.docs: list[array[int]] = []  # term id -> doc numbers
+        self.tfs: list[array[int]] = []  # term id -> counts, aligned with docs
+        self.dl: array[int] = array("i")  # doc number -> token count
+        self.fwd: list[tuple[array[int], array[int]]] | None = [] if keep_docs else None
+        self._norm: dict[float, list[float]] = {}  # b -> BM25 length norm per doc
+
+    def add(self, text: str) -> None:
+        toks = self.analyze(text)
+        d = len(self.dl)
+        self.dl.append(len(toks))
+        counts = Counter(toks)
+        ids = array("i")
+        for t, f in counts.items():
+            i = self.vocab.get(t)
+            if i is None:
+                i = self.vocab[t] = len(self.docs)
+                self.docs.append(array("i"))
+                self.tfs.append(array("i"))
+            self.docs[i].append(d)
+            self.tfs[i].append(f)
+            ids.append(i)
+        if self.fwd is not None:
+            self.fwd.append((ids, array("i", counts.values())))
+        self._norm.clear()
+
+    def query(self, text: str) -> dict[int, float]:
+        """Term id -> count in the query, for the terms the documents have."""
+        return {
+            self.vocab[t]: float(f)
+            for t, f in Counter(self.analyze(text)).items()
+            if t in self.vocab
+        }
+
+    def idf(self, i: int) -> float:
+        df = len(self.docs[i])
+        return math.log1p((len(self.dl) - df + 0.5) / (df + 0.5))
+
+    def bm25(self, q: dict[int, float], b: float = B) -> tuple[list[float], set[int]]:
+        """Scores of every document (a list by doc number) and the set that matched."""
+        norm = self._norm.get(b)
+        if norm is None:
+            avgdl = sum(self.dl) / len(self.dl) or 1.0
+            norm = self._norm[b] = [K1 * (1 - b + b * n / avgdl) for n in self.dl]
+        acc = [0.0] * len(self.dl)
+        hit: set[int] = set()
+        for i, qw in q.items():
+            w = qw * self.idf(i) * (K1 + 1)
+            docs = self.docs[i]
+            hit.update(docs)
+            for d, f in zip(docs, self.tfs[i], strict=True):
+                acc[d] += w * f / (f + norm[d])
+        return acc, hit
+
+    def run(self, q: dict[int, float]) -> list[int]:
+        if not q:
+            return []
+        acc, hit = self.bm25(q)
+        return _top(acc, hit, DEPTH)
+
+
+def _top(acc: list[float], hit: set[int], k: int) -> list[int]:
+    # sorted first: equal scores keep the order the documents were added in
+    return heapq.nlargest(k, sorted(hit), key=acc.__getitem__)
+
+
+class Index:
+    """An in-memory search index over text chunks. Not safe to change while searching."""
+
+    def __init__(self) -> None:
+        self._ids: list[Hashable] = []
+        self._words = _Field(_terms, keep_docs=True)
+        self._grams = _Field(_grams)
+        self._titles = _Field(_terms)
+
+    def __len__(self) -> int:
+        return len(self._ids)
+
+    def add(
+        self, docs: Sequence[str], ids: Sequence[Hashable], titles: Sequence[str] | None = None
+    ) -> None:
+        """Add documents. ``ids`` are returned by search; ``titles`` (optional) are searched
+        with the text and, for Thai queries, on their own as well."""
+        titles = [""] * len(docs) if titles is None else titles
+        if not len(docs) == len(ids) == len(titles):
+            raise ValueError("docs, ids and titles must have the same length")
+        for doc, title in zip(
+            docs, titles, strict=True
+        ):  # all checked first: a bad one adds nothing
+            if not isinstance(doc, str) or not isinstance(title, str):
+                raise TypeError("docs and titles must be str")
+        for doc, doc_id, title in zip(docs, ids, titles, strict=True):
+            text = to_document(f"{title} {doc}")
+            self._ids.append(doc_id)
+            self._words.add(text)
+            self._grams.add(text)
+            self._titles.add(to_document(title))
+
+    def search(
+        self, query: str, k: int = 10, history: Sequence[str] | None = None
+    ) -> list[tuple[Hashable, float]]:
+        """The ``k`` best documents for a chat message as ``(id, score)``, best first.
+        ``history`` is the previous user messages, oldest first, as for ``to_query``."""
+        text = to_query(query, history=history)
+        if not self._ids or k < 1:
+            return []
+        ranked = self._thai_ranking(text, k) if _THAI.search(text) else self._ranking(text, k)
+        return [(self._ids[d], s) for d, s in ranked]
+
+    def _ranking(self, text: str, k: int) -> list[tuple[int, float]]:
+        q = self._words.query(text)
+        runs = [[], self._grams.run(self._grams.query(text)), []]
+        if q:
+            acc, hit = self._words.bm25(q)
+            top = _top(acc, hit, DEPTH)
+            runs[0] = self._regularized(top, acc)
+            runs[2] = self._feedback(q, acc, top)
+        fused: dict[int, float] = {}
+        for run in runs:
+            for rank, d in enumerate(run):
+                fused[d] = fused.get(d, 0.0) + 1.0 / (RRF_K + rank + 1)
+        return heapq.nlargest(k, fused.items(), key=itemgetter(1))
+
+    def _regularized(self, top: list[int], acc: list[float]) -> list[int]:
+        """Score regularisation (Diaz 2005): each of the first REG_DEPTH documents moves
+        toward the scores of its REG_KNN most similar ones (tf-idf cosine)."""
+        head = top[:REG_DEPTH]
+        f = self._words
+        vecs = []
+        for d in head:
+            ids, tfs = f.fwd[d]  # type: ignore[index]
+            v = {i: (1 + math.log(c)) * f.idf(i) for i, c in zip(ids, tfs, strict=True)}
+            norm = math.sqrt(sum(x * x for x in v.values())) + 1e-9
+            vecs.append({i: x / norm for i, x in v.items()})
+        m = len(head)
+        sim = [[0.0] * m for _ in range(m)]
+        for a in range(m):
+            va = vecs[a]
+            for b in range(a + 1, m):
+                vb = vecs[b]
+                sim[a][b] = sim[b][a] = sum(va[i] * vb[i] for i in va.keys() & vb.keys())
+        sc = [acc[d] for d in head]
+        lo = min(sc)
+        span = max(sc) - lo or 1.0
+        s = [(x - lo) / span for x in sc]
+        new = []
+        for a in range(m):
+            row = sim[a]
+            nb = heapq.nlargest(REG_KNN, (b for b in range(m) if b != a), key=row.__getitem__)
+            smooth = sum(row[b] * s[b] for b in nb) / (sum(row[b] for b in nb) + 1e-9)
+            new.append((1 - REG_ALPHA) * s[a] + REG_ALPHA * smooth)
+        order = sorted(range(m), key=lambda a: -new[a])
+        return [head[a] for a in order] + top[REG_DEPTH:]
+
+    def _feedback(self, q: dict[int, float], acc: list[float], top: list[int]) -> list[int]:
+        """RM3: add the FB_TERMS likeliest terms of the first FB_DOCS documents, search again."""
+        f = self._words
+        docs = top[:FB_DOCS]
+        w = [math.exp(acc[d] - acc[docs[0]]) for d in docs]
+        z = sum(w)
+        rel: Counter[int] = Counter()
+        for d, wd in zip(docs, w, strict=True):
+            ids, tfs = f.fwd[d]  # type: ignore[index]
+            n = f.dl[d] or 1
+            for i, c in zip(ids, tfs, strict=True):
+                rel[i] += wd / z * c / n
+        expand: dict[int, float] = {}
+        for i, v in rel.most_common(FB_TERMS * 3):
+            if len(f.docs[i]) > 0.5 * len(f.dl):  # in most documents: a stopword here
+                continue
+            expand[i] = v
+            if len(expand) >= FB_TERMS:
+                break
+        ze, zq = sum(expand.values()) or 1.0, sum(q.values()) or 1.0
+        q2 = {i: FB_LAM * v / zq for i, v in q.items()}
+        for i, v in expand.items():
+            q2[i] = q2.get(i, 0.0) + (1 - FB_LAM) * v / ze
+        return f.run(q2)
+
+    def _thai_ranking(self, text: str, k: int) -> list[tuple[int, float]]:
+        q = self._words.query(text)
+        if not q:
+            return []
+        acc, hit = self._words.bm25(q)
+        tq = self._titles.query(text)
+        if tq:
+            tacc, thit = self._titles.bm25(tq, b=0.0)
+            for d in thit:
+                acc[d] += TITLE_W * tacc[d]
+            hit |= thit
+        return [(d, acc[d]) for d in _top(acc, hit, k)]

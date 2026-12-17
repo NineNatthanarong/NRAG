@@ -31,10 +31,11 @@ def test_public_api_is_the_cleaner_only():
         assert hasattr(nrag, name), name
 
 
-def test_import_pulls_in_the_standard_library_only():
+@pytest.mark.parametrize("module", ["nrag", "nrag.retrieve"])
+def test_import_pulls_in_the_standard_library_only(module):
     # -S: no site, so no .pth hooks; the source tree is found through the working directory.
     out = subprocess.run(
-        [sys.executable, "-S", "-X", "importtime", "-c", "import nrag"],
+        [sys.executable, "-S", "-X", "importtime", "-c", f"import {module}"],
         cwd=ROOT,
         capture_output=True,
         text=True,
