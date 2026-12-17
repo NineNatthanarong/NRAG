@@ -33,44 +33,11 @@ from .cleaner import to_document, to_query
 
 # Lucene's English stop set: small on purpose, idf takes care of the rest.
 STOP = frozenset(
-    {
-        "a",
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "be",
-        "but",
-        "by",
-        "for",
-        "if",
-        "in",
-        "into",
-        "is",
-        "it",
-        "no",
-        "not",
-        "of",
-        "on",
-        "or",
-        "such",
-        "that",
-        "the",
-        "their",
-        "then",
-        "there",
-        "these",
-        "they",
-        "this",
-        "to",
-        "was",
-        "will",
-        "with",
-    }
+    "a an and are as at be but by for if in into is it no not of on or such that the their "  # noqa: SIM905
+    "then there these they this to was will with".split()
 )
-_WORD = re.compile(r"([฀-๿]+)|[^\W฀-๿]+")  # a Thai run, or a word
-_THAI = re.compile(r"[฀-๿]")
+_WORD = re.compile(r"([\u0e00-\u0e7f]+)|[^\W\u0e00-\u0e7f]+")  # a Thai run, or a word
+_THAI = re.compile(r"[\u0e00-\u0e7f]")
 
 K1, B = 0.9, 0.75  # BM25
 DEPTH = 1000  # documents per run before fusion
