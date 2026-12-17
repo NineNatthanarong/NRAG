@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import math
+from array import array
 from collections import Counter
 
 import pytest
 
 from nrag import retrieve as R
+from nrag import to_query
 from nrag.retrieve import Index
 
 # Snowball English 3.2.1 (what the vendored file is); checked against the package on 108k
@@ -159,3 +161,36 @@ def test_thai_query_uses_the_title_boost(monkeypatch):
     ix.add(["ค่าธรรมเนียมรายปี", "ค่าธรรมเนียมรายปี"], ["body", "title"], titles=["", "ค่าธรรมเนียม"])
     hits = ix.search("ค่าธรรมเนียม")
     assert [i for i, _ in hits] == ["title", "body"]
+
+
+def test_k1_and_b_reach_bm25():
+    ix = Index(k1=1.5, b=0.0)
+    ix.add(DOCS, list(range(len(DOCS))))
+    f = ix._words
+    toks = [R._terms(d) for d in DOCS]
+    q = f.query("cat")
+    got, _ = ix._words.bm25(q, ix._k1, ix._b)
+    df = sum("cat" in t for t in toks)
+    idf = math.log1p((len(toks) - df + 0.5) / (df + 0.5))
+    for d, t in enumerate(toks):
+        tf = Counter(t)["cat"]
+        assert got[d] == pytest.approx(idf * tf * 2.5 / (tf + 1.5) if tf else 0.0)
+
+
+@pytest.mark.parametrize(("k1", "b"), [(-0.1, 0.75), (0.9, 1.5), (0.9, -0.1), (float("nan"), 0.5)])
+def test_bad_settings_are_refused(k1, b):
+    with pytest.raises(ValueError):
+        Index(k1=k1, b=b)
+
+
+def test_without_fusion_one_bm25_run_ranks_and_scores():
+    ix = Index(fusion=False)
+    ix.add(DOCS, ["a", "b", "c", "d", "e", "f"])
+    hits = ix.search("Hey, where did the cat sit?", k=2)
+    assert [i for i, _ in hits] == ["c", "a"]
+    q = ix._words.query(to_query("Hey, where did the cat sit?"))
+    acc, _ = ix._words.bm25(q)
+    assert hits[0][1] == pytest.approx(acc[2])
+    assert ix._grams.dl == array("i")  # no character grams kept
+    assert ix._words.fwd is None
+    assert ix.search("marathn") == []  # so no rescue for a typo

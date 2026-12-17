@@ -108,7 +108,7 @@ class _Field:
         self.tfs: list[array[int]] = []  # term id -> counts, aligned with docs
         self.dl: array[int] = array("i")  # doc number -> token count
         self.fwd: list[tuple[array[int], array[int]]] | None = [] if keep_docs else None
-        self._norm: dict[float, list[float]] = {}  # b -> BM25 length norm per doc
+        self._norm: dict[tuple[float, float], list[float]] = {}  # (k1, b) -> norm per doc
         self._idf: list[float] | None = None
 
     def add(self, text: str) -> None:
@@ -146,27 +146,29 @@ class _Field:
             self._idf = [math.log1p((n - len(p) + 0.5) / (len(p) + 0.5)) for p in self.docs]
         return self._idf
 
-    def bm25(self, q: dict[int, float], b: float = B) -> tuple[list[float], set[int]]:
+    def bm25(
+        self, q: dict[int, float], k1: float = K1, b: float = B
+    ) -> tuple[list[float], set[int]]:
         """Scores of every document (a list by doc number) and the set that matched."""
-        norm = self._norm.get(b)
+        norm = self._norm.get((k1, b))
         if norm is None:
             avgdl = sum(self.dl) / len(self.dl) or 1.0
-            norm = self._norm[b] = [K1 * (1 - b + b * n / avgdl) for n in self.dl]
+            norm = self._norm[k1, b] = [k1 * (1 - b + b * n / avgdl) for n in self.dl]
         idf = self.idf()
         acc = [0.0] * len(self.dl)
         hit: set[int] = set()
         for i, qw in q.items():
-            w = qw * idf[i] * (K1 + 1)
+            w = qw * idf[i] * (k1 + 1)
             docs = self.docs[i]
             hit.update(docs)
             for d, f in zip(docs, self.tfs[i], strict=True):
                 acc[d] += w * f / (f + norm[d])
         return acc, hit
 
-    def run(self, q: dict[int, float]) -> list[int]:
+    def run(self, q: dict[int, float], k1: float = K1, b: float = B) -> list[int]:
         if not q:
             return []
-        acc, hit = self.bm25(q)
+        acc, hit = self.bm25(q, k1, b)
         return _top(acc, hit, DEPTH)
 
 
@@ -176,11 +178,18 @@ def _top(acc: list[float], hit: set[int], k: int) -> list[int]:
 
 
 class Index:
-    """An in-memory search index over text chunks. Not safe to change while searching."""
+    """An in-memory search index over text chunks. Not safe to change while searching.
 
-    def __init__(self) -> None:
+    ``k1`` and ``b`` are the BM25 settings. ``fusion=False`` ranks a query without Thai by
+    one BM25 run over stemmed words instead of fusing three runs: it searches several
+    times faster, needs less memory and was slightly less accurate (see the README)."""
+
+    def __init__(self, k1: float = K1, b: float = B, fusion: bool = True) -> None:
+        if not k1 >= 0 or not 0 <= b <= 1:  # written so that NaN fails too
+            raise ValueError("need k1 >= 0 and 0 <= b <= 1")
+        self._k1, self._b, self._fusion = float(k1), float(b), bool(fusion)
         self._ids: list[Hashable] = []
-        self._words = _Field(_terms, keep_docs=True)
+        self._words = _Field(_terms, keep_docs=self._fusion)
         self._grams = _Field(_grams)
         self._titles = _Field(_terms)
 
@@ -203,7 +212,8 @@ class Index:
             text = to_document(f"{title} {doc}")
             self._ids.append(doc_id)
             self._words.add(text)
-            self._grams.add(text)
+            if self._fusion:
+                self._grams.add(text)
             self._titles.add(to_document(title))
 
     def search(
@@ -219,9 +229,14 @@ class Index:
 
     def _ranking(self, text: str, k: int) -> list[tuple[int, float]]:
         q = self._words.query(text)
-        runs = [[], self._grams.run(self._grams.query(text)), []]
+        if not self._fusion:
+            if not q:
+                return []
+            acc, hit = self._words.bm25(q, self._k1, self._b)
+            return [(d, acc[d]) for d in _top(acc, hit, k)]
+        runs = [[], self._grams.run(self._grams.query(text), self._k1, self._b), []]
         if q:
-            acc, hit = self._words.bm25(q)
+            acc, hit = self._words.bm25(q, self._k1, self._b)
             top = _top(acc, hit, DEPTH)
             runs[0] = self._regularized(top, acc)
             runs[2] = self._feedback(q, acc, top)
@@ -273,14 +288,15 @@ class Index:
         docs = top[:FB_DOCS]
         w = [math.exp(acc[d] - acc[docs[0]]) for d in docs]
         z = sum(w)
-        rel: Counter[int] = Counter()
+        rel: dict[int, float] = {}
         for d, wd in zip(docs, w, strict=True):
             ids, tfs = f.fwd[d]  # type: ignore[index]
             n = f.dl[d] or 1
             for i, c in zip(ids, tfs, strict=True):
-                rel[i] += wd / z * c / n
+                rel[i] = rel.get(i, 0.0) + wd / z * c / n
         expand: dict[int, float] = {}
-        for i, v in rel.most_common(FB_TERMS * 3):
+        # what Counter.most_common does, so ties keep their order
+        for i, v in heapq.nlargest(FB_TERMS * 3, rel.items(), key=itemgetter(1)):
             if len(f.docs[i]) > 0.5 * len(f.dl):  # in most documents: a stopword here
                 continue
             expand[i] = v
@@ -290,16 +306,16 @@ class Index:
         q2 = {i: FB_LAM * v / zq for i, v in q.items()}
         for i, v in expand.items():
             q2[i] = q2.get(i, 0.0) + (1 - FB_LAM) * v / ze
-        return f.run(q2)
+        return f.run(q2, self._k1, self._b)
 
     def _thai_ranking(self, text: str, k: int) -> list[tuple[int, float]]:
         q = self._words.query(text)
         if not q:
             return []
-        acc, hit = self._words.bm25(q)
+        acc, hit = self._words.bm25(q, self._k1, self._b)
         tq = self._titles.query(text)
         if tq:
-            tacc, thit = self._titles.bm25(tq, b=0.0)
+            tacc, thit = self._titles.bm25(tq, self._k1, 0.0)
             for d in thit:
                 acc[d] += TITLE_W * tacc[d]
             hit |= thit
