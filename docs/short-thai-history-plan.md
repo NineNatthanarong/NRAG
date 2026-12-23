@@ -96,11 +96,12 @@ nDCG@10, messages that stand alone; the other columns are the change against the
 |---|---|---:|---:|---:|---:|---:|
 | health (245) | bm25 | 0.088 | -0.086 [-0.113, -0.060] | -0.088 [-0.116, -0.062] | -0.069 [-0.095, -0.044] | 43 / 0 |
 | health (245) | tfidf | 0.028 | -0.026 [-0.040, -0.013] | -0.026 [-0.042, -0.013] | -0.013 [-0.025, -0.002] | 19 / 1 |
+| health (245) | index | 0.096 | -0.087 [-0.116, -0.060] | -0.093 [-0.122, -0.065] | -0.069 [-0.097, -0.043] | 41 / 0 |
 | miracl (44) | bm25 | 0.206 | -0.184 [-0.264, -0.111] | -0.202 [-0.292, -0.121] | -0.106 [-0.184, -0.022] | 20 / 0 |
 | miracl (44) | tfidf | 0.239 | -0.146 [-0.213, -0.082] | -0.193 [-0.272, -0.118] | -0.068 [-0.116, -0.023] | 19 / 1 |
 | miracl (44) | index | 0.556 | -0.445 [-0.542, -0.350] | -0.513 [-0.618, -0.407] | -0.303 [-0.415, -0.195] | 35 / 0 |
 
-`Index()` on the health posts is planned but not finished, so it has no row yet.
+`Index()` on the health posts finished after the rule was changed; its row is the old rule, like the rest.
 
 Every number: `benchmarks/results/short_thai_bench.json`. 0.66% of the health posts and 1.19% of the MIRACL
 questions fire on length alone, so the harm averaged over a whole set of first messages is small. The
