@@ -219,14 +219,14 @@ nDCG@10, BM25, on queries with heavy synthetic chat noise. "Clean" is the origin
 |---|---|---|---|---|
 | scifact | 0.592 | 0.649 | 0.654 | 0.662 |
 | nfcorpus | 0.109 | 0.274 | 0.274 | 0.304 |
-| fiqa | 0.170 | 0.217 | 0.219 | 0.232 |
+| fiqa | 0.170 | 0.219 | 0.219 | 0.232 |
 | MIRACL-th (Thai) | 0.272 | 0.468 | 0.494 | 0.546 |
 | TopiOCQA follow-ups | 0.145 without history | 0.254 | 0.256 | |
 
 - **Clean queries** scored the same with and without the compact code on all four datasets.
 - **A new question** sent with unrelated history can still pass the gate. The library loses up to 0.013 that way; the compact code was not measured on it.
 - **At medium noise** the BM25 gain is smaller: +0.006 to +0.055.
-- **Limits:** the noise is generated. The library's rules, which this code condenses, were tuned while watching these numbers and on the TopiOCQA conversations, so read the results as in-sample. The compact code was run with BM25 and TF-IDF only.
+- **Limits:** the noise is generated. The library's rules, which this code condenses, were tuned while watching these numbers and on the TopiOCQA conversations, so read the results as in-sample. On conversations the history rule had not seen, the library's gain was much smaller ([step 2](#step-2-choose-the-rules)). The compact code was run with BM25 and TF-IDF only.
 - **Reproduce:** `benchmarks/compact.py` runs these exact code blocks.
 
 The library was also measured with six embedders: +6% to +25% nDCG@10 under heavy noise in English, depending on the embedder. See the [README](https://github.com/NineNatthanarong/NRAG#results).
@@ -271,8 +271,8 @@ Done when you can name the file and function, and list real or realistic message
 
 What was measured, as nDCG@10 (conditions and confidence intervals are in the [README](https://github.com/NineNatthanarong/NRAG#results)):
 
-- **Rules 1 to 3 together:** +6% to +37% under heavy chat noise on three English datasets, for 8 retrievers. The noise is synthetic. At medium noise, +1% to +6%. On clean queries, no change beyond ±0.0007. Keyword search and small embedders gain most; large LLM-based embedders gain least.
-- **Rule 5:** +44% to +77% on English follow-up questions (TopiOCQA). This is in-sample: the rule was tuned on those conversations. An unrelated new question sent with history loses up to 0.013.
+- **Rules 1 to 3 together:** +6% to +37% under heavy chat noise, depending on the retriever (8 tested, mean of three English datasets). The noise is synthetic. At medium noise, +1% to +6%, and in 6 of 30 tests the confidence interval includes zero. On clean queries the mean moves by at most 0.0007. On long posts from two real Thai sites, cleaning moved it by −0.002 to +0.005. Keyword search and small embedders gain most; large LLM-based embedders gain least.
+- **Rule 5:** +59% to +119% on English questions that come after an earlier one (2,309 TopiOCQA turns). This is in-sample: the rule was developed on those conversations. On 339 follow-ups from conversations it had not seen (MTRAG, BM25), the library went from 0.218 to 0.235, +0.018 [−0.002, +0.039], so a gain is not shown there; adding the previous message when there is a pronoun gave 0.228. Measure this rule on the project's own conversations before keeping it. On TopiOCQA, 3% to 7% of these questions lost a relevant result from the top 3; the worst cases we read were changes of topic. An unrelated new question sent with history loses up to 0.013.
 - **Rule 4:** no retrieval measurement.
 
 Done when each rule is marked use or skip, with the reason taken from step 1.
@@ -360,7 +360,9 @@ Shortcuts that look equivalent and are not:
 | Reciprocal-rank fusion of the runs | `retrieve.Index._ranking` | combining rankings without tuning scores |
 | RM3 feedback | `retrieve.Index._feedback` | words the top documents share |
 | Score regularisation | `retrieve.Index._regularized` | lifting documents similar to other good ones |
+| Word families and one-slip misspellings | `nrag/_variants.py` | English words no document has, and forms a stemmer leaves apart |
 | Thai words plus character bigrams | `retrieve._thai` | Thai has no spaces; dictionary words need pythainlp |
 | Title and answer-type boosts | `retrieve.Index._thai_ranking` | Thai questions, when documents have titles |
+| Less weight for character bigrams in long messages | `retrieve.Index._thai_ranking` | long Thai posts: 0.116 to 0.259 nDCG@10 on a web forum, with the other changes since 0.4.0 |
 
-As a whole it beats BM25 on plain words on all four test sets, and every embedder tested beats it on at least one: see the [table in the README](https://github.com/NineNatthanarong/NRAG#search-without-an-embedder). If the project's embedder already finds more than this on its own data, skip this section. To copy it in Python, take `nrag/retrieve.py` and `nrag/_snowball.py` as well.
+As a whole it beats BM25 on plain words on all four test sets, and every embedder tested beats it on at least one: see the [table in the README](https://github.com/NineNatthanarong/NRAG#search-without-an-embedder). If the project's embedder already finds more than this on its own data, skip this section. To copy it in Python, take `nrag/retrieve.py`, `nrag/_snowball.py` and `nrag/_variants.py` as well. The endings in `_variants.py` come from WordNet 3.0: keep the notice at the top of the file.

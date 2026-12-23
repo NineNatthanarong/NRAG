@@ -21,7 +21,7 @@ hits = index.search("hi! how do I reset my password??", k=1)
 hits[0][0]   # 'password'
 ```
 
-You get a list of `(id, score)` pairs with the best match first. Scores from different searches can't be compared.
+You get a list of `(id, score)` pairs with the best match first, 10 of them unless you pass `k`. `add()` returns nothing. Scores from different searches can't be compared.
 
 It's written in plain Python and works well up to tens of thousands of chunks. A good embedding model will usually find more, as the [scores](/results#search-without-an-embedder) show.
 
@@ -57,5 +57,13 @@ If you passed `titles` to `add()`, a follow-up is also searched with the title o
 ## Faster English search
 
 By default, an English query runs three BM25 searches and merges them. `Index(fusion=False)` runs one. It is about 10 to 25 times faster and uses a third to half of the memory. nDCG@10 drops by 0.006 to 0.018 on clean queries and by 0.011 to 0.041 on very noisy ones. Thai queries give the same results either way.
+
+## Misspelled English words
+
+`Index(variants=True)` also matches words from the same family, such as "write" and "wrote". If no document contains a word, it tries the words one slip away. This option isn't on PyPI yet. It will be in the release after 0.4.0.
+
+With one misspelled word in each query, nDCG@10 on nfcorpus went from 0.277 to 0.323, and on fiqa from 0.226 to 0.249. The gain on scifact was too small to be sure of. On queries spelled correctly it changed almost nothing, so it is off unless you ask for it. Thai queries aren't affected.
+
+## Threads
 
 Don't call `add()` while another thread is searching.

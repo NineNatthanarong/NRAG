@@ -245,11 +245,18 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                     except (ValueError, KeyError, TypeError) as e:  # a 200 without vectors
                         last = f"malformed 200 ({type(e).__name__})"
                     else:
-                        if dim is None:
+                        if dim is None and rows:
                             dim = len(rows[0])
-                        if len(rows) != len(chunk) or any(len(x) != dim for x in rows):
-                            raise RuntimeError(f"bad embedding batch from {model}: "
-                                               f"{len(rows)} rows for {len(chunk)} inputs")
+                        if any(len(x) != dim for x in rows):
+                            raise RuntimeError(f"bad embedding batch from {model}: mixed sizes")
+                        if len(rows) != len(chunk):  # a provider dropped some: may be billed
+                            cost += est
+                            last, body = f"{len(rows)} rows for {len(chunk)} inputs", ""
+                            if cost - prior_cost + est > cost_cap:
+                                raise RuntimeError(f"cost cap ${cost_cap:.6f} would be exceeded "
+                                                   f"by resending a short batch from {model}")
+                            time.sleep(1.5 ** attempt)
+                            continue
                         shards[idx] = np.asarray(rows, dtype=np.float32)
                         np.save(cdir / f"shard_{kind}_{idx:03d}.npy", shards[idx])
                         u = d.get("usage") or {}
@@ -389,13 +396,30 @@ def dense_run(emb_corpus: np.ndarray, emb_queries: np.ndarray,
 
 def paired_ci(a: dict[str, float], b: dict[str, float], *, n_boot: int = 1000,
               seed: int = 0) -> tuple[float, float, float]:
-    """Mean of a - b over the queries both score, and its paired-bootstrap 95% CI
-    (``n_boot`` resamples of the queries, fixed ``seed``)."""
-    qs = sorted(a.keys() & b.keys())
+    """Mean of a - b and its paired-bootstrap 95% CI (``n_boot`` resamples of the queries,
+    fixed ``seed``). Both sides must score the same queries."""
+    assert a.keys() == b.keys(), "the two sides cover different queries"
+    qs = sorted(a)
     d = np.array([a[q] - b[q] for q in qs])
     means = d[np.random.default_rng(seed).integers(0, len(d), (n_boot, len(d)))].mean(axis=1)
     lo, hi = np.percentile(means, [2.5, 97.5])
     return float(d.mean()), float(lo), float(hi)
+
+
+def conv_ci(a: dict[str, float], b: dict[str, float]) -> tuple[float, float, float]:
+    """Turn-weighted mean of a - b and its 95% CI from resampling whole conversations
+    (turn ids "{conversation}_{turn}"), 1000 resamples, seed 0."""
+    assert a.keys() == b.keys(), "the two sides cover different queries"
+    qs = sorted(a)
+    convs = sorted({q.rsplit("_", 1)[0] for q in qs})
+    at = {c: i for i, c in enumerate(convs)}
+    s, n = np.zeros(len(convs)), np.zeros(len(convs))
+    for q in qs:
+        s[at[q.rsplit("_", 1)[0]]] += a[q] - b[q]
+        n[at[q.rsplit("_", 1)[0]]] += 1
+    idx = np.random.default_rng(0).integers(0, len(convs), (1000, len(convs)))
+    lo, hi = np.percentile(s[idx].sum(1) / n[idx].sum(1), [2.5, 97.5])
+    return float(s.sum() / n.sum()), float(lo), float(hi)
 
 
 # ------------------------------------------------------------------ datasets
@@ -495,6 +519,57 @@ def load_miracl_th(data_dir: str = "datasets", n_distractors: int = 50_000,
                     if j < n_distractors:
                         reservoir[j] = (did, doc)
     corpus.update(reservoir)
+    return corpus, queries, qrels
+
+
+def load_mqa_th(name: str, data_dir: str = "datasets", n_docs: int = 20_000,
+                seed: int = 7) -> Tuple[Corpus, Queries, Qrels]:
+    """Real Thai posts and their answers (MQA, clips/mqa on Hugging Face, data.th.cqa.json.gz
+    in DATA_DIR/mqa-th): "th-forum" is dek-d.com, "th-health" is the ask-a-doctor questions of
+    hd.co.th and honestdocs.co. A post is title + text, first 600 characters; its relevant
+    documents are its own answers of 40+ characters. 1,500 posts, never used for tuning
+    (the first 1,000 of the shuffle were).
+
+    th-forum searches every answer on the board.
+
+    shortcut: th-health is cut to the 1,500 posts' answers plus random ones up to ``n_docs``
+    (150k answers would cost $0.7 per embedder); scores are inflated, gaps comparable.
+    """
+    domains = {"th-forum": {"dek-d.com"}, "th-health": {"honestdocs.co", "hd.co.th"}}[name]
+
+    def plain(text: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
+
+    docs: List[str] = []
+    posts: List[Tuple[str, List[int]]] = []
+    seen: set[str] = set()
+    with gzip.open(os.path.join(data_dir, "mqa-th", "data.th.cqa.json.gz"), "rt",
+                   encoding="utf-8") as fh:
+        for page in map(json.loads, fh):
+            if page.get("domain") not in domains:
+                continue
+            for q in page["questions"]:
+                title, body = q.get("name") or "", q.get("text") or ""
+                same = title.strip()[:30] == body.strip()[:30]
+                post = plain(re.sub("=+", " ", body if same else f"{title} {body}"))
+                answers = [a for a in (plain(x["text"] or "") for x in q["answers"])
+                           if len(a) >= 40]
+                if post in seen or len(post) < 10 or not answers or not re.search("[ก-ฮ]", post):
+                    continue
+                seen.add(post)
+                posts.append((post[:600], list(range(len(docs), len(docs) + len(answers)))))
+                docs += answers
+    rng = random.Random(seed)
+    rng.shuffle(posts)
+    held = posts[1000:2500]
+    keep = set(range(len(docs)))
+    if name == "th-health":
+        keep = {d for _, rel in held for d in rel}
+        rest = [d for d in range(len(docs)) if d not in keep]
+        keep.update(rng.sample(rest, n_docs - len(keep)))
+    corpus = {f"{d:06d}": {"title": "", "text": docs[d]} for d in sorted(keep)}
+    queries = {f"{i:04d}": post for i, (post, _) in enumerate(held)}
+    qrels = {f"{i:04d}": {f"{d:06d}": 1 for d in rel} for i, (_, rel) in enumerate(held)}
     return corpus, queries, qrels
 
 

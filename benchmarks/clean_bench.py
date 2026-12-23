@@ -23,7 +23,10 @@ Flags:
                             Model-card prefixes (bench_common.PREFIXES) are added to every arm;
                             English-only models (bench_common.LANGS) skip miracl-th.
     --verdict-models M ...  embedders the verdicts judge (default: --models)
-    --datasets / --levels   scifact nfcorpus fiqa miracl-th / light medium heavy
+    --datasets / --levels   scifact nfcorpus fiqa miracl-th / light medium heavy; also
+                            th-forum th-health (real Thai posts, bench_common.load_mqa_th),
+                            which need no added noise: give them an empty --levels
+    --all-langs             run the English-only models on the Thai datasets too
     --noise-types T ...     greeting trailing emoji elongation (E2): one more noisy arm per type,
                             every query given exactly one element of it (noiser.noise_one, seeded
                             "{dataset}:{qid}:{type}"), plus to_query() of it in phase 2; reported
@@ -84,6 +87,7 @@ from bench_common import (
     estimate_tokens,
     load_beir_stdlib,
     load_miracl_th,
+    load_mqa_th,
     load_topiocqa,
     load_topiocqa_topics,
     paired_ci,
@@ -110,6 +114,7 @@ HERE = Path(__file__).resolve().parent
 RESULTS_JSONL = HERE / "clean_results.jsonl"
 RESULTS_MD = HERE / "clean_results.md"
 DATASETS = ("scifact", "nfcorpus", "fiqa", "miracl-th")
+POSTS = ("th-forum", "th-health")  # real Thai posts, on request; not part of the verdicts
 LEVELS = ("light", "medium", "heavy")
 GATE_LEVEL = "medium"
 PLAN = tuple(short for _, short in MODELS)  # the verdict is on both embedders
@@ -123,12 +128,14 @@ def expected_cells(judged) -> set[tuple[str, str]]:
 
 
 def lang_of(dataset: str) -> str:
-    return "th" if dataset == "miracl-th" else "en"
+    return "th" if dataset in ("miracl-th", *POSTS) else "en"
 
 
 def load(dataset: str, data_dir: str, limit_docs: int | None, limit_queries: int | None):
     if dataset == "miracl-th":
         corpus, queries, qrels = load_miracl_th(data_dir)
+    elif dataset in POSTS:
+        corpus, queries, qrels = load_mqa_th(dataset, data_dir)
     else:
         corpus, queries, qrels = load_beir_stdlib(dataset, data_dir)
     if limit_queries:
@@ -400,8 +407,10 @@ def read_rows(path: Path) -> list[dict]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--phase", type=int, choices=(0, 2), required=True)
-    ap.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS))
-    ap.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))
+    ap.add_argument("--datasets", nargs="*", choices=DATASETS + POSTS, default=list(DATASETS))
+    ap.add_argument("--levels", nargs="*", choices=LEVELS, default=list(LEVELS))
+    ap.add_argument("--all-langs", action="store_true",
+                    help="run English-only models on Thai too (never judged)")
     ap.add_argument("--noise-types", nargs="+", choices=NOISE_TYPES, default=[],
                     help="E2: one noisy arm per type, exactly one element per query")
     ap.add_argument("--models", nargs="+", default=[m for m, _ in MODELS],
@@ -487,13 +496,14 @@ def main() -> int:
     side = perq_path(results)
     side_ids = set(read_perq(side))
 
-    def emit(row: dict, noise_fp: dict, perq: dict[str, float]) -> None:
-        row["pq"] = _sha([json.dumps(perq, sort_keys=True)])  # content id: repeats share a line
+    def emit(row: dict, noise_fp: dict, perq: dict[str, float],
+             hits: dict[str, dict[str, float]]) -> None:
+        row["pq"] = _sha([json.dumps([perq, hits], sort_keys=True)])  # content id: repeats share a line
         if row["pq"] not in side_ids:
             side_ids.add(row["pq"])
             side.parent.mkdir(parents=True, exist_ok=True)
             with side.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps({"pq": row["pq"], "ndcg@10": perq}) + "\n")
+                fh.write(json.dumps({"pq": row["pq"], "ndcg@10": perq, **hits}) + "\n")
         if row["arm"] in CLEAN_ARMS or row["arm"].startswith("e3_"):
             row["cleaner"] = fingerprint
         if row["level"]:  # noisy and to_query(noisy): which noise they measured (gates.build_cells)
@@ -562,7 +572,7 @@ def main() -> int:
     plan = []
     for job in jobs:
         for model in args.models:
-            if supports(model, job["lang"]):
+            if args.all_langs or supports(model, job["lang"]):
                 plan.append((job, model))
             else:
                 print(f"  skip {model} on {job['dataset']}: not trained for {job['lang']}",
@@ -601,7 +611,8 @@ def main() -> int:
                   "limited": job["limited"], "metrics": evaluate_run(qrels, run, METRICS),
                   "setup": setup, "date": today,
                   "changed": sum(t != r for t, r in zip(texts, src, strict=True)) / len(src),
-                  **extra}, job["noise_fp"], per_query(qrels, run))
+                  **extra}, job["noise_fp"], per_query(qrels, run),
+                 {m: per_query(qrels, run, m) for m in ("hit@1", "hit@3")})
 
     # limited smoke runs never feed the report or the gates
     rows = [r for r in read_rows(results) if not r.get("limited")]
