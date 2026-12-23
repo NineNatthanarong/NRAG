@@ -17,7 +17,7 @@
 
 ---
 
-Users type to a chatbot the way they type to a person: *"hi there! how do I reset my password?? thanks 🙏"*, *"สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ"*, *"and who starred in it?"*. Greetings, thanks, polite particles, emoji and stretched letters all go into the search query. In our tests, large amounts of this noise, added by a script, lowered the scores of all eight retrievers. NRAG removes the common forms with fixed rules, in about 60 µs, before your existing embedder sees the text.
+Users type to a chatbot the way they type to a person: *"hi there! how do I reset my password?? thanks 🙏"*, *"สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ"*, *"and who starred in it?"*. Greetings, thanks, polite particles, emoji and stretched letters all go into the search query. In our tests, large amounts of this noise, added by a script, lowered the scores of all eight retrievers. NRAG removes the common forms with fixed rules, in about 50 µs, before your existing embedder sees the text.
 
 ```text
 "Hello! How do I reset my password? Thanks in advance 🙏"   ->  "How do I reset my password?"
@@ -84,16 +84,16 @@ The metric is nDCG@10, from 0 to 1. Eight retrievers were tested: BM25, TF-IDF a
 | Thai messages with a lot of chat noise | BM25 +81%, TF-IDF +19%, multilingual embedders +3% to +19% | Yes |
 | A medium amount of noise, English | +1% to +6%, mean of three datasets | A little. In 6 of 30 tests, Thai included, the confidence interval includes zero |
 | Follow-up questions such as "who directed it?" | +59% to +119% with `history` | Yes, with every retriever tested |
-| Real posts from two Thai sites | −0.002 to +0.005 (absolute) | No. The posts are long, so a greeting or a particle is a small part of them |
+| Real posts from two Thai sites | −0.002 to +0.005 (absolute) | No. The posts are long, so a greeting or a particle is a small part of them. In one of 16 tests the loss was significant |
 | Messages with no noise | within ±0.0007 (absolute), on average | It changes almost nothing |
-| Search with no model at all, `Index()` | +0.02 to +0.22 (absolute) over BM25 on plain words, six query sets | When you can't run an embedder. A good embedder finds more |
-| Cost per message | about 60 µs, no model call, no dependency | |
+| Search with no model at all, `Index()` | +0.02 to +0.15 (absolute) over BM25 on plain words, four query sets; up to +0.22 on real Thai posts with the code on `main` | When you can't run an embedder. A good embedder finds more |
+| Cost per message | about 50 µs, no model call, no dependency | |
 
 What to know before you quote these numbers:
 
 - **The noise is synthetic.** A script added greetings, thanks, polite particles, emoji and stretched letters to the real queries of scifact, nfcorpus, fiqa and MIRACL-th (Thai). The percentages depend on the retriever and on how much noise your users type.
 - **The scores are partly in-sample.** The rules were improved while watching the noise scores, and the English follow-up rule was developed on the same TopiOCQA conversations it is scored on.
-- **Some messages get worse.** With a lot of noise, over all 30 tests, 11% of the queries gained a relevant result in the top 3 and 2% lost one. With `history`, 16% to 23% of follow-ups gained one and 3% to 7% lost one. We read the 20 worst losses of one embedder: nearly all were conversations that had moved to another topic, where the first message pulls the search back.
+- **Some messages get worse.** With a lot of noise, over all 30 tests, 11% of the queries gained a relevant result in the top 3 and 2% lost one. With `history`, 16% to 23% of follow-ups gained one and 3% to 7% lost one. We read the 20 worst losses of one embedder: nearly all were conversations that had moved to another topic, where the first message pulls the search back. After cleaning, the worst losses we read (bge-m3, fiqa and MIRACL-th) had leftovers the rules don't know, such as "asap" or `รบกวนหน่อย`, or a stretched word cut to one letter too few, such as "spliting" and `พรค`.
 - **History sent with a new question costs a little:** up to 0.013 nDCG@10 (fiqa, MIRACL-th). In a simulated mix on six embedders, `history` paid off once 10% of messages were follow-ups. Your break-even may differ ([docs/diy-vs-nrag.md](https://github.com/NineNatthanarong/NRAG/blob/main/docs/diy-vs-nrag.md)).
 - **A careful regex scores about the same on English.** In that comparison `to_query()` did not find more than a well-written regex. What it adds is that numbers, codes, negations and names such as "Hey Jude" survive.
 
@@ -204,7 +204,7 @@ nDCG@10 on the test splits with the original queries:
 
 | | scifact | nfcorpus | fiqa | MIRACL-th, 57k sample |
 |---|---|---|---|---|
-| `Index()` | 0.691 | 0.337 | 0.255 | 0.695 |
+| `Index()` (0.4.0 scores 0.691 on MIRACL-th) | 0.691 | 0.337 | 0.255 | 0.695 |
 | `Index(fusion=False)` | 0.682 | 0.319 | 0.249 | 0.695 |
 | `Index(variants=True)` | 0.691 | 0.339 | 0.258 | same as `Index()` |
 | BM25 on plain words | 0.662 | 0.304 | 0.232 | 0.546 |
@@ -234,7 +234,7 @@ So it does not replace a good embedder: it is search with no model, or a first s
 | `Index(fusion=False)` | 0.655 | 0.174 | 0.209 |
 | `Index(fusion=False, variants=True)` | 0.673 | 0.300 | 0.237 |
 
-The gain is significant everywhere except `Index(variants=True)` on scifact. On correctly spelled queries the change is between 0 and +0.002 and not significant, and under heavy chat noise it goes both ways (−0.004 to +0.004, not significant). With fusion, recall@100 on nfcorpus fell by 0.010 under that noise. That is why it is off by default.
+The gain is significant everywhere except `Index(variants=True)` on scifact. On correctly spelled queries the change is between 0 and +0.005, significant only on nfcorpus without fusion (+0.005), and under heavy chat noise it goes both ways (−0.004 to +0.004, none significant). With fusion, recall@100 on nfcorpus fell by 0.010 under that noise. That is why it is off by default.
 
 **Real Thai posts.** Two sets of posts people wrote on Thai sites (from the public `clips/mqa` data), 1,500 posts each. A post counts as answered when its own answer is found. Nobody judged the other answers, so compare rows only.
 
@@ -249,7 +249,7 @@ The gain is significant everywhere except `Index(variants=True)` on scifact. On 
 | text-embedding-3-small | 0.123 | 0.091 |
 | Qwen3-Embedding-4B | 0.354 | 0.379 |
 
-The two English-only embedders score 0.03 or less. Every difference between `Index()` and another row is significant. The rules for long messages were developed on other posts from the same source, and the health answers are a sample of about 150,000. Cleaning the post with `to_query()` first changed these scores by −0.002 to +0.005, depending on the retriever.
+The two English-only embedders score 0.03 or less. Every difference between `Index()` and another row is significant. The rules for long messages were developed on other posts from the same source, and the health answers are a sample of about 150,000 that keeps every correct one, so those scores run high. `to_query()` changed the text of about 80% of the posts and these scores by −0.002 to +0.005. In 5 of 16 tests a loss of more than 0.002 can't be ruled out, and for Qwen3-Embedding-4B on the forum the loss is significant (−0.0020 [−0.0038, −0.0001]).
 
 **All of Thai Wikipedia.** On MIRACL-th's full corpus (542,166 passages) `Index()` scores 0.592. That is +0.008 over 0.4.0, and the interval [−0.002, +0.018] includes zero. With `lead_prior=0.1` it scores 0.628, +0.017 [+0.008, +0.025] over 0.4.0 with the same setting. No embedder was run on the full corpus.
 
@@ -274,7 +274,7 @@ One run each on an Apple M4 that was busy with other programs (load average 4 to
 
 ## Benchmark details
 
-Eight retrievers were measured on four datasets. Real queries were wrapped in synthetic chat noise at three levels, then searched four ways: raw, noisy, `to_query(noisy)` and `to_query(raw)`. The metric is nDCG@10, with 95% paired-bootstrap confidence intervals. The noise generator was written apart from the cleaner, and a test caps how many of its templates the cleaner may remove (at most half). The cleaner was still improved while watching these numbers (for example the stretched-letter rules), so read the noise results as in-sample. All the query results in this section were run again on 2026-12-23. The cleaner has not changed since 0.3.0, and every mean came out the same. The `to_document()` and unrelated-history figures are from earlier runs of the same rules.
+Eight retrievers were measured on four datasets. Real queries were wrapped in synthetic chat noise at three levels, then searched four ways: raw, noisy, `to_query(noisy)` and `to_query(raw)`. The metric is nDCG@10, with 95% paired-bootstrap confidence intervals. The noise generator was written apart from the cleaner, and a test caps how many of its templates the cleaner may remove (at most half). The cleaner was still improved while watching these numbers (for example the stretched-letter rules), so read the noise results as in-sample. On 2026-12-23 BM25 and TF-IDF were run again from scratch, and the embedders were scored again from the vectors saved in the earlier run. The cleaner has not changed since 0.3.0, and every mean came out the same. For the embedders that confirms the scoring, not the providers' vectors. The `to_document()` and unrelated-history figures are from earlier runs of the same rules.
 
 TopiOCQA is searched over 20,000 passages that include every correct one, and MIRACL-th over a 57,000-passage sample, so scores run higher than on the full collections.
 
@@ -327,8 +327,8 @@ The other measurements, in short:
 
 On an Apple M4, measured with `benchmarks/perf_bench.py` over 10,000 synthetic chat messages averaging 208 characters:
 
-- **Per call:** median (p50) 51 to 61 µs, p99 85 to 168 µs, over six runs on a machine that was busy with other programs.
-- **Import:** about 20 ms cold.
+- **Per call:** median (p50) 47 µs and p99 78 µs on a quiet machine. Six runs on 2026-12-23, with other programs busy, gave 51 to 61 µs and 85 to 168 µs.
+- **Import:** 16 to 21 ms cold.
 
 ## Reproducing the benchmark
 
@@ -356,7 +356,7 @@ Then run it:
 OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 2 --conv
 ```
 
-Add `--all-langs` to run the English-only embedders on Thai too, and `--datasets th-forum th-health --levels` for the real Thai posts. The whole 2026-12-23 run cost $0.60. Not run, because of cost: embedders on the full MIRACL-th corpus and on all 150,000 health answers.
+Add `--all-langs` to run the English-only embedders on Thai too, and `--datasets th-forum th-health --levels` for the real Thai posts. The embeddings added on 2026-12-23 (English-only models on Thai, all six on the real posts) cost $0.60; a run from an empty cache costs more. Not run, because of cost: embedders on the full MIRACL-th corpus and on all 150,000 health answers.
 
 Each run takes a cost cap, `--cost-cap` ($5 by default). Embeddings are cached in `.bench_cache/`.
 

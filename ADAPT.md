@@ -348,5 +348,6 @@ Shortcuts that look equivalent and are not:
 | Word families and one-slip misspellings | `nrag/_variants.py` | English words no document has, and forms a stemmer leaves apart |
 | Thai words plus character bigrams | `retrieve._thai` | Thai has no spaces; dictionary words need pythainlp |
 | Title and answer-type boosts | `retrieve.Index._thai_ranking` | Thai questions, when documents have titles |
+| Less weight for character bigrams in long messages | `retrieve.Index._thai_ranking` | long Thai posts: 0.116 to 0.259 nDCG@10 on a web forum, with the other changes since 0.4.0 |
 
 As a whole it beats BM25 on plain words on all four test sets, and every embedder tested beats it on at least one: see the [table in the README](https://github.com/NineNatthanarong/NRAG#search-without-an-embedder). If the project's embedder already finds more than this on its own data, skip this section. To copy it in Python, take `nrag/retrieve.py`, `nrag/_snowball.py` and `nrag/_variants.py` as well. The endings in `_variants.py` come from WordNet 3.0: keep the notice at the top of the file.
