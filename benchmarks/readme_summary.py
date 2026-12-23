@@ -7,9 +7,9 @@ clean arm must carry the fingerprint of the cleaner in this checkout, so the sum
 code it ships with.
 
 ``vs_*`` blocks say who is helped and who is hurt, per query: the share of messages the arm changed,
-the queries that gained or lost a relevant document in the top 3, and those whose nDCG@10 fell by
-0.2 or more. A clean query is ``safe`` when the CI's lower end is above -0.002, a margin set before
-these numbers were computed. ``history`` resamples whole conversations; ``followups`` is every turn
+the queries that gained or lost a relevant document in the top 3, those whose nDCG@10 fell by 0.1 or
+more, those whose relevant document fell from rank 1 out of the top 10, and the 20 that lost most. A
+clean query is ``safe`` when the CI's lower end is above -0.002, a margin fixed before this run. ``history`` resamples whole conversations; ``followups`` is every turn
 after a conversation's first, which has no history to add.
 """
 
@@ -27,12 +27,12 @@ OUT = Path(__file__).resolve().parent / "results" / "readme_summary.json"
 DATASETS = ("scifact", "nfcorpus", "fiqa", "miracl-th", "th-forum", "th-health")
 LEVELS = ("light", "medium", "heavy")
 MARGIN = 0.002  # nDCG@10 a clean query may lose
-BIG = 0.2  # a large drop of one query's nDCG@10
+BIG = 0.1  # a large drop of one query's nDCG@10
 
 
 def load(runs: Path) -> tuple[dict, set]:
     """(dataset, model, arm, level) -> its row's scores, and the cleaner fingerprints seen.
-    Scores: {"ndcg@10": {qid: x}, "hit@3": {qid: x}, "changed": share of queries}."""
+    Scores: {"ndcg@10": {qid: x}, "hit@3" and "hit@1": the same, "changed": share of queries}."""
     perq = {}
     for f in runs.glob("p2-*.perq.jsonl"):
         for line in f.open(encoding="utf-8"):
@@ -54,13 +54,14 @@ def load(runs: Path) -> tuple[dict, set]:
 
 
 def harm(a: dict, b: dict, keep=lambda q: True) -> dict:
-    """Queries helped and hurt by arm ``a`` against ``b``, and the three that lost most."""
+    """Queries helped and hurt by arm ``a`` against ``b``, and the 20 that lost most."""
     qs = sorted(q for q in a["ndcg@10"] if keep(q))
     d = {q: a["ndcg@10"][q] - b["ndcg@10"][q] for q in qs}
     hit = [a["hit@3"][q] - b["hit@3"][q] for q in qs]
-    worst = sorted(qs, key=lambda q: (d[q], q))[:3]
+    worst = sorted(qs, key=lambda q: (d[q], q))[:20]
     return {"hit3_gained": sum(h > 0 for h in hit), "hit3_lost": sum(h < 0 for h in hit),
-            "big_drops": sum(x <= -BIG for x in d.values()), "n": len(qs),
+            "big_drops": sum(x <= -BIG for x in d.values()),
+            "first_to_none": sum(b["hit@1"][q] > 0 and a["ndcg@10"][q] == 0 for q in qs), "n": len(qs),
             "worst": {q: round(d[q], 3) for q in worst if d[q] < 0}}
 
 

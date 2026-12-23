@@ -496,13 +496,14 @@ def main() -> int:
     side = perq_path(results)
     side_ids = set(read_perq(side))
 
-    def emit(row: dict, noise_fp: dict, perq: dict[str, float], hit3: dict[str, float]) -> None:
-        row["pq"] = _sha([json.dumps([perq, hit3], sort_keys=True)])  # content id: repeats share a line
+    def emit(row: dict, noise_fp: dict, perq: dict[str, float],
+             hits: dict[str, dict[str, float]]) -> None:
+        row["pq"] = _sha([json.dumps([perq, hits], sort_keys=True)])  # content id: repeats share a line
         if row["pq"] not in side_ids:
             side_ids.add(row["pq"])
             side.parent.mkdir(parents=True, exist_ok=True)
             with side.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps({"pq": row["pq"], "ndcg@10": perq, "hit@3": hit3}) + "\n")
+                fh.write(json.dumps({"pq": row["pq"], "ndcg@10": perq, **hits}) + "\n")
         if row["arm"] in CLEAN_ARMS or row["arm"].startswith("e3_"):
             row["cleaner"] = fingerprint
         if row["level"]:  # noisy and to_query(noisy): which noise they measured (gates.build_cells)
@@ -610,7 +611,8 @@ def main() -> int:
                   "limited": job["limited"], "metrics": evaluate_run(qrels, run, METRICS),
                   "setup": setup, "date": today,
                   "changed": sum(t != r for t, r in zip(texts, src, strict=True)) / len(src),
-                  **extra}, job["noise_fp"], per_query(qrels, run), per_query(qrels, run, "hit@3"))
+                  **extra}, job["noise_fp"], per_query(qrels, run),
+                 {m: per_query(qrels, run, m) for m in ("hit@1", "hit@3")})
 
     # limited smoke runs never feed the report or the gates
     rows = [r for r in read_rows(results) if not r.get("limited")]
