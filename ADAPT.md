@@ -226,7 +226,7 @@ nDCG@10, BM25, on queries with heavy synthetic chat noise. "Clean" is the origin
 - **Clean queries** scored the same with and without the compact code on all four datasets.
 - **A new question** sent with unrelated history can still pass the gate. The library loses up to 0.013 that way; the compact code was not measured on it.
 - **At medium noise** the BM25 gain is smaller: +0.006 to +0.055.
-- **Limits:** the noise is generated. The library's rules, which this code condenses, were tuned while watching these numbers and on the TopiOCQA conversations, so read the results as in-sample. The compact code was run with BM25 and TF-IDF only.
+- **Limits:** the noise is generated. The library's rules, which this code condenses, were tuned while watching these numbers and on the TopiOCQA conversations, so read the results as in-sample. On conversations the history rule had not seen, the library's gain was much smaller ([step 2](#step-2-choose-the-rules)). The compact code was run with BM25 and TF-IDF only.
 - **Reproduce:** `benchmarks/compact.py` runs these exact code blocks.
 
 The library was also measured with six embedders: +6% to +25% nDCG@10 under heavy noise in English, depending on the embedder. See the [README](https://github.com/NineNatthanarong/NRAG#results).
@@ -272,7 +272,7 @@ Done when you can name the file and function, and list real or realistic message
 What was measured, as nDCG@10 (conditions and confidence intervals are in the [README](https://github.com/NineNatthanarong/NRAG#results)):
 
 - **Rules 1 to 3 together:** +6% to +37% under heavy chat noise, depending on the retriever (8 tested, mean of three English datasets). The noise is synthetic. At medium noise, +1% to +6%, and in 6 of 30 tests the confidence interval includes zero. On clean queries the mean moves by at most 0.0007. On long posts from two real Thai sites, cleaning moved it by −0.002 to +0.005. Keyword search and small embedders gain most; large LLM-based embedders gain least.
-- **Rule 5:** +59% to +119% on English questions that come after an earlier one (2,309 TopiOCQA turns). This is in-sample: the rule was developed on those conversations. 3% to 7% of these questions lost a relevant result from the top 3; the worst cases we read were changes of topic. An unrelated new question sent with history loses up to 0.013.
+- **Rule 5:** +59% to +119% on English questions that come after an earlier one (2,309 TopiOCQA turns). This is in-sample: the rule was developed on those conversations. On 339 follow-ups from conversations it had not seen (MTRAG, BM25), the library went from 0.218 to 0.235, +0.018 [−0.002, +0.039], so a gain is not shown there; adding the previous message when there is a pronoun gave 0.228. Measure this rule on the project's own conversations before keeping it. On TopiOCQA, 3% to 7% of these questions lost a relevant result from the top 3; the worst cases we read were changes of topic. An unrelated new question sent with history loses up to 0.013.
 - **Rule 4:** no retrieval measurement.
 
 Done when each rule is marked use or skip, with the reason taken from step 1.

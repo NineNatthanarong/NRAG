@@ -43,6 +43,8 @@ All notable changes to NRAG are documented here. The format follows
 - Results in the README and on the site were measured again. The cleaning scores did not move. The
   gain from `history` is now reported on the 2,309 turns that have an earlier question
   (+59% to +119%) as well as on all 2,514 (+44% to +77%), with intervals over whole conversations.
+  On conversations the rule was not developed on (MTRAG, BM25) the gain is +0.018 and its interval
+  includes zero.
 
 ## [0.4.0] — 2026-12-17
 

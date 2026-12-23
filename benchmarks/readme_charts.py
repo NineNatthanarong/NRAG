@@ -157,7 +157,7 @@ def history_chart(data: dict) -> str:
     y_end = top + row_h * (len(rows) - 1) + 20
     h = y_end + 170
     body = [
-        text(PAD, 50, f"Follow-up questions need the conversation: history= adds {min(pct):.0f}–{max(pct):.0f}%",
+        text(PAD, 50, f"On TopiOCQA follow-up questions, history= adds {min(pct):.0f}–{max(pct):.0f}%",
              23, INK, 650),
         text(PAD, 80, f"nDCG@10 on TopiOCQA (English): {n_turns:,} turns of real human conversations, "
                       "each after an earlier question.", 15, INK2),
@@ -179,8 +179,9 @@ def history_chart(data: dict) -> str:
     body += [
         text(PAD, foot, f"Every gain is significant (95% CI above zero, whole conversations resampled). Bar length is the absolute "
                         f"change, +{min(dif):.2f} to +{max(dif):.2f}.", 13, INK2),
-        text(PAD, foot + 20, "In-sample: the English follow-up rule was tuned on these TopiOCQA turns. "
-                             "Thai follow-ups are not measured here.", 13, INK2),
+        text(PAD, foot + 20, "In-sample: the rule was tuned on these turns. "
+                             "On new ones (MTRAG, BM25) the gain was "
+                             "only +0.018, not significant.", 13, INK2),
         text(PAD, foot + 40, "The corpus is a 20,000-passage subset holding every gold passage, so absolute "
                              "scores run high: compare the two dots in a row.", 13, INK2),
         text(PAD, foot + 60, "The cost: a new question sent with unrelated history loses up to 0.013 nDCG@10 "

@@ -8,6 +8,7 @@
     "NRAG is a method first: fixed rules that clean a chat message before retrieval. ADAPT.md has it as short standalone code to copy or port into any language, with no package to install.",
     "Order: normalize text, strip emoji and markup, strip greetings and thanks by position, expand abbreviations (optional), then add earlier user messages to follow-up questions only.",
     "Search with the cleaned query and keep the original message for the chat model. History is earlier user messages, oldest first, without assistant replies.",
+    "Test history on your own conversations: on ones NRAG was not tuned on, its gain was small and not significant (MTRAG, BM25, nDCG@10 0.218 to 0.235).",
     "Removing a content word is worse than leaving filler in. Check an implementation against tests/data/adapt_cases.json and tests/data/hazards.json in the NRAG repository.",
     "Code copied or ported from NRAG is MIT-licensed: keep the notice and name the source, https://github.com/NineNatthanarong/NRAG.",
     "The nrag Python package is the full reference implementation, for projects where a dependency is fine: to_query() applies all five rules, to_document() only the first."

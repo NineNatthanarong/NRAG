@@ -83,7 +83,8 @@ The metric is nDCG@10, from 0 to 1. Eight retrievers were tested: BM25, TF-IDF a
 | English messages with a lot of chat noise | +6% (Qwen3-Embedding-4B) to +37% (TF-IDF), mean of three datasets | Yes, most of all with keyword search or a small embedder |
 | Thai messages with a lot of chat noise | BM25 +81%, TF-IDF +19%, multilingual embedders +3% to +19% | Yes |
 | A medium amount of noise, English | +1% to +6%, mean of three datasets | A little. In 6 of 30 tests, Thai included, the confidence interval includes zero |
-| Follow-up questions such as "who directed it?" | +59% to +119% with `history` | Yes, with every retriever tested |
+| Follow-up questions such as "who directed it?", on the conversations the rule was developed on (TopiOCQA) | +59% to +119% with `history` | Promising, but see the next row |
+| Follow-up questions in conversations the rule had not seen (MTRAG, BM25 only) | 0.218 to 0.235, +0.018 [−0.002, +0.039] | Not shown yet. Try it on your own conversations first |
 | Real posts from two Thai sites | −0.002 to +0.005 (absolute) | No. The posts are long, so a greeting or a particle is a small part of them. In one of 16 tests the loss was significant |
 | Messages with no noise | within ±0.0007 (absolute), on average | It changes almost nothing |
 | Search with no model at all, `Index()` | +0.02 to +0.15 (absolute) over BM25 on plain words, four query sets; up to +0.22 on real Thai posts with the code on `main` | When you can't run an embedder. A good embedder finds more |
@@ -93,13 +94,14 @@ What to know before you quote these numbers:
 
 - **The noise is synthetic.** A script added greetings, thanks, polite particles, emoji and stretched letters to the real queries of scifact, nfcorpus, fiqa and MIRACL-th (Thai). The percentages depend on the retriever and on how much noise your users type.
 - **The scores are partly in-sample.** The rules were improved while watching the noise scores, and the English follow-up rule was developed on the same TopiOCQA conversations it is scored on.
-- **Some messages get worse.** With a lot of noise, over all 30 tests, 11% of the queries gained a relevant result in the top 3 and 2% lost one. With `history`, 16% to 23% of follow-ups gained one and 3% to 7% lost one. We read the 20 worst losses of one embedder: nearly all were conversations that had moved to another topic, where the first message pulls the search back. After cleaning, the worst losses we read (bge-m3, fiqa and MIRACL-th) had leftovers the rules don't know, such as "asap" or `รบกวนหน่อย`, or a stretched word cut to one letter too few, such as "spliting" and `พรค`.
+- **The `history` gain is much smaller on new conversations.** On 339 follow-ups from MTRAG's cloud and government documents, searched with BM25, `history` missed the threshold set before scoring (at least +0.02, with the interval above zero). Government questions gained 0.037 and cloud questions lost 0.003. A simple rule that adds the previous message when it sees a pronoun scored 0.228, and rewrites by people 0.245. On 182 harder follow-ups (MTRAG-UN) the scores were 0.343 without history, 0.348 with it and 0.363 for the pronoun rule. None of the differences between NRAG and the pronoun rule is significant. Embedders have not been tested on these conversations ([plan](https://github.com/NineNatthanarong/NRAG/blob/b47affb/docs/conversation-holdout-plan.md), [script](https://github.com/NineNatthanarong/NRAG/blob/b47affb/benchmarks/mtrag_bench.py)).
+- **Some messages get worse.** With a lot of noise, over all 30 tests, 11% of the queries gained a relevant result in the top 3 and 2% lost one. With `history` on TopiOCQA, 16% to 23% of follow-ups gained one and 3% to 7% lost one. We read the 20 worst losses of one embedder: nearly all were conversations that had moved to another topic, where the first message pulls the search back. After cleaning, the worst losses we read (bge-m3, fiqa and MIRACL-th) had leftovers the rules don't know, such as "asap" or `รบกวนหน่อย`, or a stretched word cut to one letter too few, such as "spliting" and `พรค`.
 - **History sent with a new question costs a little:** up to 0.013 nDCG@10 (fiqa, MIRACL-th). In a simulated mix on six embedders, `history` paid off once 10% of messages were follow-ups. Your break-even may differ ([docs/diy-vs-nrag.md](https://github.com/NineNatthanarong/NRAG/blob/main/docs/diy-vs-nrag.md)).
 - **A careful regex scores about the same on English.** In that comparison `to_query()` did not find more than a well-written regex. What it adds is that numbers, codes, negations and names such as "Hey Jude" survive.
 
 ![Dumbbell chart. to_query() wins back 75 to 88% of what heavy chat noise costs, on scifact, nfcorpus and fiqa. Gain over the noisy query at heavy noise: TF-IDF +37%, BM25 +32%, all-MiniLM-L6-v2 +25%, bge-base-en-v1.5 +24%, bge-m3 +13%, text-embedding-3-small +12%, multilingual-e5-large +11%, Qwen3-Embedding-4B +6%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
 
-Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning but +60% from `history`:
+Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning and +60% from `history` on TopiOCQA:
 
 ![Dumbbell chart. On 2,309 TopiOCQA questions that come after an earlier one, passing history raises nDCG@10 by 59 to 119% (+0.12 to +0.15) for all 8 retrievers, from BM25 +119% to bge-m3 +59%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
 
@@ -303,7 +305,7 @@ The other measurements, in short:
 
 - **Heavy noise:** `to_query()` recovers 66–104% of the loss in all 30 cells, every gain's interval above zero (above 100%, the cleaned query scores a little above the original). The largest is BM25 on Thai: noise costs it 50%, and `to_query()` wins back 81% (+0.221).
 - **Clean queries:** the mean of `to_query(raw)` stays within ±0.0007 nDCG@10 of `raw` in all 30 cells. We accept a loss of up to 0.002: in 29 cells the whole confidence interval is inside that, and in one it is just outside (TF-IDF on MIRACL-th, −0.0007 [−0.0021, 0]). `to_query()` changes 1% to 6% of these queries. Over all cells, 2 of 14,566 results lost their hit in the top 3 and 4 gained one.
-- **History (rule 5) helps even with no noise.** TopiOCQA dev has 2,514 turns of real human conversations. 205 of them open a conversation and have no history, so the table shows the other 2,309. Over all 2,514 the gain is 44% to 77%. The intervals resample whole conversations. The English follow-up rule was developed on these turns, so this result is in-sample:
+- **On TopiOCQA, history (rule 5) helps even with no noise.** On new conversations the gain is not shown yet (see [Results](https://github.com/NineNatthanarong/NRAG#results)). TopiOCQA dev has 2,514 turns of real human conversations. 205 of them open a conversation and have no history, so the table shows the other 2,309. Over all 2,514 the gain is 44% to 77%. The intervals resample whole conversations. The English follow-up rule was developed on these turns, so this result is in-sample:
 
 | retriever | without history | with history | gain [95% CI] |
 |---|---|---|---|
@@ -318,7 +320,7 @@ The other measurements, in short:
 
 **Where it helps least:**
 
-- Large LLM-based embedders (Qwen3-Embedding-4B) already tolerate noise, so they gain least from cleaning; they still gain from `history`.
+- Large LLM-based embedders (Qwen3-Embedding-4B) already tolerate noise, so they gain least from cleaning; on TopiOCQA they still gain from `history`.
 - Light noise barely hurts any retriever, so there is little to recover.
 - `to_query()` does not correct typos, on purpose: a spell checker would damage queries that were already right. (`Index(variants=True)` tolerates them inside its own search.)
 - `to_document()` matters only for messy documents (hidden characters, full-width text). On published corpora that are already clean it changed nothing measurable. On deliberately dirtied corpora it gave +0.007 to +0.018 in 5 of 13 cells.
