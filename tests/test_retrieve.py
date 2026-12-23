@@ -317,6 +317,175 @@ def test_explicit_k1_applies_to_thai_too(monkeypatch):
     assert [s for _, s in ix.search("สร้าง")] == [acc[0], acc[1]]
 
 
+# Long Thai messages, title forms, topic credit and synonyms (measured in thai-roots, 2026-12).
+
+LONG = "หนึ่ง สอง สาม สี่ ห้า หก เจ็ด แปด เก้า สิบ ร้อย พัน หมื่น แสน ล้าน"  # 15 words
+
+
+def test_long_message_trusts_words_over_character_pairs(seg):
+    docs = ["ล้าน บาท", "ล้อล้านล้น ม้าน"]  # the word itself, or only its character pairs
+    ix = Index()
+    ix.add(docs, ["word", "pairs"])
+    acc, _ = ix._words.bm25(ix._words.query(LONG), R.TH_K1, R.B)
+    hits = dict(ix.search(LONG))
+    assert hits["pairs"] / hits["word"] < 0.8 * acc[1] / acc[0]  # less than plain BM25 gives
+
+
+def test_short_message_scores_are_plain_bm25(seg):
+    ix = Index()
+    ix.add(["ล้าน บาท", "หนึ่ง สอง"], ["a", "b"])
+    query = "หนึ่ง สอง สาม สี่ ห้า หก เจ็ด แปด เก้า สิบ ล้าน".rsplit(" ", 1)[0]  # LONG_N words
+    acc, _ = ix._words.bm25(ix._words.query(query), R.TH_K1, R.B)
+    assert dict(ix.search(query))["b"] == pytest.approx(acc[1])
+
+
+def test_a_two_letter_word_is_not_mixed_up_with_the_same_character_pair(seg):
+    ix = Index()
+    ix.add(["มา ไกล", "มาลี ไกล"], ["word", "pair"])  # มา the word; มา inside another one
+    hits = dict(ix.search("มา"))
+    assert hits["word"] > 1.5 * hits["pair"]
+    ix = Index(synonyms={"เดินทาง": {"มา": 1.0}})
+    ix.add(["มา ไกล", "มาลี ไกล"], ["word", "pair"])
+    assert [i for i, _ in ix.search("เดินทาง")] == ["word"]
+
+
+def test_character_pairs_are_dropped_from_a_very_long_message(seg):
+    ix = Index()
+    ix.add(["ล้าน บาท", "ล้อล้านล้น"], ["word", "pairs"])
+    assert [i for i, _ in ix.search(LONG)] == ["word", "pairs"]
+    assert [i for i, _ in ix.search(" ".join([LONG] * 4))] == ["word"]  # 60 words
+
+
+@pytest.mark.parametrize(
+    ("query", "good", "bad"),
+    [
+        ("วัด มี พระ กี่ รูป", "วัด มี พระ 12 รูป", "วัด มี พระ 12 แห่ง"),  # its classifier
+        ("วัด มี พระ กี่ รูป", "วัด มี พระ สอง ล้าน รูป", "วัด มี พระ สอง ล้าน แห่ง"),
+        ("เขา สูง เท่าไร", "เขา สูง 12 เมตร", "เขา สูง 12 แห่ง"),  # the unit of a height
+        ("เขา อยู่ ที่ไหน", "เขา อยู่ จังหวัด", "เขา อยู่ นานมาก"),  # a kind of place
+    ],
+)
+def test_number_of_the_kind_asked_ranks_first(seg, monkeypatch, query, good, bad):
+    ix = Index()
+    ix.add([bad, good], ["bad", "good"], titles=["ก", "ข"])
+    hits = dict(ix.search(query))
+    for name in ("COUNT_W", "PLACE_W"):
+        monkeypatch.setattr(R, name, 0.0)
+    plain = dict(ix.search(query))
+    assert hits["good"] > plain["good"]
+    assert hits["bad"] == plain["bad"]
+
+
+def test_repeats_in_a_long_message_saturate(seg):
+    ix = Index()
+    ix.add(["ล้าน", "แสน"], ["million", "hundred-thousand"])
+    base, more = f"{LONG} ล้าน", f"{LONG}{' ล้าน' * 30}"
+    s, m = dict(ix.search(base)), dict(ix.search(more))
+    assert m["million"] / m["hundred-thousand"] < R.QTF_K + 1
+    assert m["million"] > s["million"] * 0.9
+
+
+def test_long_message_without_pythainlp_still_matches_pairs(monkeypatch):
+    monkeypatch.setattr(R, "_thai_segmenter", lambda: None)
+    ix = Index()
+    ix.add(["ล้าน บาท"], ["a"])
+    acc, _ = ix._words.bm25(ix._words.query(LONG), R.TH_K1, R.B)
+    assert ix.search(LONG) == [("a", pytest.approx(acc[0]))]  # no words to trust instead
+
+
+def test_long_queries_do_not_grow_the_norm_cache(seg):
+    ix = Index()
+    ix.add(["ล้าน บาท"], ["a"])
+    for n in range(40):
+        ix.search(LONG + " ล้าน" * n)
+    assert len(ix._words._norm) <= R.NORM_CACHE
+
+
+def test_repeating_the_topic_does_not_outrank_the_passage_that_answers(seg):
+    ix = Index()
+    ix.add(
+        ["ญี่ปุ่น ญี่ปุ่น ญี่ปุ่น ญี่ปุ่น", "เมืองหลวง โตเกียว คือ นคร", "ญี่ปุ่น เมือง"],
+        ["repeats", "answers", "other"],
+        titles=["ญี่ปุ่น", "ญี่ปุ่น", "ชา"],
+    )
+    q = "ญี่ปุ่น เมืองหลวง"
+    even = dict(ix.search(q))
+    try:
+        w, R.TOPIC_W = R.TOPIC_W, 0.0
+        raw = dict(ix.search(q))
+    finally:
+        R.TOPIC_W = w
+    assert even["answers"] > raw["answers"]  # credited with most of what the best passage got
+    assert even["repeats"] == pytest.approx(raw["repeats"])
+    assert even["other"] == pytest.approx(raw["other"])  # another article: left alone
+
+
+@pytest.mark.parametrize(
+    ("title", "query"),
+    [
+        ("ประเทศญี่ปุ่น", "ญี่ปุ่น อยู่"),  # the title has a class noun the query leaves out
+        ("ญี่ปุ่น", "ประเทศญี่ปุ่น อยู่"),  # ... and the other way round
+        ("สตีฟ จ๊อบส์", "สตีฟจ็อบส์ อยู่"),  # another spelling of the same sound
+    ],
+)
+def test_title_named_in_another_form_is_found(seg, title, query):
+    ix = Index()
+    ix.add(["อยู่ ไกล", "อยู่ ไกล"], ["plain", "named"], titles=["ชา", title])
+    hits, plain = dict(ix.search(query)), dict(ix.search(query))
+    assert ix._link(R._tokens(query)) == [title]
+    try:
+        w, R.LINK_W = R.LINK_W, 0.0
+        plain = dict(ix.search(query))
+    finally:
+        R.LINK_W = w
+    assert hits["named"] > plain["named"]
+    assert hits["plain"] == pytest.approx(plain["plain"])
+
+
+def test_exact_title_wins_over_other_forms(seg):
+    ix = Index()
+    ix.add(["ก", "ข"], [1, 2], titles=["ญี่ปุ่น", "ประเทศญี่ปุ่น"])
+    assert ix._link(R._tokens("ญี่ปุ่น อยู่")) == []
+
+
+def test_synonyms_find_a_document_that_uses_the_other_word(seg):
+    docs = ["แพทย์ ตรวจ", "ครู สอน"]
+    ix = Index(synonyms={"หมอ": {"แพทย์": 0.5}})
+    ix.add(docs, ["doctor", "teacher"])
+    assert [i for i, _ in ix.search("หมอ")] == ["doctor"]
+    bare = Index()
+    bare.add(docs, ["doctor", "teacher"])
+    assert bare.search("หมอ") == []
+
+
+def test_synonyms_count_as_one_term_not_two(seg):
+    ix = Index(synonyms={"หมอ": {"แพทย์": 1.0}})
+    ix.add(["หมอ แพทย์", "หมอ หมอ", "ครู สอน"], ["both", "twice", "none"])
+    group = ix._words
+    i, j = group.vocab["หมอ"], group.vocab["แพทย์"]
+    acc, hit = group.bm25({i: 1.0}, R.TH_K1, R.B, also={i: {j: 1.0}})
+    same, _ = group.bm25({i: 1.0}, R.TH_K1, R.B)
+    assert hit == {0, 1}
+    norm = R.TH_K1 * (1 - R.B + R.B * group.dl[0] / (sum(group.dl) / 3))
+    assert acc[0] == pytest.approx(group.idf()[i] * (R.TH_K1 + 1) * 2 / (2 + norm))
+    assert acc[1] == pytest.approx(same[1])
+
+
+def test_synonyms_are_left_out_of_very_long_messages(seg):
+    table = {"หมอ": {"แพทย์": 1.0}}
+    ix, bare = Index(synonyms=table), Index()
+    for x in (ix, bare):
+        x.add(["แพทย์ ตรวจ", "ล้าน หมอ"], ["a", "b"])
+    query = f"{LONG} {LONG} {LONG} หมอ"  # more than SYN_MAX words
+    assert ix.search(query) == bare.search(query)
+
+
+@pytest.mark.parametrize("weight", [0, -0.5, 1.5, float("nan")])
+def test_bad_synonym_weights_are_refused(weight):
+    with pytest.raises(ValueError):
+        Index(synonyms={"หมอ": {"แพทย์": weight}})
+
+
 @pytest.mark.parametrize("fusion", [True, False])
 def test_session_repeats_a_follow_up_and_adds_the_last_best_title(monkeypatch, fusion):
     ix = Index(fusion=fusion)
@@ -379,3 +548,32 @@ def test_session_carries_no_title_after_a_search_with_no_hits(between, k):
     said = [first, between]
     assert to_query(follow, history=said) != to_query(follow)  # the history rule fires
     assert chat.search(follow) == ix.search(follow, history=said)  # but no title is added
+
+
+def test_variants_match_words_that_stemming_leaves_apart():
+    docs = ["She wrote the book in Rome.", "The destruction of the city.", "Obtainable goods."]
+    for fusion in (False, True):
+        off, on = Index(fusion=fusion), Index(fusion=fusion, variants=True)
+        off.add(docs, [0, 1, 2])
+        on.add(docs, [0, 1, 2])
+        assert off.search("write") == []
+        assert [on.search(q, k=1)[0][0] for q in ("write", "destroy", "obtain")] == [0, 1, 2]
+
+
+def test_variants_rank_the_exact_word_first_and_leave_thai_alone():
+    docs = ["They destroy the wall.", "The destruction of the wall.", "กรุงเทพ destruction"]
+    on, off = Index(variants=True), Index()
+    for index in (on, off):
+        index.add(docs, [0, 1, 2])
+    assert [d for d, _ in on.search("destroy the wall", k=2)] == [0, 1]
+    assert on.search("กรุงเทพ destroy") == off.search("กรุงเทพ destroy")
+
+
+def test_variants_rescue_a_misspelt_word_only_when_no_document_has_it():
+    docs = ["Vitamin deficiency in adults.", "The causal link.", "A casual shirt."]
+    on = Index(fusion=False, variants=True)
+    on.add(docs, [0, 1, 2])
+    assert Index(fusion=False).search("deficency") == []
+    assert [d for d, _ in on.search("deficency")] == [0]
+    assert [d for d, _ in on.search("causal")] == [1]  # a word of the documents is left alone
+    assert on.search("shrt") == []  # too short to guess
