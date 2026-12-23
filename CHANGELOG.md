@@ -27,6 +27,12 @@ All notable changes to NRAG are documented here. The format follows
 - Benchmarks: two sets of real Thai posts (`th-forum`, `th-health`), English-only embedders on
   Thai, a one-typo arm, a comparison with 0.4.0, counts of queries that got worse, and peak memory.
 
+### Fixed
+
+- The code to copy in `ADAPT.md` and on the site: a message with an apostrophe ("what's") or the
+  word เขียน kept its greeting and thanks, and common words such as "cofffffee" and "accccount"
+  lost a letter of their double. The package was not affected.
+
 ### Changed
 
 - Package description, keywords, classifiers and links say what NRAG does more plainly.

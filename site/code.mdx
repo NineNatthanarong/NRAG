@@ -17,7 +17,18 @@ Removes invisible characters and shortens stretched letters. It only touches who
 import re
 import unicodedata
 
-DOUBLED = set("good cool too soon need see seen free book week feel food look room school been keep".split())
+# Common words with a real double letter: extend it for your domain. Any other stretch goes to one letter.
+DOUBLED = set(
+    """
+    account address agree all apple application apply appointment approve arrive attach battery been bill book bottom
+    business button call cannot cell class coffee collect comment connect cool correct different difficult door
+    dress effect egg employee error express fee feed feel feet fill follow food football free full good happen happy
+    hello immediate issue keep kill less letter look meet meeting message miss need offer office pass password pizza
+    pool possible pretty process professional really recommend room school see seen sell session shell shipping
+    shopping small soon sorry speed staff still street stress success suggest summer supplier supply support sweet
+    tell tomorrow too tool traffic tree unless wall week well will wood worry wrapper yellow
+    """.split()
+)
 
 
 def shorten(match):
@@ -26,7 +37,7 @@ def shorten(match):
     if re.fullmatch(r"(?i)(.)\1*|x+[ls]|[ivxlcdm]+", word):
         return word
     one, two = (re.sub(r"([aeiouy])\1{2,}|([a-z])\2{3,}", keep, word, flags=re.I) for keep in (r"\1\2", r"\1\1\2\2"))
-    return two if two.lower() in DOUBLED else one
+    return two if {two.lower(), two.lower().removesuffix("s")} & DOUBLED else one
 
 
 def normalize(text):
@@ -43,6 +54,7 @@ def normalize(text):
 
 
 assert normalize("pleeease help, it is goooood") == "please help, it is good"
+assert normalize("cofffffee for my accccount") == "coffee for my account"
 assert normalize("ราคาเท่าไหร่ มากกกก") == "ราคาเท่าไหร่ มาก"
 assert normalize("$4,000 for size xxxl, color #ffffff") == "$4,000 for size xxxl, color #ffffff"
 ```
@@ -96,8 +108,8 @@ TH_OPENING = re.compile(
 TH_CLOSING = re.compile(f"\\s(?:ขอบคุณ)(?:มาก|ล่วงหน้า)?(?:นะ)?{TH_POLITE}[\\s.!]*$")
 # End of a clause, attached to a Thai word: never the start of a longer word such as คะแนน.
 TH_PARTICLE = re.compile(f"(?<=[\u0e01-\u0e4e])(?<![\u0e40-\u0e44])(?<!รา)(?<!โย){TH_POLITE}(?=[\\s,.!?]|$)")
-# Guard: a question about the words themselves keeps them.
-ABOUT_WORDS = re.compile(r"(?i)translat|how (?:do|would|to) .{0,8}(?:say|write|spell)|พูดว่า|แปลว่า|เรียกว่า|เขียน|สะกด|[\"'`“‘]")
+# Guard: a question about the words themselves keeps them. A quote counts, the apostrophe in "what's" does not.
+ABOUT_WORDS = re.compile(r"(?i)translat|how (?:do|would|to) .{0,8}(?:say|write|spell)|พูดว่า|แปลว่า|เรียกว่า|เขียนแบบไหน|เขียนยังไง|สะกด|[\"`“‘]|(?<![a-z0-9])'")
 
 
 def strip_filler(text):
@@ -109,6 +121,8 @@ def strip_filler(text):
 
 
 assert strip_filler("Hello! How do I reset my password? Thanks in advance") == "How do I reset my password?"
+assert strip_filler("Hi! What's my balance? Thanks in advance") == "What's my balance?"
+assert strip_filler("สวัสดีค่ะ เขียนใบเคลมยังไงคะ ขอบคุณค่ะ") == "เขียนใบเคลมยังไง"
 assert strip_filler("สวัสดีค่ะ อยากทราบว่าค่าส่งเท่าไหร่คะ ขอบคุณค่ะ") == "ค่าส่งเท่าไหร่"
 for content in ("Hey Jude chords", "hello world in rust", "คะแนนสอบออกวันไหน", "how do you say thank you in Thai", "thanks!"):
     assert strip_filler(content) == content
