@@ -150,6 +150,8 @@ def answer(message):
 
 Non-`str` input raises `TypeError`. The functions are pure: no I/O, no global state, thread-safe.
 
+Examples for Qdrant, LangChain, LlamaIndex and FastAPI, how to test NRAG on your own data, and what it can't do are in the [how-to page](https://github.com/NineNatthanarong/NRAG/blob/main/site/how-to.mdx).
+
 ## Search without an embedder
 
 `nrag.retrieve.Index` keeps your chunks in memory and ranks them by BM25, with the message cleaned by `to_query()` and the chunks by `to_document()`. No model, standard library only. For Thai, `pip install "nrag[thai]"` adds pythainlp's word segmenter.
