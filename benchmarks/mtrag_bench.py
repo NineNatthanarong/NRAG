@@ -130,8 +130,13 @@ def main() -> int:
                     queries[q][arm] = texts_of[q]
             rel = {q: t["rel"] for q, t in turns.items()}
             for kind, search in searchers.items():
+                seen: dict[str, dict] = {}  # most arms leave most messages alike: search once
                 for arm in next(iter(queries.values())):
-                    run = {q: search(queries[q][arm]) for q in turns}
+                    if kind == "index" and arm in ("raw", "first_prev", "all"):
+                        continue  # raw equals none there; the ungated arms are BM25 only
+                    for text in {queries[q][arm] for q in turns} - seen.keys():
+                        seen[text] = search(text)
+                    run = {q: seen[queries[q][arm]] for q in turns}
                     key = f"{name}|{domain}|{kind}|{arm}"
                     result[key] = {m: per_query(rel, run, m) for m in METRICS}
                     result[key]["top5"] = {q: list(r)[:5] for q, r in run.items()}
