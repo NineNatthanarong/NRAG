@@ -1,0 +1,65 @@
+---
+title: Use the Python library
+sidebarTitle: Quickstart
+description: "Install NRAG and clean a chat message before you embed or search it."
+---
+
+The library packages [the five rules](/rules) as one function. To use them without a dependency, [adopt the method](/adapt) instead.
+
+<Steps>
+  <Step title="Install">
+    ```bash
+    pip install nrag
+    ```
+
+    Python 3.10 or later. No dependencies.
+  </Step>
+  <Step title="Clean the message before you search">
+    ```python
+    from nrag import to_query
+
+    q = to_query(user_message, history=earlier_user_messages)   # str -> str
+    hits = vector_db.search(embed(q))                           # your existing code
+    ```
+
+    `history` is optional: the user's earlier messages, oldest first, without assistant replies.
+  </Step>
+  <Step title="Keep the original message">
+    Send the user's own words, not the cleaned text, to the chat model, the interface and the logs.
+  </Step>
+</Steps>
+
+If your embedder needs a prefix such as `"query: "`, add it after cleaning.
+
+## Expand your own abbreviations
+
+Build a `Cleaner` once and reuse it:
+
+```python
+from nrag import Cleaner
+
+cleaner = Cleaner(glossary={"ROI": "return on investment"})
+cleaner("hi, how do I compute ROI? thanks!")
+# 'how do I compute ROI (return on investment)?'
+```
+
+## Clean documents too, if they are messy
+
+Your existing vectors stay valid, so this step is optional. `to_document()` fixes hidden characters and full-width text. Greetings and thanks stay, because in a document they can be content.
+
+```python
+from nrag import to_document
+
+chunks = [to_document(chunk) for chunk in chunks]   # after chunking: it collapses newlines
+```
+
+## Next
+
+<Columns cols={2}>
+  <Card title="What each rule changes" icon="list-checks" href="/rules">
+    And what it leaves alone on purpose.
+  </Card>
+  <Card title="Search without an embedder" icon="search" href="/search">
+    BM25 over your chunks, with the same cleaning.
+  </Card>
+</Columns>

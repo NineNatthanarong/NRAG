@@ -1,0 +1,121 @@
+---
+title: API reference
+sidebarTitle: API
+description: "to_query(), Cleaner, to_document(), and Index and Session in nrag.retrieve. Signatures, parameters, return values and errors for NRAG 0.4.0."
+---
+
+This page describes NRAG 0.4.0. To use the same rules without the package, [adopt the method](/adapt).
+
+| Function | What it applies | Use it on |
+|---|---|---|
+| `to_query()` | **All five rules**: normalize, strip markup, strip filler, glossary, history | The user's message, before search |
+| `Cleaner` | The same five rules, with a glossary built once | Many messages with one glossary |
+| `to_document()` | **Rule 1 only**: normalize | Document chunks, before you embed them |
+
+These functions are pure: no I/O, no global state, thread-safe.
+
+## to_query
+
+```python
+to_query(text, *, history=None, glossary=None) -> str
+```
+
+Cleans one user message for search and returns the cleaned string. It always applies normalize, strip markup and strip filler. It applies the glossary when you pass `glossary`, and history when you pass `history` and the message looks like a follow-up. See [the five rules](/rules).
+
+| Parameter | Type | Meaning |
+|---|---|---|
+| `text` | `str` | The user's message |
+| `history` | sequence of `str` | The user's earlier messages, oldest first, without assistant replies |
+| `glossary` | mapping of `str` to `str` | Abbreviation to full form |
+
+```python
+from nrag import to_query
+
+to_query("Hello! How do I reset my password? Thanks in advance 🙏")
+# 'How do I reset my password?'
+```
+
+**Raises** `TypeError` if `text` or a history item it reads is not a `str`, if `history` is a single string, or if `glossary` is not a mapping.
+
+## Cleaner
+
+```python
+Cleaner(glossary=None)
+cleaner(text, history=None) -> str
+```
+
+A reusable `to_query()`. Build one per glossary and call it for each message.
+
+```python
+from nrag import Cleaner
+
+cleaner = Cleaner(glossary={"ROI": "return on investment"})
+cleaner("hi, how do I compute ROI? thanks!")
+# 'how do I compute ROI (return on investment)?'
+```
+
+## to_document
+
+```python
+to_document(text) -> str
+```
+
+Normalizes a document chunk. Call it after chunking, because it collapses newlines. Greetings, thanks, emoji and markup stay. Raises `TypeError` if `text` is not a `str`.
+
+```python
+from nrag import to_document
+
+to_document("hi there,\nthanks! 🙏")
+# 'hi there, thanks! 🙏'
+```
+
+## Index
+
+```python
+from nrag.retrieve import Index
+
+Index(k1=None, b=0.75, fusion=True)
+```
+
+An in-memory BM25 index. `len(index)` is the number of documents.
+
+| Parameter | Meaning |
+|---|---|
+| `k1` | BM25 term saturation. The default is 0.9, or 0.6 for a query with Thai |
+| `b` | BM25 length normalization, from 0 to 1 |
+| `fusion` | `False` ranks English queries by one BM25 run: faster, a little less accurate |
+
+### Index.add
+
+```python
+index.add(docs, ids, titles=None, lead=None) -> None
+```
+
+| Parameter | Meaning |
+|---|---|
+| `docs` | The chunks, as `str` |
+| `ids` | One hashable id for each chunk, returned by `search()` |
+| `titles` | Optional title for each chunk, searched with the text |
+| `lead` | Optional flag for the first passage of each article, used by `lead_prior` |
+
+You can call `add()` again after searching. It raises `ValueError` when the lists differ in length, and `TypeError` when a chunk or title is not a `str`.
+
+### Index.search
+
+```python
+index.search(query, k=10, history=None, lead_prior=0.0) -> list[tuple[id, score]]
+```
+
+Returns the `k` best documents, best first. It cleans `query` with `to_query()`, so pass the raw message. `lead_prior` applies to Thai queries only and is off by default.
+
+## Session
+
+```python
+from nrag.retrieve import Session
+
+chat = Session(index)
+chat.search(message, k=10) -> list[tuple[id, score]]
+chat.reset() -> None
+```
+
+One conversation over an `Index`. It keeps the user's earlier messages and passes them as `history`. `reset()` starts a new conversation.

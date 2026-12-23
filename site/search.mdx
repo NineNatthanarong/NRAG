@@ -1,0 +1,66 @@
+---
+title: Search without an embedder
+sidebarTitle: Search without an embedder
+description: "nrag.retrieve ranks your chunks by BM25 with the same cleaning. No model, standard library only, English and Thai."
+---
+
+`nrag.retrieve` keeps your chunks in memory and ranks them by BM25. The message is cleaned by `to_query()` and the chunks by `to_document()`. It is pure Python, so it suits thousands to tens of thousands of chunks.
+
+You can also add its parts to a keyword search you already have. [ADAPT.md lists each search method](https://github.com/NineNatthanarong/NRAG/blob/main/ADAPT.md#search-methods) and where its code is.
+
+```python
+from nrag.retrieve import Index
+
+index = Index()
+index.add(
+    [
+        "Reset your password from the account page.",
+        "Shipping to Japan takes five days.",
+    ],
+    ids=["password", "shipping"],
+)
+
+hits = index.search("hi! how do I reset my password??", k=1)
+hits[0][0]   # 'password'
+```
+
+`search()` returns `(id, score)` pairs, best first. The score is comparable only within one search.
+
+For Thai, install the word segmenter as well. Without it, Thai is searched by character bigrams and is less accurate.
+
+```bash
+pip install "nrag[thai]"
+```
+
+## Keep a conversation
+
+A `Session` remembers the user's earlier messages, so you don't pass `history` yourself:
+
+```python
+from nrag.retrieve import Session
+
+chat = Session(index)
+chat.search("Do you ship to Japan?")
+chat.search("and how long does it take?")
+chat.reset()   # start a new conversation
+```
+
+If you gave the index `titles`, a follow-up also carries the title of the previous answer's best document.
+
+## Choose accuracy or speed
+
+| | `Index()` | `Index(fusion=False)` |
+|---|---|---|
+| English ranking | Three BM25 runs, fused | One BM25 run over stemmed words |
+| English search time | Baseline | About 10 to 25 times faster |
+| Memory | Baseline | A third to half |
+| nDCG@10 cost | None | 0.006 to 0.018 lower on original queries, 0.011 to 0.041 lower under heavy noise |
+
+Thai queries are ranked the same way in both.
+
+## Know the limits
+
+- Any Thai character in the cleaned query sends it down the Thai path. A mixed query such as `ราคา iphnoe` loses the typo tolerance that English queries have.
+- A query finds nothing in a corpus written only in the other language.
+- Do not call `add()` while another thread searches.
+- It does not replace a good embedder. Use it as search with no model, or as a first stage. [Compare the scores](/results#search-without-an-embedder).
