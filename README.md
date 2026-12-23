@@ -17,7 +17,7 @@
 
 ---
 
-Users type to a chatbot the way they type to a person: *"hi there! how do I reset my password?? thanks 🙏"*, *"สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ"*, *"and who starred in it?"*. Greetings, thanks, polite particles, emoji and stretched letters all go into the embedding and pull the search away from the question. NRAG removes them with deterministic rules, in about 50 µs, before your existing embedder sees the text.
+Users type to a chatbot the way they type to a person: *"hi there! how do I reset my password?? thanks 🙏"*, *"สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ"*, *"and who starred in it?"*. Greetings, thanks, polite particles, emoji and stretched letters all go into the search query. In our tests, large amounts of this noise lowered the scores of all eight retrievers. NRAG removes the common forms with fixed rules, in about 50 µs, before your existing embedder sees the text.
 
 ```text
 "Hello! How do I reset my password? Thanks in advance 🙏"   ->  "How do I reset my password?"
@@ -110,7 +110,12 @@ Python 3.10+. No dependencies.
 4. **Glossary (optional):** your abbreviations are expanded in place, keeping the abbreviation: `ROI` → `ROI (return on investment)`.
 5. **History:** when the message looks like a follow-up (`"who directed it?"`, `"แล้วราคาล่ะ"`), it is led by the conversation's first message that has content, then the latest earlier message that has content, each cleaned and cut to at most its first 200 characters: `"and for students?"` after `"Do you ship to Japan?"` and `"How much is the premium plan?"` becomes `"Do you ship to Japan? How much is the premium plan? and for students?"`. Follow-ups are spotted by their words, not their meaning: a short English message with a pronoun (*it*, *this*, *they*, ...), with *else*, *other*, *another*, *besides* or *also*, or a short lower-case one with *the* (`"what about the price?"`), a Thai message of up to 15 characters, or a bare `"ok"` or `"ครับ"` counts. So a new short question such as `"is this store open on Sunday?"` gets the earlier messages too, and after a change of topic the first message still leads.
 
-Everything else is kept: casing, numbers, URLs, punctuation inside the question, and the text of code. Rules 1 and 2 still run inside backticks, so tags, `**bold**` markers, emoji and stretched letters in inline code go as anywhere else, and the backticks around code are removed. If a message is nothing but filler (`"thanks!"`), it is returned normalized rather than emptied (with `history`, a bare `"ok"` or `"ครับ"` still gets the earlier message, as in rule 5).
+The rules are not meant to change anything else: casing, word order, URLs, the values of numbers and the punctuation inside the question stay. What can still change:
+
+- **How characters are written.** Rule 1 turns Thai digits and full-width text into plain characters (`๑๒๓` → `123`), curly quotes into straight ones, `½` into `1/2`, and line breaks into spaces.
+- **A word that mattered.** The rules match words and positions, not meaning, so they can be wrong about a message. Keep the original for the chat model, and [test on your own messages](https://github.com/NineNatthanarong/NRAG/blob/main/site/how-to.mdx#test-nrag-on-your-own-data).
+
+Rules 1 and 2 also run inside backticks, so tags, `**bold**` markers, emoji and stretched letters in inline code go as anywhere else, and the backticks around code are removed. If a message is nothing but filler (`"thanks!"`), it is returned normalized rather than emptied (with `history`, a bare `"ok"` or `"ครับ"` still gets the earlier message, as in rule 5).
 
 ## API
 

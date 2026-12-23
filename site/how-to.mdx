@@ -106,7 +106,7 @@ assert queries == ["what is ROI (return on investment)?", "where is my order?"]
 
 ## Handle empty messages and messages that are only a greeting
 
-`to_query()` returns an empty string only when the message has no visible text. A message that is only a greeting or a thank-you comes back as it was. NRAG doesn't tell you that a message is small talk, so check for that yourself if you want to skip the search.
+`to_query()` returns an empty string only when the message has no visible text. A message that is only a greeting or a thank-you is kept, with rule 1 applied (`thanksssss!` becomes `thanks!`). NRAG doesn't tell you that a message is small talk, so check for that yourself if you want to skip the search.
 
 ```python
 from nrag import to_query
@@ -212,7 +212,7 @@ If you already rewrite every message with an LLM, you probably don't need NRAG. 
 
 ## Use NRAG with other languages
 
-Only English and Thai have rules for greetings, thanks and follow-ups. In other languages NRAG still removes emoji, markup and invisible characters, and leaves the words alone. It won't recognize a follow-up either.
+Only English and Thai have rules for greetings, thanks and follow-ups. In other languages NRAG still removes emoji, markup and invisible characters. It has no word lists for them, so greetings and thanks stay. It won't recognize a follow-up either.
 
 ```python
 from nrag import to_query

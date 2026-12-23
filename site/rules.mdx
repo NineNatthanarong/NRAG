@@ -5,11 +5,11 @@ description: "The five rules NRAG applies to a chat message, in order: normalize
 
 The rules run in the order on this page. The last two are optional: the glossary needs your list of abbreviations, and history needs the user's earlier messages.
 
-When a rule isn't sure, it leaves the text alone. A leftover "thanks" does little damage, but taking "Hey" out of "Hey Jude chords" ruins the search.
+The rules are written to leave text alone when a case isn't clear. A leftover "thanks" does little damage, but taking "Hey" out of "Hey Jude chords" ruins the search.
 
 ## Normalize
 
-Cleans up Unicode, invisible characters, full-width letters, extra whitespace and stretched words.
+Cleans up Unicode, invisible characters, full-width letters, extra whitespace and stretched words. It also turns Thai digits into `0`–`9` and curly quotes into straight ones.
 
 | Typed | Searched |
 |---|---|
@@ -47,7 +47,7 @@ Removes greetings, thanks and sign-offs from the start and end of a message, and
 
 English thanks is only removed after a `.`, `!` or `?`, which is why the fourth message keeps it. In the last one, คะ is the start of คะแนน (score) and not a particle.
 
-If a message is only filler, like "thanks!", it comes back as it was, so you never search for an empty string.
+If a message is only filler, like "thanks!", it is kept, so you don't search for an empty string. Only a message with no visible text comes back empty.
 
 ## Glossary
 
