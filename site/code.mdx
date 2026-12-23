@@ -141,13 +141,15 @@ PRONOUN = re.compile(r"(?i)\b(?:it|its|he|him|his|she|her|they|them|their|this|t
 MORE = re.compile(r"(?i)\b(?:else|other|another|besides|also)\b")
 THE = re.compile(r"(?i)\bthe\b")  # "what about the price?", typed in lower case
 TH_POINTS_BACK = re.compile("^แล้ว(?!แต่)|อันนั้น|อันนี้|ตัวนั้น|ตัวนี้|อันเดิม")
+# A short Thai message of these words only names nothing to search for ("ราคาเท่าไหร่"). Add your users' own.
+TH_VAGUE = re.compile(r"^(?:ราคา|แพง|เท่าไหร่|เท่าไร|กี่|วัน|บาท|อะไร|ยังไง|ทำไม|ที่ไหน|เมื่อไหร่|ไหม|มั้ย|บ้าง|มี|ได้|ไม่|ใช้|สี|ไซส์|\s)+$|ล่ะ$")
 SMALL_TALK = re.compile(r"(?i)^(?:ok(?:ay)?|thanks|thank you|yes|no|ครับ|ค่ะ|โอเค|ขอบคุณ|[\s.,!])+$")
 
 
 def is_follow_up(query):
     if re.search("[\u0e00-\u0e7f]", query):
         size = len(re.sub(r"\s", "", query))
-        return size <= 15 or (size <= 40 and bool(TH_POINTS_BACK.search(query)))
+        return bool(size <= 15 and TH_VAGUE.search(query) or size <= 40 and TH_POINTS_BACK.search(query))
     words = len(query.split())
     if words <= 8 and (PRONOUN.search(query) or (THE.search(query) and not re.search("[A-Z0-9]", query[1:]))):
         return True
@@ -167,6 +169,8 @@ assert add_history("and for students?", ["Do you ship to Japan?", "How much is t
     "Do you ship to Japan? How much is the premium plan? and for students?"
 )
 assert add_history("refund policy?", ["Do you ship to Japan?"]) == "refund policy?"
+assert add_history("บัตรหายทำไง", ["ส่งไปญี่ปุ่นไหม"]) == "บัตรหายทำไง"
+assert add_history("ราคาเท่าไหร่", ["มีสีดำไหม"]) == "มีสีดำไหม ราคาเท่าไหร่"
 ```
 
 ## Expand abbreviations
