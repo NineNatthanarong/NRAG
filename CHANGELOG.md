@@ -19,6 +19,12 @@ All notable changes to NRAG are documented here. The format follows
   data, finding the rule that removed a word, upgrading, and what the package can't do.
   `tests/test_site.py` runs its examples.
 
+### Fixed
+
+- The code to copy in `ADAPT.md` and on the site: a message with an apostrophe ("what's") or the
+  word เขียน kept its greeting and thanks, and common words such as "cofffffee" and "accccount"
+  lost a letter of their double. The package was not affected.
+
 ### Changed
 
 - Package description, keywords, classifiers and links say what NRAG does more plainly.
