@@ -145,7 +145,7 @@ to_query(text, *, history=None, glossary=None) -> str
 `to_query()` applies all five rules above: normalize, strip markup, strip filler, glossary, history. Rules 4 and 5 act only when you pass `glossary` and `history`.
 
 - `history` is the list of the user's previous messages, oldest first. The latest earlier message is looked for in the last three; the first is the earliest one with content.
-- `glossary` maps an abbreviation to its full form. Keys in Latin letters match whole words in any case, so a key that is also an everyday word expands that word too: with `{"IT": "information technology"}`, `"fix it"` becomes `"fix it (information technology)"`.
+- `glossary` maps an abbreviation to its full form. Keys in Latin letters match whole words in any case. A key that is also an everyday word (`IT`, `US`, `OR`) must be typed in capitals: `"fix it"` stays as it is, and so does `"it support"`. In a message with Thai in it, any case matches (`"ฝ่าย it"`).
 
 ```python
 cleaner = Cleaner(glossary={"ROI": "return on investment"})   # build once, reuse
