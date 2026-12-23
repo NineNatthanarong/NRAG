@@ -182,6 +182,12 @@ assert add_history("ราคาเท่าไหร่", ["มีสีดำ�
 import re
 
 
+EVERYDAY = set("""a about all also am an and any are as at be been but by can could did do does for from had has
+have he her him his how i if in into is it its many may me might more much my no nor not now of off on one or our
+out per she should so than that the their them then there these they this those to too up us was we were what when
+where which who whom whose why will with would you your""".split())
+
+
 def expand(query, glossary):
     """Run between steps 3 and 4. The abbreviation stays, because documents may use either form."""
     full = {short.lower(): text for short, text in glossary.items() if text.lower() not in query.lower()}
@@ -190,11 +196,21 @@ def expand(query, glossary):
     # Guard: whole Latin words only, never inside a URL, path, e-mail or hyphenated ID.
     keys = "|".join(re.escape(short) for short in sorted(full, key=len, reverse=True))
     pattern = rf"(?i)(?<![\w./@-])(?:{keys})(?![\w/@-]|\.\w)"
-    return re.sub(pattern, lambda m: f"{m.group()} ({full[m.group().lower()]})", query)
+
+    def write_out(m):
+        word = m.group()
+        # Guard: "fix it" is not IT. A key that is also an everyday word must be typed as in the glossary,
+        # except next to Thai, where "it" is hardly ever the English pronoun.
+        if word.lower() in EVERYDAY and word not in glossary and not re.search("[\u0e00-\u0e7f]", query):
+            return word
+        return f"{word} ({full[word.lower()]})"
+
+    return re.sub(pattern, write_out, query)
 
 
 assert expand("how do I compute ROI?", {"ROI": "return on investment"}) == "how do I compute ROI (return on investment)?"
 assert expand("see api/ROI.md", {"ROI": "return on investment"}) == "see api/ROI.md"
+assert expand("can IT fix it", {"IT": "information technology"}) == "can IT (information technology) fix it"
 ```
 
 ### NRAG assembled: from chat message to search query
@@ -305,7 +321,7 @@ For routes 1 and 2:
 
 ## Step 5: Check it
 
-1. **Cases.** [`tests/data/adapt_cases.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/adapt_cases.json) is a list of `{"rule", "call", "text", "history"?, "glossary"?, "expected"}`, where `call` is `to_query` or `to_document`. Expected values are NRAG's own output. `to_query` cases go through the whole pipeline, so where you skipped a rule, a case that also needs it can differ: explain each difference. The compact code matches 61 of the 71 cases; [this list](#what-the-compact-code-leaves-to-the-full-rules) explains the rest.
+1. **Cases.** [`tests/data/adapt_cases.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/adapt_cases.json) is a list of `{"rule", "call", "text", "history"?, "glossary"?, "expected"}`, where `call` is `to_query` or `to_document`. Expected values are NRAG's own output. `to_query` cases go through the whole pipeline, so where you skipped a rule, a case that also needs it can differ: explain each difference. The compact code matches 65 of the 75 cases; [this list](#what-the-compact-code-leaves-to-the-full-rules) explains the rest.
 2. **Hazards.** [`tests/data/hazards.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/hazards.json) holds 324 phrases that look like chat but are content (`"Hey Jude lyrics"`). English ones should come back as rule 1 leaves them; Thai ones may lose only polite particles at the end of a word. `tests/test_hazards.py` lists the 8 English titles NRAG is known to get wrong.
 3. **The project's own data.** Run its product names, codes and real messages through the function and read every before/after pair. If it has a retrieval evaluation, compare scores with and without the change.
 
@@ -330,7 +346,7 @@ The order matters. `cleaner.Cleaner` runs it:
 | 3, end of message | `rules._EN_THANKS`, `rules._TH_THANKS` | `lexicon.EN_THANKS`, `lexicon.EN_SIGNOFFS`, `lexicon.EN_CLOSINGS`, `lexicon.TH_THANKS` |
 | 3, Thai particles | `rules._TH_PARTICLE_END`, `rules._drop_particle` | `lexicon.TH_PARTICLES`, `lexicon.TH_PARTICLE_WORDS` |
 | 3, words asked about | `rules._about_words`, `rules._MENTION` | none |
-| 4 | `rules.make_glossary` | the project's own |
+| 4 | `rules.make_glossary` | the project's own, `lexicon.EN_EVERYDAY_WORDS` |
 | 5 | `rules.needs_history`, `rules.opens_topic`, `rules.is_ack` | `lexicon.EN_REF_MARKERS`, `lexicon.EN_PRONOUNS`, `lexicon.EN_FUNCTION_WORDS`, `lexicon.TH_REF_MARKERS`, `lexicon.TH_VAGUE_WORDS`, `lexicon.ACKS` |
 
 The principle behind every guard: **a harm is worse than a miss.** Leaving a "thanks" in costs a little; removing "Hello" from "Hello Kitty backpack" loses the question. A word list says what filler looks like, and position (start, end, after punctuation, not inside quotes) says whether it may go. Keep both halves when you simplify or add another language.

@@ -318,3 +318,42 @@ def test_noiser_overlap_under_half():
                 t for t in temps if to_query(t + q if kind == "greeting" else q + t) == to_query(q)
             ]
             assert len(removed) / len(temps) <= 0.5, (lang, kind, removed)
+
+
+EVERYDAY = {
+    "IT": "information technology",
+    "US": "United States",
+    "OR": "operating room",
+    "WHO": "World Health Organization",
+}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "can you fix it",
+        "tell us more",
+        "red or blue",
+        "who wrote this",
+        "It is broken",
+        "it support",
+    ],
+)
+def test_a_key_that_is_an_everyday_word_leaves_the_word_alone(text):
+    assert Cleaner(EVERYDAY)(text) == text
+
+
+@pytest.mark.parametrize(
+    "glossary,text,expected",
+    [
+        (EVERYDAY, "IT support", "IT (information technology) support"),
+        (EVERYDAY, "can IT fix it", "can IT (information technology) fix it"),
+        (EVERYDAY, "ฝ่าย it อยู่ไหน", "ฝ่าย it (information technology) อยู่ไหน"),
+        # typed in lower case in the glossary: the owner asked for it
+        ({"it": "information technology"}, "it support", "it (information technology) support"),
+        # not a grammar word: people do type these in lower case
+        ({"PIN": "personal code"}, "reset my pin", "reset my pin (personal code)"),
+    ],
+)
+def test_an_everyday_word_key_still_expands(glossary, text, expected):
+    assert Cleaner(glossary)(text) == expected

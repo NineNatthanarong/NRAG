@@ -70,7 +70,8 @@ _THAI_VOWEL_RUN = re.compile("([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\1+")
 _THAI_CONS_RUN = re.compile("([\u0e01-\u0e2e])\\1{3,}")
 # Latin: 4+ only (Schifffahrt, xviii, xxxl, zzzquil keep their triples), collapsed to two.
 # A size (xxxxl, Xxxxxs, ไซส์xxxxlมีไหม) is matched whole and kept, so no scan restarts inside it.
-_LATIN_RUN = re.compile(r"[Xx](?<![A-Za-z][Xx])[Xx]*[LlSs](?![A-Za-z])|([a-z])\1{2,}")
+_SIZE = r"[Xx](?<![A-Za-z][Xx])[Xx]*[LlSs](?![A-Za-z])"
+_LATIN_RUN = re.compile(_SIZE + r"|([a-z])\1{2,}")
 # a fast filter only: a Thai consonant run must be 4+ before rule 1 touches it
 _ANY_RUN = re.compile("([a-z\u0e01-\u0e2e])\\1\\1|([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\2")
 # A token with any of these is an ID, URL, path, email, time, hex colour, format code
@@ -150,11 +151,12 @@ def _collapse_latin(m: re.Match) -> str:
 
 _RUN4 = re.compile(r"([A-Za-z])\1{3,}")
 _RUN_WORD = re.compile(r"(?<![#@/\w.])[A-Za-z]+")
+_SIZE_WORD = re.compile(_SIZE)
 
 
 def _collapse_run_word(m: re.Match) -> str:
     w = m.group(0)
-    if not _RUN4.search(w) or _RUN4.fullmatch(w):
+    if not _RUN4.search(w) or _RUN4.fullmatch(w) or _SIZE_WORD.fullmatch(w):
         return w
     return _RUN4.sub(r"\1", w)
 
@@ -164,8 +166,9 @@ def collapse_runs(text: str) -> str:
     its run ("aaaaand"), a stretch next to a hyphen ("high-faaaaat") or in capitals.
 
     Runs on the finished query only: rule 1 keeps these for documents. Kept: a word that is only
-    the run (yyyy, AAAA), #/@ tokens and URLs (#ffffff). Measured on 6 embedders and BM25/TF-IDF:
-    heavy chat noise +0.001 to +0.037 nDCG@10, never a loss (docs/diy-vs-nrag.md).
+    the run (yyyy, AAAA), a size (xxxxl), #/@ tokens and URLs (#ffffff). Measured on 6 embedders
+    and BM25/TF-IDF: heavy chat noise +0.001 to +0.037 nDCG@10, never a loss
+    (docs/diy-vs-nrag.md).
     """
     return _RUN_WORD.sub(_collapse_run_word, text) if _RUN4.search(text) else text
 
@@ -689,6 +692,9 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
     Keys and full forms go through rule 1 like the text, so a key typed with an en dash, ™
     or Thai digits still matches. Latin keys match whole tokens, case-insensitively: not
     inside a URL, path, e-mail, file name or hyphenated ID (api.example.com, COVID-19).
+    A key in capitals that is also an everyday word (IT, US, OR: lexicon.EN_EVERYDAY_WORDS)
+    matches only as typed in the glossary, or "fix it" would expand; in a message with Thai in
+    it any case still does (ฝ่าย it), since an English pronoun is unlikely there.
     Thai keys of 3+ Thai characters match as substrings (Thai has no spaces: กยศกู้ได้);
     shorter ones (ทร, อย.) only when no Thai character touches them, or ทราบ and อร่อย
     would be split; a dotted one may touch the name after it (จ.เชียงใหม่) but not another
@@ -698,6 +704,7 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
     documents may use either form.
     """
     table: dict[str, str] = {}
+    typed_as: dict[str, str] = {}  # everyday words only: the key's own capitals
     thai: list[str] = []
     latin: list[str] = []
     for key, full in glossary.items():
@@ -715,6 +722,8 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
         else:
             table[key.casefold()] = full
             latin.append(key.casefold())
+            if key.casefold() in lex.EN_EVERYDAY_WORDS and not key.islower():
+                typed_as[key.casefold()] = key
     if not table:
         return (lambda text: text), None
     # 1-2 Thai characters (ทร, อย., ม.6) occur inside many words (ทราบ, อร่อย, หน่อย.): such a
@@ -728,6 +737,7 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
 
     def expand(text: str) -> str:
         folded = text.casefold()
+        any_case = not typed_as or bool(_THAI_CHAR.search(text))
         present: dict[str, bool] = {}  # one scan of the message per full form, not one per hit
 
         def repl(m: re.Match) -> str:
@@ -745,6 +755,8 @@ def make_glossary(glossary) -> tuple[Callable[[str], str], re.Pattern | None]:
                     return hit
             elif not _THAI_CHAR.search(hit) and _in_longer_token(s, a, b):
                 return hit
+            if not any_case and hit != typed_as.get(hit.casefold(), hit):
+                return hit  # "fix it", "It is broken" with the key IT
             if full not in present:
                 present[full] = full.casefold() in folded
             return hit if present[full] else f"{hit} ({full})"

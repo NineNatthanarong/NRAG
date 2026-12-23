@@ -100,6 +100,8 @@ nDCG@10, messages that stand alone; the other columns are the change against the
 | miracl (44) | tfidf | 0.239 | -0.146 [-0.213, -0.082] | -0.193 [-0.272, -0.118] | -0.068 [-0.116, -0.023] | 19 / 1 |
 | miracl (44) | index | 0.556 | -0.445 [-0.542, -0.350] | -0.513 [-0.618, -0.407] | -0.303 [-0.415, -0.195] | 35 / 0 |
 
+`Index()` on the health posts is planned but not finished, so it has no row yet.
+
 Every number: `benchmarks/results/short_thai_bench.json`. 0.66% of the health posts and 1.19% of the MIRACL
 questions fire on length alone, so the harm averaged over a whole set of first messages is small. The
 share in real chat is unknown.
@@ -117,3 +119,16 @@ share in real chat is unknown.
 
 What this does not say: how much the rule gains on real short follow-ups. A changed rule needs new
 messages to be tested on, since these have now been read.
+
+## The changed rule
+
+A Thai message of up to 15 characters now gets history only when it consists of words that name
+nothing (`lexicon.TH_VAGUE_WORDS`), ends in ล่ะ, holds a reference word or only acknowledges. The list
+was written from grammar, not from the labels, but by the same author after reading these messages.
+
+On the same messages, 0 of the 245 `alone` ones get history, so the loss is 0 by construction. This is a
+check of the code, **not a test on unseen messages**, which has not been done. The cost shows too: only 7
+of the 70 listed `context` messages still get history. "อันตรายไหมคะ", "ค่ารักษาเท่าไหร" and a bare
+"สีดำ" are now searched alone.
+
+The numbers under Results are of the old rule: run the script at commit `f4a7a6a` for them.

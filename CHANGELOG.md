@@ -32,6 +32,11 @@ All notable changes to NRAG are documented here. The format follows
 - The code to copy in `ADAPT.md` and on the site: a message with an apostrophe ("what's") or the
   word เขียน kept its greeting and thanks, and common words such as "cofffffee" and "accccount"
   lost a letter of their double. The package was not affected.
+- `to_query()` keeps a clothing size with four or more x ("xxxxl", "XXXXL"), as `to_document()`
+  does. It searched for "xl".
+- A glossary key that is also an everyday English word (IT, US, OR, WHO) no longer expands that
+  word: "can you fix it" stays as it is. Such a key now has to be typed in capitals, except in a
+  message with Thai in it ("ฝ่าย it").
 
 ### Changed
 

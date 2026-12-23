@@ -182,6 +182,12 @@ Optional. Run it after stripping greetings and before adding history.
 import re
 
 
+EVERYDAY = set("""a about all also am an and any are as at be been but by can could did do does for from had has
+have he her him his how i if in into is it its many may me might more much my no nor not now of off on one or our
+out per she should so than that the their them then there these they this those to too up us was we were what when
+where which who whom whose why will with would you your""".split())
+
+
 def expand(query, glossary):
     """Run between steps 3 and 4. The abbreviation stays, because documents may use either form."""
     full = {short.lower(): text for short, text in glossary.items() if text.lower() not in query.lower()}
@@ -190,11 +196,21 @@ def expand(query, glossary):
     # Guard: whole Latin words only, never inside a URL, path, e-mail or hyphenated ID.
     keys = "|".join(re.escape(short) for short in sorted(full, key=len, reverse=True))
     pattern = rf"(?i)(?<![\w./@-])(?:{keys})(?![\w/@-]|\.\w)"
-    return re.sub(pattern, lambda m: f"{m.group()} ({full[m.group().lower()]})", query)
+
+    def write_out(m):
+        word = m.group()
+        # Guard: "fix it" is not IT. A key that is also an everyday word must be typed as in the glossary,
+        # except next to Thai, where "it" is hardly ever the English pronoun.
+        if word.lower() in EVERYDAY and word not in glossary and not re.search("[\u0e00-\u0e7f]", query):
+            return word
+        return f"{word} ({full[word.lower()]})"
+
+    return re.sub(pattern, write_out, query)
 
 
 assert expand("how do I compute ROI?", {"ROI": "return on investment"}) == "how do I compute ROI (return on investment)?"
 assert expand("see api/ROI.md", {"ROI": "return on investment"}) == "see api/ROI.md"
+assert expand("can IT fix it", {"IT": "information technology"}) == "can IT (information technology) fix it"
 ```
 
 ## All together

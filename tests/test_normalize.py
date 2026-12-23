@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from nrag import to_document, to_query
 from nrag.rules import normalize
 
 
@@ -236,3 +237,10 @@ def test_stretched_latin_word_is_restored(raw, expected):
 )
 def test_unstretched_or_coded_latin_is_kept(text):
     assert normalize(text) == text
+
+
+@pytest.mark.parametrize(
+    "text", ["size xxxxl", "size XXXXL", "มีไซส์ Xxxxxl ไหม", "ไซส์xxxxlมีไหม", "xxxxxs-xxxxl shirts"]
+)
+def test_a_size_is_the_same_in_the_query_and_the_document(text):
+    assert to_query(text) == to_document(text) == text
