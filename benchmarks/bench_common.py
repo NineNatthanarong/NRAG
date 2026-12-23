@@ -245,11 +245,18 @@ def embed_all(model: str, texts: list[str], *, key: str, cache: Path,
                     except (ValueError, KeyError, TypeError) as e:  # a 200 without vectors
                         last = f"malformed 200 ({type(e).__name__})"
                     else:
-                        if dim is None:
+                        if dim is None and rows:
                             dim = len(rows[0])
-                        if len(rows) != len(chunk) or any(len(x) != dim for x in rows):
-                            raise RuntimeError(f"bad embedding batch from {model}: "
-                                               f"{len(rows)} rows for {len(chunk)} inputs")
+                        if any(len(x) != dim for x in rows):
+                            raise RuntimeError(f"bad embedding batch from {model}: mixed sizes")
+                        if len(rows) != len(chunk):  # a provider dropped some: may be billed
+                            cost += est
+                            last, body = f"{len(rows)} rows for {len(chunk)} inputs", ""
+                            if cost - prior_cost + est > cost_cap:
+                                raise RuntimeError(f"cost cap ${cost_cap:.6f} would be exceeded "
+                                                   f"by resending a short batch from {model}")
+                            time.sleep(1.5 ** attempt)
+                            continue
                         shards[idx] = np.asarray(rows, dtype=np.float32)
                         np.save(cdir / f"shard_{kind}_{idx:03d}.npy", shards[idx])
                         u = d.get("usage") or {}

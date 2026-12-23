@@ -425,3 +425,21 @@ def test_cloudflare_origin_errors_are_retried(tmp_path, fake):
     fake.script = [Resp(520), Resp(522), Resp(524)]
     mat, _ = run(tmp_path, ["a", "b"])
     assert mat.tolist() == [vec("a"), vec("b")] and len(fake.sleeps) == 3
+
+
+def test_a_short_batch_is_resent_and_paid_for(tmp_path, fake, monkeypatch):
+    """A provider can answer 200 with fewer vectors than inputs: ask again, count both."""
+    sent = []
+
+    def short_once(url, headers=None, json=None):
+        sent.append(json["input"])
+        texts = json["input"][: 1 if len(sent) == 1 else None]
+        return Resp(200, {"data": [{"embedding": vec(t)} for t in texts], "usage": {"cost": 1e-9}})
+
+    monkeypatch.setattr(fake, "post", staticmethod(short_once))
+    monkeypatch.setattr(bench_common.time, "sleep", lambda s: None)
+    out, meta = embed_all(
+        "baai/bge-m3", ["a", "b"], key="k", cache=tmp_path, dataset="d", cost_cap=1.0, kind="c"
+    )
+    assert len(sent) == 2 and out.shape[0] == 2
+    assert meta["cost"] > 1e-9  # the short reply may be billed too
