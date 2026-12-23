@@ -32,6 +32,7 @@
         "pages": [
           "index",
           "adapt",
+          "code",
           "rules",
           "results"
         ]
@@ -61,7 +62,7 @@
     {
       "title": "Copy agent prompt",
       "description": "Paste it into your coding agent, inside your project. Nothing to install.",
-      "copy": "Improve search quality in this project with the query-cleaning methods from NRAG, without installing NRAG as a dependency.\n\n1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It is the guide for this job. Get the source it names with git clone into a temporary folder outside this project.\n2. Find where this project turns a user's message into a search query. Tell me which NRAG rules would help here, which would not and why, and wait for my go-ahead before you change code.\n3. Add the rules we agreed on, in this project's own language and style, and keep NRAG's licence notice with any code you copy or port.\n4. Run NRAG's test cases for those rules, then show me before/after pairs for messages typical of this project, and anything that got worse."
+      "copy": "Improve search quality in this project with the NRAG query-cleaning method, without installing NRAG as a dependency.\n\n1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It has the method as short code blocks, and the steps for adapting them. If you need the full rules, get the source with git clone into a temporary folder outside this project.\n2. Find where this project turns a user's message into a search query. Tell me which NRAG rules would help here, which would not and why, and wait for my go-ahead before you change code.\n3. Add the rules we agreed on, in this project's own language and style, and keep NRAG's licence notice with any code you copy or port.\n4. Run NRAG's test cases for those rules, then show me before/after pairs for messages typical of this project, and anything that got worse."
     },
     {
       "title": "Open the full agent guide",

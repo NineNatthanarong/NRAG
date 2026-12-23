@@ -51,5 +51,14 @@ def test_python_examples_give_the_commented_result(page):
             assert repr(eval(call, scope)) == expected.strip()
 
 
+def test_method_code_runs_and_is_the_code_in_the_guide():
+    guide = (ROOT / "ADAPT.md").read_text("utf-8")
+    names: dict = {}
+    for block in re.findall(r"```python\n(.*?)```", PAGES["code"], re.S):
+        exec(block, names)  # its own asserts check it
+        assert "# NRAG method, compact form" not in guide or block in guide
+    assert "to_query" in names
+
+
 def test_api_page_describes_this_version():
     assert f"describes NRAG {nrag.__version__}." in PAGES["api"]

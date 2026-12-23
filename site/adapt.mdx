@@ -12,9 +12,9 @@ NRAG's rules are plain MIT-licensed code. An agent can copy them into a Python p
 Paste it into your coding agent, inside your project:
 
 ```text Prompt wrap
-Improve search quality in this project with the query-cleaning methods from NRAG, without installing NRAG as a dependency.
+Improve search quality in this project with the NRAG query-cleaning method, without installing NRAG as a dependency.
 
-1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It is the guide for this job. Get the source it names with git clone into a temporary folder outside this project.
+1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It has the method as short code blocks, and the steps for adapting them. If you need the full rules, get the source with git clone into a temporary folder outside this project.
 2. Find where this project turns a user's message into a search query. Tell me which NRAG rules would help here, which would not and why, and wait for my go-ahead before you change code.
 3. Add the rules we agreed on, in this project's own language and style, and keep NRAG's licence notice with any code you copy or port.
 4. Run NRAG's test cases for those rules, then show me before/after pairs for messages typical of this project, and anything that got worse.
@@ -23,7 +23,7 @@ Improve search quality in this project with the query-cleaning methods from NRAG
 The agent proposes rules first and waits for your go-ahead before it changes code.
 
 <Visibility for="agents">
-If you are the agent doing this job, read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full before you start. This page is only a summary of it. Take the source with `git clone --depth 1 https://github.com/NineNatthanarong/NRAG` into a temporary folder outside the project: the regexes and Thai strings must arrive byte for byte.
+If you are the agent doing this job, read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full before you start. This page is only a summary of it. If you need the full rules, take the source with `git clone --depth 1 https://github.com/NineNatthanarong/NRAG` into a temporary folder outside the project: the regexes and Thai strings must arrive byte for byte.
 </Visibility>
 
 ## Which rules a project needs
@@ -48,7 +48,7 @@ If an LLM already rewrites each message into a standalone query, skip the histor
     Each rule is marked use or skip, with a reason from your project.
   </Step>
   <Step title="Brings the code in">
-    In Python, it copies `cleaner.py`, `rules.py` and `lexicon.py`, which behave exactly like the library. In any other language, it ports one rule at a time.
+    It writes the rules from the [short code blocks](/code), or takes the full rules from `cleaner.py`, `rules.py` and `lexicon.py`. In another language, it ports one rule at a time.
   </Step>
   <Step title="Checks the result">
     It runs NRAG's own test cases for the chosen rules, then shows you before and after pairs from your own messages.
