@@ -11,6 +11,9 @@ All notable changes to NRAG are documented here. The format follows
 - `ADAPT.md`: how a coding agent brings NRAG's rules into another project without installing the
   package, with a prompt to paste in the README and language-neutral cases in
   `tests/data/adapt_cases.json`. `AGENTS.md` points agents to it.
+- `ADAPT.md` opens with the method as short standalone code blocks, measured by
+  `benchmarks/compact.py`. The README and `context7.json` present the method first and the library
+  second.
 - README: a text heading and a "use when / skip when" table.
 
 ### Changed

@@ -11,20 +11,13 @@
 
 # NRAG: query cleaning for RAG
 
-**Clean chat messages before you embed them. One line, zero dependencies, no LLM.**
+**A method for cleaning chat messages before you search with them. Fixed rules, no LLM. Copy the code into your project, or install the library.**
 
 </div>
 
 ---
 
 Users type to a chatbot the way they type to a person: *"hi there! how do I reset my password?? thanks 🙏"*, *"สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ"*, *"and who starred in it?"*. Greetings, thanks, polite particles, emoji and stretched letters all go into the embedding and pull the search away from the question. NRAG removes them with deterministic rules, in about 50 µs, before your existing embedder sees the text.
-
-```python
-from nrag import to_query
-
-q = to_query(user_message, history=chat_history)   # str -> str
-hits = vector_db.search(embed(q))                  # your existing code, unchanged
-```
 
 ```text
 "Hello! How do I reset my password? Thanks in advance 🙏"   ->  "How do I reset my password?"
@@ -36,8 +29,6 @@ hits = vector_db.search(embed(q))                  # your existing code, unchang
 
 It works with any embedder or search engine (OpenAI, bge-m3, e5, Qwen3-Embedding, BM25, TF-IDF) because it only changes the text. English and Thai are supported.
 
-No embedder? [`nrag.retrieve`](#search-without-an-embedder) searches your chunks by BM25 with the same cleaning, standard library only.
-
 | Use NRAG when | Skip it when |
 |---|---|
 | Users type chat messages into a RAG or keyword search | Queries are already short keywords |
@@ -45,18 +36,43 @@ No embedder? [`nrag.retrieve`](#search-without-an-embedder) searches your chunks
 | Follow-ups such as "and how much is it?" find the wrong chunks | You need typo correction before embedding |
 | Your users write English or Thai | Your users write other languages |
 
-## Use it without installing
+## Use the method without installing anything
 
-You don't have to add a young library to your project. The rules are plain MIT-licensed code, and [ADAPT.md](https://github.com/NineNatthanarong/NRAG/blob/main/ADAPT.md) tells a coding agent how to choose the ones your system needs, copy or port them in any language, and check the result against NRAG's own test cases. Paste this into your agent (Claude Code, Codex, Cursor, ...), inside your project:
+NRAG is a method first. You don't have to trust or add a new package: the rules are plain, MIT-licensed code that you can read, copy and own.
+
+1. **Normalize** the text: Unicode, hidden characters, stretched letters.
+2. **Strip emoji and markup.**
+3. **Strip greetings, thanks and polite particles**, judged by position as well as by word, so "Hey Jude chords" stays whole.
+4. **Expand your abbreviations** (optional).
+5. **Add earlier user messages**, only when the message is a follow-up.
+
+Search with the result, and give the chat model the original message.
+
+**[ADAPT.md](https://github.com/NineNatthanarong/NRAG/blob/main/ADAPT.md) has these steps as short standalone code blocks**, with measured results, limits and test cases. With BM25 under heavy synthetic chat noise, that compact code raises nDCG@10 from 0.592 to 0.649 on scifact and from 0.272 to 0.468 on Thai MIRACL, and leaves scores on clean queries unchanged.
+
+To have a coding agent do it (Claude Code, Codex, Cursor, ...), paste this inside your project:
 
 ```text
-Improve search quality in this project with the query-cleaning methods from NRAG, without installing NRAG as a dependency.
+Improve search quality in this project with the NRAG query-cleaning method, without installing NRAG as a dependency.
 
-1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It is the guide for this job. Get the source it names with git clone into a temporary folder outside this project.
+1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It has the method as short code blocks, and the steps for adapting them. If you need the full rules, get the source with git clone into a temporary folder outside this project.
 2. Find where this project turns a user's message into a search query. Tell me which NRAG rules would help here, which would not and why, and wait for my go-ahead before you change code.
 3. Add the rules we agreed on, in this project's own language and style, and keep NRAG's licence notice with any code you copy or port.
 4. Run NRAG's test cases for those rules, then show me before/after pairs for messages typical of this project, and anything that got worse.
 ```
+
+## Or use the library
+
+The library is the full version of the rules, for Python projects where a dependency is fine:
+
+```python
+from nrag import to_query
+
+q = to_query(user_message, history=earlier_user_messages)   # str -> str
+hits = vector_db.search(embed(q))                           # your existing code, unchanged
+```
+
+[Install](#install) · [API](#api) · [Search without an embedder](#search-without-an-embedder)
 
 ## Results
 
@@ -104,6 +120,8 @@ from nrag import to_query, Cleaner, to_document
 to_query(text, *, history=None, glossary=None) -> str
 ```
 
+`to_query()` applies all five rules above: normalize, strip markup, strip filler, glossary, history. Rules 4 and 5 act only when you pass `glossary` and `history`.
+
 - `history` is the list of the user's previous messages, oldest first. The latest earlier message is looked for in the last three; the first is the earliest one with content.
 - `glossary` maps an abbreviation to its full form. Keys in Latin letters match whole words in any case, so a key that is also an everyday word expands that word too: with `{"IT": "information technology"}`, `"fix it"` becomes `"fix it (information technology)"`.
 
@@ -113,6 +131,22 @@ cleaner("hi, how do I compute ROI? thanks!")                  # 'how do I comput
 ```
 
 `to_document(text) -> str` applies rule 1 only. Use it on documents before you embed and store them. Call it per chunk, after chunking: it collapses newlines. Greetings and thanks are left in documents, where they can be content.
+
+In a chatbot, with your own `embed`, `search` and `chat_model`:
+
+```python
+from nrag import to_document, to_query
+
+vectors = embed([to_document(chunk) for chunk in chunks])     # once, after chunking
+earlier = []                                                  # this user's messages, oldest first
+
+
+def answer(message):
+    query = to_query(message, history=earlier)                # cleaned: for search only
+    hits = search(embed([query])[0], vectors, k=5)            # positions in chunks
+    earlier.append(message)
+    return chat_model(message, [chunks[i] for i in hits])     # the original message
+```
 
 Non-`str` input raises `TypeError`. The functions are pure: no I/O, no global state, thread-safe.
 
