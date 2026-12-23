@@ -2,11 +2,11 @@
   "$schema": "https://context7.com/schema/docs7.json",
   "theme": "mint",
   "name": "NRAG",
-  "description": "A query-cleaning method for RAG chatbots: five deterministic rules to adopt in your own code, no package needed. English and Thai, no LLM.",
+  "description": "Cleans chat messages before they reach a RAG or keyword search. English and Thai, fixed rules, no model. Copy the code or install the package.",
   "colors": {
-    "primary": "#8a5a0b",
-    "light": "#e8ad48",
-    "dark": "#8a5a0b"
+    "primary": "#2456a6",
+    "light": "#8db4ee",
+    "dark": "#2456a6"
   },
   "logo": {
     "light": "/images/logo-light.svg",
@@ -14,21 +14,12 @@
   },
   "favicon": "/favicon.svg",
   "appearance": {
-    "default": "dark"
-  },
-  "background": {
-    "color": {
-      "light": "#fbfaf7",
-      "dark": "#0f0f0e"
-    }
-  },
-  "icons": {
-    "library": "lucide"
+    "default": "system"
   },
   "navigation": {
     "groups": [
       {
-        "group": "The method",
+        "group": "Guide",
         "pages": [
           "index",
           "adapt",
@@ -38,7 +29,7 @@
         ]
       },
       {
-        "group": "Python library",
+        "group": "Python package",
         "pages": [
           "quickstart",
           "search",
@@ -60,12 +51,12 @@
   },
   "agentSetup": [
     {
-      "title": "Copy agent prompt",
-      "description": "Paste it into your coding agent, inside your project. Nothing to install.",
+      "title": "Copy prompt for your agent",
+      "description": "Adds NRAG's rules to your project without installing it.",
       "copy": "Improve search quality in this project with the NRAG query-cleaning method, without installing NRAG as a dependency.\n\n1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It has the method as short code blocks, and the steps for adapting them. If you need the full rules, get the source with git clone into a temporary folder outside this project.\n2. Find where this project turns a user's message into a search query. Tell me which NRAG rules would help here, which would not and why, and wait for my go-ahead before you change code.\n3. Add the rules we agreed on, in this project's own language and style, and keep NRAG's licence notice with any code you copy or port.\n4. Run NRAG's test cases for those rules, then show me before/after pairs for messages typical of this project, and anything that got worse."
     },
     {
-      "title": "Open the full agent guide",
+      "title": "Open ADAPT.md",
       "href": "https://github.com/NineNatthanarong/NRAG/blob/main/ADAPT.md"
     },
     {
@@ -73,5 +64,8 @@
       "description": "For Python 3.10 or later.",
       "copy": "pip install nrag"
     }
-  ]
+  ],
+  "fonts": {
+    "family": "IBM Plex Sans Thai Looped"
+  }
 }

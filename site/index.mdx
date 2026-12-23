@@ -1,64 +1,33 @@
 ---
-title: "NRAG: query cleaning for RAG"
-sidebarTitle: Overview
-description: "Five deterministic rules that turn a chat message into a better search query. Adopt them in your own code, no package to install. English and Thai, no LLM."
+title: Clean chat messages before you search
+sidebarTitle: Introduction
+description: "NRAG removes greetings, thanks and emoji from a message before it reaches your RAG or keyword search. It works on English and Thai, with fixed rules and no model."
 keywords: ["RAG query cleaning", "query preprocessing", "chatbot search", "follow-up questions", "BM25", "Thai NLP"]
 ---
 
-People type to a chatbot the way they type to a person. The greeting, the thanks and the emoji all go into the embedding and pull the search away from the question. NRAG is a method that removes them with rules, just before your existing embedder or keyword search sees the text.
+If you put a chat box in front of a search index, people write to it as if someone is there. They say hello, they say thanks, they add an emoji. All of that ends up in the query, and the search returns worse results for it.
 
-```diff What your search receives wrap
-- Hello! How do I reset my password? Thanks in advance 🙏
-+ How do I reset my password?
+NRAG strips those parts out before the search runs. The struck-out words below are what it removes.
 
-- สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ ขอบคุณค่ะ 😊
-+ ค่าส่งไปเชียงใหม่เท่าไหร่
-
-- **Where** is my parcel??? pleeease help
-+ Where is my parcel???
-```
-
-A follow-up question gets the earlier question it depends on:
-
-```text wrap
-earlier:  What is the price of the iPhone 16?
-new:      and how much is it?
-search:   What is the price of the iPhone 16? and how much is it?
-```
-
-## You don't need to install anything
-
-The method is [five rules](/rules) in plain, MIT-licensed code. You can copy them into a Python project, or port them to any language, and own the result. The Python library is one packaged version of the same rules.
-
-<Columns cols={2}>
-  <Card title="Adopt the method" icon="copy" href="/adapt">
-    Give your coding agent one prompt. It picks the rules your project needs and writes them in your own language and style.
-  </Card>
-  <Card title="Copy the code" icon="code" href="/code">
-    The method as short standalone functions, each with its own checks.
-  </Card>
-</Columns>
-
-## Decide if it fits
-
-| Use it when | Skip it when |
+| Typed | Searched |
 |---|---|
-| Users type chat messages into a RAG or keyword search | Queries are already short keywords |
-| You search with BM25, TF-IDF or a small embedder | An LLM already rewrites every message into a standalone query |
-| Follow-ups such as "and how much is it?" find the wrong chunks | You need typo correction before embedding |
-| Your users write English or Thai | Your users write other languages |
+| ~~Hello!~~ How do I reset my password? ~~Thanks in advance 🙏~~ | How do I reset my password? |
+| ~~สวัสดีค่ะ อยากทราบว่า~~ค่าส่งไปเชียงใหม่เท่าไหร่~~คะ ขอบคุณค่ะ 😊~~ | ค่าส่งไปเชียงใหม่เท่าไหร่ |
+| ~~Dear support team,~~ my invoice is wrong. ~~Thank you for your time.~~ | my invoice is wrong. |
+| Hey Jude chords | Hey Jude chords |
 
-## Check it before you trust it
+The last one stays whole because "Hey" belongs to the song title.
 
-NRAG is a young project, so judge the method by what you can check yourself:
+It also handles follow-ups. Someone asks "What is the price of the iPhone 16?" and then "and how much is it?". The second message can't be searched alone, so NRAG puts the first question in front of it.
 
-| Question | Answer |
-|---|---|
-| What does it add to my project? | [A few short functions](/code) you can read, standard library only. No package, model or network call |
-| Does it help? | +6% to +37% nDCG@10 under heavy synthetic chat noise, on three English datasets with 8 retrievers. [Results and limits](/results) |
-| Can it hurt a clean query? | Queries that were already clean stayed within ±0.0007 nDCG@10 |
-| Do I have to re-embed my documents? | No. The cleaning runs on the query |
-| How do I test my copy? | Run the [test cases](https://github.com/NineNatthanarong/NRAG/blob/main/tests/data/adapt_cases.json), which are plain JSON for any language |
-| How do I undo it? | Remove one function call before your search |
+## Using it
 
-If you prefer a package, [install the Python library](/quickstart).
+NRAG is a set of [five rules](/rules), and you can use them without installing the package. The code is MIT-licensed. [Copy the functions](/code) into your project, or [have a coding agent do it](/adapt), in Python or whatever language you work in. There is also a [Python package](/quickstart) if you'd rather have a dependency.
+
+Your documents don't need to be embedded again, because only the query changes.
+
+## Where it works, and where it doesn't
+
+It makes the biggest difference to BM25, TF-IDF and small embedding models. With a lot of chat noise added to English test queries, nDCG@10 went up by 6% to 37% depending on the retriever. The noise was generated, not collected from real users. The [results page](/results) has the details.
+
+You won't get much from it if your users already type short keywords, or if an LLM rewrites each message before you search. It doesn't fix typos, and it only knows English and Thai.

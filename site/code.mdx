@@ -1,17 +1,16 @@
 ---
-title: The method in code
-sidebarTitle: Code to copy
-description: "NRAG as short standalone Python functions: normalize, strip emoji and markup, strip greetings, add history to follow-ups. Copy or port them, nothing to install."
+title: Code to copy
+description: "NRAG as plain Python functions: normalize, strip emoji and markup, strip greetings, add history to follow-ups."
 keywords: ["clean chat message", "remove greetings from query", "query preprocessing code", "follow-up question"]
 ---
 
-Copy these functions into your project, or have them ported to its language. They need Python 3.10 or later and only the standard library. Each block runs on its own and ends with its own checks, except the last one, which joins the others.
+This is a shorter version of [the rules](/rules), written to be pasted into a project. It needs Python 3.10 or later and nothing else. The `assert` lines at the end of each block check that it works; you can delete them.
 
-This is a compact form of [the five rules](/rules). With BM25 under heavy synthetic chat noise it raised nDCG@10 from 0.592 to 0.649 on scifact and from 0.272 to 0.468 on Thai MIRACL. The full rules score 0.654 and 0.494.
+With BM25 and heavy generated chat noise, this code brings nDCG@10 from 0.592 to 0.649 on scifact, and from 0.272 to 0.468 on Thai MIRACL. The full library gets 0.654 and 0.494.
 
-## Step 1: Normalize text
+## Normalize
 
-Fixes invisible characters, full-width letters and stretched letters.
+Removes invisible characters and shortens stretched letters. It only touches whole words, so URLs, hashtags and codes keep their repeats.
 
 ```python
 # NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
@@ -48,9 +47,9 @@ assert normalize("ราคาเท่าไหร่ มากกกก") == "
 assert normalize("$4,000 for size xxxl, color #ffffff") == "$4,000 for size xxxl, color #ffffff"
 ```
 
-## Step 2: Strip emoji and markup
+## Strip emoji and markup
 
-Keeps an emoji that the message asks about.
+Leaves the emoji alone when the message is asking about it.
 
 ```python
 # NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
@@ -71,9 +70,9 @@ assert strip_markup("**Where** is my order 😭😭") == "Where is my order"
 assert strip_markup("what does 🙏 mean") == "what does 🙏 mean"
 ```
 
-## Step 3: Strip greetings and thanks
+## Strip greetings and thanks
 
-Position decides, not only the word, so "Hey Jude chords" stays whole.
+Greetings go only from the start of the message, and thanks only after a finished sentence.
 
 ```python
 # NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
@@ -115,9 +114,9 @@ for content in ("Hey Jude chords", "hello world in rust", "คะแนนสอ
     assert strip_filler(content) == content
 ```
 
-## Step 4: Add history to follow-ups
+## Add history
 
-The gate matters most here: history added to a new question sends the search to the old topic.
+`is_follow_up` decides whether the earlier messages are needed. Don't skip it: adding history to every message drags new questions back to the old topic.
 
 ```python
 # NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
@@ -156,9 +155,9 @@ assert add_history("and for students?", ["Do you ship to Japan?", "How much is t
 assert add_history("refund policy?", ["Do you ship to Japan?"]) == "refund policy?"
 ```
 
-## Optional: Expand abbreviations
+## Expand abbreviations
 
-Runs between steps 3 and 4.
+Optional. Run it after stripping greetings and before adding history.
 
 ```python
 # NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
@@ -180,9 +179,9 @@ assert expand("how do I compute ROI?", {"ROI": "return on investment"}) == "how 
 assert expand("see api/ROI.md", {"ROI": "return on investment"}) == "see api/ROI.md"
 ```
 
-## Put it together
+## All together
 
-Uses the functions from steps 1 to 4. The chat model still gets the original message.
+This one needs the functions above.
 
 ```python
 # NRAG method, compact form. Uses normalize, strip_markup, strip_filler and add_history from steps 1 to 4.
@@ -200,13 +199,8 @@ assert to_query("and how much is it? 🙏", ["Hi! What is the price of the iPhon
 # hits = search(embed(query))        # the chat model still gets user_message, unchanged
 ```
 
-## What the full rules add
+## What's missing
 
-The compact code leaves these out:
+The library also handles openers like "Dear support team,", sign-offs like "Please advise.", HTML tags, headings, Thai digits, abbreviations written in Thai, and a bare "ok" as a follow-up. If you need those, copy the [full rules](/adapt#doing-it-by-hand) instead.
 
-- Openers such as "Dear support team," and sign-offs such as "Please advise."
-- HTML tags, headings and strikethrough
-- Thai digits, and most Thai openers
-- Abbreviations written in Thai, and history for a bare "ok"
-
-It was measured with BM25 and TF-IDF only, and the rules it condenses were tuned while watching these numbers. To take the full rules instead, copy three Python files as described in [ADAPT.md](https://github.com/NineNatthanarong/NRAG/blob/main/ADAPT.md).
+This version was only tested with BM25 and TF-IDF. The rules behind it were tuned on the same benchmarks, so expect somewhat less on your own data.

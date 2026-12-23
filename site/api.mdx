@@ -1,18 +1,17 @@
 ---
-title: API reference
-sidebarTitle: API
-description: "to_query(), Cleaner, to_document(), and Index and Session in nrag.retrieve. Signatures, parameters, return values and errors for NRAG 0.4.0."
+title: API
+description: "to_query(), Cleaner, to_document(), and Index and Session in nrag.retrieve. Signatures, parameters and errors for NRAG 0.4.0."
 ---
 
-This page describes NRAG 0.4.0. To use the same rules without the package, [adopt the method](/adapt).
+This page describes NRAG 0.4.0.
 
-| Function | What it applies | Use it on |
+| Function | Rules it applies | Use it on |
 |---|---|---|
-| `to_query()` | **All five rules**: normalize, strip markup, strip filler, glossary, history | The user's message, before search |
-| `Cleaner` | The same five rules, with a glossary built once | Many messages with one glossary |
-| `to_document()` | **Rule 1 only**: normalize | Document chunks, before you embed them |
+| `to_query()` | All five: normalize, strip markup, strip filler, glossary, history | A user's message |
+| `Cleaner` | All five, with a glossary it remembers | Many messages |
+| `to_document()` | Normalize only | Document chunks |
 
-These functions are pure: no I/O, no global state, thread-safe.
+None of them read files, use the network or keep global state, and they are safe to call from several threads.
 
 ## to_query
 
@@ -20,7 +19,7 @@ These functions are pure: no I/O, no global state, thread-safe.
 to_query(text, *, history=None, glossary=None) -> str
 ```
 
-Cleans one user message for search and returns the cleaned string. It always applies normalize, strip markup and strip filler. It applies the glossary when you pass `glossary`, and history when you pass `history` and the message looks like a follow-up. See [the five rules](/rules).
+Cleans a message and returns the text to search with. `to_query()` applies all five [rules](/rules). The glossary rule does nothing unless you pass `glossary`. The history rule does nothing unless you pass `history` and the message looks like a follow-up.
 
 | Parameter | Type | Meaning |
 |---|---|---|
@@ -35,7 +34,7 @@ to_query("Hello! How do I reset my password? Thanks in advance 🙏")
 # 'How do I reset my password?'
 ```
 
-**Raises** `TypeError` if `text` or a history item it reads is not a `str`, if `history` is a single string, or if `glossary` is not a mapping.
+Raises `TypeError` if `text` or a history item it reads is not a `str`, if `history` is a single string, or if `glossary` is not a mapping.
 
 ## Cleaner
 
@@ -44,7 +43,7 @@ Cleaner(glossary=None)
 cleaner(text, history=None) -> str
 ```
 
-A reusable `to_query()`. Build one per glossary and call it for each message.
+Does the same as `to_query()` and keeps the glossary between calls.
 
 ```python
 from nrag import Cleaner
@@ -60,7 +59,7 @@ cleaner("hi, how do I compute ROI? thanks!")
 to_document(text) -> str
 ```
 
-Normalizes a document chunk. Call it after chunking, because it collapses newlines. Greetings, thanks, emoji and markup stay. Raises `TypeError` if `text` is not a `str`.
+Normalizes a document chunk. Call it after chunking, because it turns line breaks into spaces. It leaves greetings, thanks, emoji and markup in. Raises `TypeError` if `text` is not a `str`.
 
 ```python
 from nrag import to_document
@@ -83,7 +82,7 @@ An in-memory BM25 index. `len(index)` is the number of documents.
 |---|---|
 | `k1` | BM25 term saturation. The default is 0.9, or 0.6 for a query with Thai |
 | `b` | BM25 length normalization, from 0 to 1 |
-| `fusion` | `False` ranks English queries by one BM25 run: faster, a little less accurate |
+| `fusion` | Set to `False` for [faster English search](/search#faster-english-search) |
 
 ### Index.add
 
@@ -106,7 +105,7 @@ You can call `add()` again after searching. It raises `ValueError` when the list
 index.search(query, k=10, history=None, lead_prior=0.0) -> list[tuple[id, score]]
 ```
 
-Returns the `k` best documents, best first. It cleans `query` with `to_query()`, so pass the raw message. `lead_prior` applies to Thai queries only and is off by default.
+Returns the `k` best documents, best first. It runs `to_query()` on `query` itself, so pass the original message. `lead_prior` applies to Thai queries only and is off by default.
 
 ## Session
 
@@ -118,4 +117,4 @@ chat.search(message, k=10) -> list[tuple[id, score]]
 chat.reset() -> None
 ```
 
-One conversation over an `Index`. It keeps the user's earlier messages and passes them as `history`. `reset()` starts a new conversation.
+Searches an `Index` and passes the user's earlier messages as `history`. `reset()` forgets them.

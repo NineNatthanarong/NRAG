@@ -1,85 +1,68 @@
 ---
-title: The five rules
-sidebarTitle: Rules
-description: "What the NRAG method changes in a chat message, in order: normalize, strip markup, strip filler, glossary, history. And what it keeps."
+title: Rules
+description: "The five rules NRAG applies to a chat message, in order: normalize, strip markup, strip filler, glossary, history."
 ---
 
-The method is five rules, applied to the user's message in this order. Rule 4 needs a glossary of your abbreviations. Rule 5 needs the earlier messages, and acts only on a message that looks like a follow-up.
+The rules run in the order on this page. The last two are optional: the glossary needs your list of abbreviations, and history needs the user's earlier messages.
 
-You can [adopt the rules in your own code](/adapt). In the Python library, `to_query()` applies all five.
+When a rule isn't sure, it leaves the text alone. A leftover "thanks" does little damage, but taking "Hey" out of "Hey Jude chords" ruins the search.
 
-One principle sits behind every rule: **a harm is worse than a miss.** Leaving a "thanks" in costs a little. Removing "Hey" from "Hey Jude chords" loses the question.
+## Normalize
 
-## 1. Normalize
+Cleans up Unicode, invisible characters, full-width letters, extra whitespace and stretched words.
 
-Fixes Unicode forms, hidden characters, full-width letters, repeated whitespace and stretched letters.
-
-```diff wrap
-- pleeease
-+ please
-
-- high-faaaaat
-+ high-fat
-
-- เเพง
-+ แพง
-```
-
-Codes, tags and URLs keep their repeated letters: `yyyy-MM-dd`, `#ffffff`, `https://example.com/aaaa`.
-
-`to_document()` applies this rule alone. Queries get one extra step at the end: a letter that was typed four or more times and is still repeated goes down to one, so `aaaaand` becomes `and`.
-
-## 2. Strip markup
-
-Removes emoji, HTML tags, `**bold**` and `~~strike~~` markers, and a `#` heading at the start of the message.
-
-```diff wrap
-- <b>refund</b> policy
-+ refund policy
-
-- where is my order 😭😭
-+ where is my order
-```
-
-Markup that is the question stays: `what does <br> do`, `what does 🙏 mean`, `2**31 overflow`.
-
-## 3. Strip filler
-
-Removes greetings, thanks, sign-offs and Thai polite particles at the start or end of the message, and Thai particles at the end of each clause.
-
-```diff wrap
-- Dear support team, my invoice is wrong. Thank you for your time.
-+ my invoice is wrong.
-
-- ได้ไหมคะ หรือต้องจองก่อนคะ
-+ ได้ไหม หรือต้องจองก่อน
-```
-
-These come back unchanged, because the word may be the question:
-
-| Message | Why it stays |
+| Typed | Searched |
 |---|---|
-| `Hey Jude chords` | "Hey" is part of a title |
-| `what does lmk mean` | The filler word is what is asked about |
-| `where is my order, thanks` | English thanks goes only after a `.`, `!` or `?` |
-| `คะแนนสอบออกวันไหน` | `คะ` is part of the word `คะแนน` (score) |
+| `pleeease` | `please` |
+| `high-faaaaat` | `high-fat` |
+| `เเพง` (two เ) | `แพง` |
+| `yyyy-MM-dd` | `yyyy-MM-dd` |
+| `#ffffff` | `#ffffff` |
 
-A message that is nothing but filler is returned normalized, not empty: `thanks!` stays `thanks!`.
+This is the only rule that makes sense for documents too. In the library, `to_document()` runs it alone.
 
-## 4. Glossary
+## Strip markup
 
-Optional. Expands your abbreviations in place and keeps the abbreviation.
+Takes out emoji, HTML tags, `**bold**` and `~~strike~~` markers, and a `#` heading at the start.
+
+| Typed | Searched |
+|---|---|
+| `<b>refund</b> policy` | `refund policy` |
+| `where is my order 😭😭` | `where is my order` |
+| `what does <br> do` | `what does <br> do` |
+| `what does 🙏 mean` | `what does 🙏 mean` |
+| `2**31 overflow` | `2**31 overflow` |
+
+## Strip filler
+
+Removes greetings, thanks and sign-offs from the start and end of a message, and Thai polite particles from the end of each clause.
+
+| Typed | Searched |
+|---|---|
+| ~~Dear support team,~~ my invoice is wrong. ~~Thank you for your time.~~ | my invoice is wrong. |
+| ได้ไหม~~คะ~~ หรือต้องจองก่อน~~คะ~~ | ได้ไหม หรือต้องจองก่อน |
+| what does lmk mean | what does lmk mean |
+| where is my order, thanks | where is my order, thanks |
+| คะแนนสอบออกวันไหน | คะแนนสอบออกวันไหน |
+
+English thanks is only removed after a `.`, `!` or `?`, which is why the fourth message keeps it. In the last one, คะ is the start of คะแนน (score) and not a particle.
+
+If a message is only filler, like "thanks!", it comes back as it was, so you never search for an empty string.
+
+## Glossary
+
+Writes out your abbreviations next to the short form, so documents that use either one can match.
 
 ```python
 to_query("how do I compute ROI?", glossary={"ROI": "return on investment"})
 # 'how do I compute ROI (return on investment)?'
 ```
 
-Keys in Latin letters match whole words in any case. A key that is also an everyday word expands that word too: with `{"IT": "information technology"}`, `fix it` becomes `fix it (information technology)`.
+Latin abbreviations match in any case. Be careful with ones that are also words: an entry for `IT` will also expand "fix it".
 
-## 5. History
+## History
 
-Optional. When the message looks like a follow-up, NRAG puts two earlier messages in front of it: the conversation's first message with content, then the latest one with content. Each is cleaned and cut to at most 200 characters.
+If the message looks like a follow-up, NRAG adds the first message of the conversation and the most recent one in front of it. Messages like "ok thanks" don't count, and each one is cut at 200 characters.
 
 ```python
 to_query(
@@ -89,7 +72,7 @@ to_query(
 # 'Do you ship to Japan? How much is the premium plan? and for students?'
 ```
 
-A standalone question is left alone:
+A question that stands on its own is searched as it is:
 
 ```python
 to_query(
@@ -99,10 +82,4 @@ to_query(
 # 'How do I delete my account permanently?'
 ```
 
-<Warning>
-Follow-ups are spotted by their words, not their meaning. A new short question such as "is this store open on Sunday?" gets the earlier messages too, and after a change of topic the first message still leads.
-</Warning>
-
-## What always stays
-
-Casing, numbers, URLs, punctuation inside the question, and the text of code. Rules 1 and 2 still run inside backticks, and the backticks around code are removed. Typos are not corrected: a spell checker would damage queries that were already right.
+NRAG spots follow-ups by words such as "it", "this" and "other", and by length in Thai. It doesn't understand the message, so it gets some wrong. "Is this store open on Sunday?" is treated as a follow-up because of "this". After a change of topic, the first message of the conversation is still added.

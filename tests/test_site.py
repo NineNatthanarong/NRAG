@@ -34,10 +34,21 @@ def test_agent_prompt_is_the_same_in_the_menu_and_on_the_page():
     assert f"\n{CONFIG['agentSetup'][0]['copy']}\n```" in PAGES["adapt"]
 
 
-def test_before_and_after_pairs_are_what_the_library_returns():
-    pairs = [m for text in PAGES.values() for m in re.findall(r"^- (.+)\n\+ (.+)$", text, re.M)]
-    assert pairs
-    assert [(b, a) for b, a in pairs if nrag.to_query(b) != a] == []
+def test_typed_and_searched_tables_are_what_the_library_returns():
+    """The struck-out words are part of what was typed; a note in brackets after code is not."""
+    rows = []
+    for text in PAGES.values():
+        for table in re.findall(r"^\| Typed \| Searched \|\n.*\n((?:\|.*\n)+)", text, re.M):
+            for row in table.splitlines():
+                typed, searched = (cell.strip() for cell in row.strip("|").split(" | "))
+                code = re.match(r"`(.+?)`", typed)
+                typed = code.group(1) if code else typed
+                rows.append((typed if code else typed.replace("~~", ""), searched.strip("`")))
+                if not code:  # what is left when the struck words go is what is searched
+                    kept = re.sub(r"~~.*?~~", "", typed)
+                    assert " ".join(kept.split()) == searched
+    assert rows
+    assert [(t, s) for t, s in rows if nrag.to_query(t) != s] == []
 
 
 @pytest.mark.parametrize("page", sorted(PAGES))
