@@ -9,10 +9,14 @@
     chat = Session(index)              # or let it keep the conversation (uses titles)
     hits = chat.search(message, k=5)   # chat.reset() for a new one
 
+``search`` returns a list of (id, score), best first, 10 of them unless ``k`` says otherwise.
+``add`` returns None: the ids are the ones you pass, or 0, 1, 2, ... in the order added.
+
 No model, no network, standard library only. Documents go through ``to_document``,
 queries through ``to_query``. A query without Thai is ranked by reciprocal-rank fusion
 of three BM25 runs: Snowball-stemmed words re-scored by score regularisation, character
-4-grams (typos, word variants), and stemmed words expanded by RM3 feedback. A query with
+4-grams (typos, word variants), and stemmed words expanded by RM3 feedback;
+``Index(variants=True)`` also matches word families and one-letter typos. A query with
 Thai is ranked by BM25 over Thai words and character bigrams, its question words left out,
 plus a title boost. When documents have titles, the first 100 are then re-ranked by two
 rules: the document's title is in the query as whole words, and the document holds the kind
@@ -723,7 +727,9 @@ class Index:
         toks = _tokens(_QPUNCT.sub(" ", lower))
         linked = self._link(toks) if self._titled else []
         for name in linked[:LINK_MAX]:  # search with the title's own spelling too
-            for t in set(_terms(_PAREN.sub("", name))) - words.keys() - pairs.keys():
+            for t in dict.fromkeys(_terms(_PAREN.sub("", name))):  # not a set: same sum every run
+                if t in words or t in pairs:
+                    continue
                 terms[t] = terms.get(t, 0.0) + LINK_W / min(len(linked), LINK_MAX)
         power = 1 + LONG_IDF * y
         k1 = TH_K1 + LONG_K1 * y if self._th_k1 is None else self._th_k1

@@ -498,6 +498,54 @@ def load_miracl_th(data_dir: str = "datasets", n_distractors: int = 50_000,
     return corpus, queries, qrels
 
 
+def load_mqa_th(name: str, data_dir: str = "datasets", n_docs: int = 20_000,
+                seed: int = 7) -> Tuple[Corpus, Queries, Qrels]:
+    """Real Thai posts and their answers (MQA, clips/mqa on Hugging Face, data.th.cqa.json.gz
+    in DATA_DIR/mqa-th): "th-forum" is dek-d.com, "th-health" is the ask-a-doctor questions of
+    hd.co.th and honestdocs.co. A post is title + text, first 600 characters; its relevant
+    documents are its own answers of 40+ characters. 1,500 posts, never used for tuning
+    (the first 1,000 of the shuffle were).
+
+    shortcut: th-health is cut to the 1,500 posts' answers plus random ones up to ``n_docs``
+    (150k answers would cost $0.7 per embedder); scores are inflated, gaps comparable.
+    """
+    domains = {"th-forum": {"dek-d.com"}, "th-health": {"honestdocs.co", "hd.co.th"}}[name]
+
+    def plain(text: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
+
+    docs: List[str] = []
+    posts: List[Tuple[str, List[int]]] = []
+    seen: set[str] = set()
+    with gzip.open(os.path.join(data_dir, "mqa-th", "data.th.cqa.json.gz"), "rt",
+                   encoding="utf-8") as fh:
+        for page in map(json.loads, fh):
+            if page.get("domain") not in domains:
+                continue
+            for q in page["questions"]:
+                title, body = q.get("name") or "", q.get("text") or ""
+                same = title.strip()[:30] == body.strip()[:30]
+                post = plain(re.sub("=+", " ", body if same else f"{title} {body}"))
+                answers = [a for a in (plain(x["text"] or "") for x in q["answers"])
+                           if len(a) >= 40]
+                if post in seen or len(post) < 10 or not answers or not re.search("[ก-ฮ]", post):
+                    continue
+                seen.add(post)
+                posts.append((post[:600], list(range(len(docs), len(docs) + len(answers)))))
+                docs += answers
+    rng = random.Random(seed)
+    rng.shuffle(posts)
+    held = posts[1000:2500]
+    keep = {d for _, rel in held for d in rel}
+    if name == "th-health":
+        rest = [d for d in range(len(docs)) if d not in keep]
+        keep.update(rng.sample(rest, n_docs - len(keep)))
+    corpus = {f"{d:06d}": {"title": "", "text": docs[d]} for d in sorted(keep)}
+    queries = {f"{i:04d}": post for i, (post, _) in enumerate(held)}
+    qrels = {f"{i:04d}": {f"{d:06d}": 1 for d in rel} for i, (_, rel) in enumerate(held)}
+    return corpus, queries, qrels
+
+
 def load_topiocqa(data_dir: str = "datasets", n_corpus: int = 20_000,
                   seed: int = 0) -> Tuple[Corpus, Dict[str, Tuple[str, List[str]]], Qrels]:
     """TopiOCQA dev turns with their user history; corpus = gold passages (+ train padding).
