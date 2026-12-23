@@ -104,6 +104,7 @@ Shortcuts that look equivalent and are not:
 - **Print the final regexes.** Many are assembled from the word lists at import. From a clone, with nothing installed and Python 3.10 or later: `python -c "from nrag import rules; print(rules._EN_GREETING.pattern)"`.
 - **Regex engine.** The rules rely on lookbehind, lookahead and backreferences (`([a-z])\1{2,}` finds stretched letters). Go's `regexp` and Rust's `regex` support none of them: use an engine that does, or write those checks in code.
 - **Unicode classes.** Python's `\w`, `\b` and `\s` are Unicode-aware here. In JavaScript they are ASCII-only for `\w` and `\b` even with the `u` flag: use `[\p{L}\p{N}_]` for `\w`, and write `\b` as lookarounds on it.
+- **Syntax to convert for JavaScript.** `.pattern` does not show flags, so check the source for `re.IGNORECASE`. Then turn `(?P<name>` into `(?<name>`, a leading `(?i)` into the `i` flag, and `[^\W\d_...]` into a lookahead plus the word class. Drop the backslash from escaped spaces and other characters the `u` flag rejects. `(?i:...)` and `(?-i:...)` need a recent engine (Node 24 accepts them).
 - **Code points.** Lengths and the 200-character cut count code points, not UTF-16 units or bytes.
 - **Anchoring.** `pattern.match(s)` in Python matches at the start only. `m.lastgroup == "stay"` means the opener was recognised but must be kept.
 - **NFKC.** `rules.normalize` protects some characters from it (`10⁶` must not become `106`) and repairs Thai sara am afterwards, which NFKC splits.
