@@ -41,7 +41,7 @@ Done when each rule is marked use or skip, with the reason taken from step 1.
 
 ## Step 3: Bring the code in
 
-Source: `https://github.com/NineNatthanarong/NRAG`, or one file at a time from `https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/<path>`. `nrag/rules.py` and `nrag/lexicon.py` are about 1,000 lines each: read them in parts, to the end. The comments beside each regex say which real message forced it.
+Clone the source into a temporary folder outside the project: `git clone --depth 1 https://github.com/NineNatthanarong/NRAG`. Without git, download files with `curl` from `https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/<path>`. Web-page readers may summarise or cut a file, and the regexes and Thai strings must arrive byte for byte. `nrag/rules.py` and `nrag/lexicon.py` are about 1,000 lines each: read them in parts, to the end. The comments beside each regex say which real message forced it.
 
 **Python 3.10 or later: copy.** Put `nrag/cleaner.py`, `nrag/rules.py` and `nrag/lexicon.py` in one package folder of the project. They import only each other and the standard library, and behave exactly like the library. Call `to_query(text, history=..., glossary=...)`. To leave a rule out, remove its call in `cleaner.Cleaner`, or do not pass `history` or `glossary`.
 
@@ -102,7 +102,7 @@ Shortcuts that look equivalent and are not:
 ## Porting notes
 
 - **Print the final regexes.** Many are assembled from the word lists at import. From a clone, with nothing installed: `python -c "from nrag import rules; print(rules._EN_GREETING.pattern)"`.
-- **Lookbehind.** The rules rely on it. Go's `regexp` and Rust's `regex` do not support it: test the preceding text in code, or use an engine that does.
+- **Regex engine.** The rules rely on lookbehind, lookahead and backreferences (`([a-z])\1{2,}` finds stretched letters). Go's `regexp` and Rust's `regex` support none of them: use an engine that does, or write those checks in code.
 - **Unicode classes.** Python's `\w`, `\b` and `\s` are Unicode-aware here. In JavaScript they are ASCII-only for `\w` and `\b` even with the `u` flag: use `[\p{L}\p{N}_]` for `\w`, and write `\b` as lookarounds on it.
 - **Code points.** Lengths and the 200-character cut count code points, not UTF-16 units or bytes.
 - **Anchoring.** `pattern.match(s)` in Python matches at the start only. `m.lastgroup == "stay"` means the opener was recognised but must be kept.
@@ -122,4 +122,4 @@ Shortcuts that look equivalent and are not:
 | Thai words plus character bigrams | `retrieve._thai` | Thai has no spaces; dictionary words need pythainlp |
 | Title and answer-type boosts | `retrieve.Index._thai_ranking` | Thai questions, when documents have titles |
 
-As a whole it beats BM25 on plain words on all four test sets, and most of the embedders tested beat it on at least one: see the [table in the README](https://github.com/NineNatthanarong/NRAG#search-without-an-embedder). A project with a good embedder needs only the rules above. To copy it in Python, take `nrag/retrieve.py` and `nrag/_snowball.py` as well.
+As a whole it beats BM25 on plain words on all four test sets, and every embedder tested beats it on at least one: see the [table in the README](https://github.com/NineNatthanarong/NRAG#search-without-an-embedder). A project with a good embedder needs only the rules above. To copy it in Python, take `nrag/retrieve.py` and `nrag/_snowball.py` as well.

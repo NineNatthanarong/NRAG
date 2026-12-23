@@ -52,7 +52,7 @@ You don't have to add a young library to your project. The rules are plain MIT-l
 ```text
 Improve search quality in this project with the query-cleaning methods from NRAG, without installing NRAG as a dependency.
 
-1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It is the guide for this job, and links to the source and test cases.
+1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It is the guide for this job. Get the source it names with git clone into a temporary folder outside this project.
 2. Find where this project turns a user's message into a search query. Tell me which NRAG rules would help here, which would not and why, and wait for my go-ahead before you change code.
 3. Add the rules we agreed on, in this project's own language and style, and keep NRAG's licence notice with any code you copy or port.
 4. Run NRAG's test cases for those rules, then show me before/after pairs for messages typical of this project, and anything that got worse.
