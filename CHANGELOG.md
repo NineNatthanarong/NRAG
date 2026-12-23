@@ -6,6 +6,12 @@ All notable changes to NRAG are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `ADAPT.md`: how a coding agent brings NRAG's rules into another project without installing the
+  package, with a prompt to paste in the README and language-neutral cases in
+  `tests/data/adapt_cases.json`. `AGENTS.md` points agents to it.
+
 ## [0.4.0] — 2026-12-17
 
 Search without an embedder: `nrag.retrieve` ranks your chunks by BM25 with the message cleaned
