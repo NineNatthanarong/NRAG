@@ -34,7 +34,7 @@ to_query("Hello! How do I reset my password? Thanks in advance 🙏")
 # 'How do I reset my password?'
 ```
 
-Raises `TypeError` if `text` or a history item it reads is not a `str`, if `history` is a single string, or if `glossary` is not a mapping.
+Raises `TypeError` if `text` or a history item it reads is not a `str`, if `history` is a single string, or if `glossary` is not a mapping of `str` to `str`. Raises `ValueError` if a glossary key or value is empty, or a key is longer than 200 characters.
 
 ## Cleaner
 
@@ -97,7 +97,7 @@ index.add(docs, ids, titles=None, lead=None) -> None
 | `titles` | Optional title for each chunk, searched with the text |
 | `lead` | Optional flag for the first passage of each article, used by `lead_prior` |
 
-You can call `add()` again after searching. It raises `ValueError` when the lists differ in length, and `TypeError` when a chunk or title is not a `str`.
+Returns nothing. You can call `add()` again after searching. It raises `ValueError` when the lists differ in length, and `TypeError` when a chunk or title is not a `str`.
 
 ### Index.search
 

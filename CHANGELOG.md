@@ -15,6 +15,9 @@ All notable changes to NRAG are documented here. The format follows
   `benchmarks/compact.py`. The README and `context7.json` present the method first and the library
   second.
 - README: a text heading and a "use when / skip when" table.
+- `site/how-to.mdx`: integrations (Qdrant, LangChain, LlamaIndex, FastAPI), testing on your own
+  data, finding the rule that removed a word, upgrading, and what the package can't do.
+  `tests/test_site.py` runs its examples.
 
 ### Changed
 

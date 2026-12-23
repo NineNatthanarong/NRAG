@@ -1,6 +1,6 @@
 # The NRAG method: clean a chat message before retrieval
 
-People type to a chatbot the way they type to a person: "Hello! How do I reset my password? Thanks in advance 🙏". The greeting, thanks and emoji go into the search query and pull it away from the question. A follow-up such as "and how much is it?" finds nothing useful alone. NRAG fixes both with fixed rules, between the user's message and an existing embedder or keyword search.
+People type to a chatbot the way they type to a person: "Hello! How do I reset my password? Thanks in advance 🙏". The greeting, thanks and emoji go into the search query, and in large amounts they lowered the scores of every retriever we tested. A follow-up such as "and how much is it?" doesn't say what it is about. NRAG handles the common forms of both with fixed rules, between the user's message and an existing embedder or keyword search.
 
 It is a method, and it needs no package: the code below is short, standard library only and MIT-licensed. Copy it, or write it in the project's own language. The [nrag](https://github.com/NineNatthanarong/NRAG) library is the full reference implementation. Describes NRAG 0.4.0.
 
@@ -348,4 +348,4 @@ Shortcuts that look equivalent and are not:
 | Thai words plus character bigrams | `retrieve._thai` | Thai has no spaces; dictionary words need pythainlp |
 | Title and answer-type boosts | `retrieve.Index._thai_ranking` | Thai questions, when documents have titles |
 
-As a whole it beats BM25 on plain words on all four test sets, and every embedder tested beats it on at least one: see the [table in the README](https://github.com/NineNatthanarong/NRAG#search-without-an-embedder). A project with a good embedder needs only the rules above. To copy it in Python, take `nrag/retrieve.py` and `nrag/_snowball.py` as well.
+As a whole it beats BM25 on plain words on all four test sets, and every embedder tested beats it on at least one: see the [table in the README](https://github.com/NineNatthanarong/NRAG#search-without-an-embedder). If the project's embedder already finds more than this on its own data, skip this section. To copy it in Python, take `nrag/retrieve.py` and `nrag/_snowball.py` as well.

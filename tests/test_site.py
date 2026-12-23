@@ -23,7 +23,7 @@ def test_navigation_lists_every_page():
 
 def test_internal_links_and_headings_exist():
     for name, text in PAGES.items():
-        for page, anchor in re.findall(r'(?:\]\(|href=")/(\w+)(?:#([\w-]+))?[)"]', text):
+        for page, anchor in re.findall(r'(?:\]\(|href=")/([\w-]+)(?:#([\w-]+))?[)"]', text):
             assert page in PAGES, (name, page)
             headings = re.findall(r"^#+ (.+)$", PAGES[page], re.M)
             slugs = {re.sub(r"[^\w-]", "", h.lower().replace(" ", "-")) for h in headings}
@@ -69,6 +69,20 @@ def test_method_code_runs_and_is_the_code_in_the_guide():
         exec(block, names)  # its own asserts check it
         assert "# NRAG method, compact form" not in guide or block in guide
     assert "to_query" in names
+
+
+def test_how_to_examples_run():
+    """Those that need another package are only compiled here."""
+    names: dict = {}
+    for block in re.findall(r"```python\n(.*?)```", PAGES["code"], re.S):
+        exec(block, names)  # "Turn a rule off" builds on the copied functions
+    ran = 0
+    for block in re.findall(r"```python\n(.*?)```", PAGES["how-to"], re.S):
+        code = compile(block, "how-to", "exec")
+        if not re.search(r"^from (?:openai|langchain_core|llama_index|fastapi)\b", block, re.M):
+            exec(code, dict(names))
+            ran += 1
+    assert ran == 8
 
 
 def test_api_page_describes_this_version():
