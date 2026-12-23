@@ -17,7 +17,7 @@
 
 ---
 
-Users type to a chatbot the way they type to a person: *"hi there! how do I reset my password?? thanks 🙏"*, *"สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ"*, *"and who starred in it?"*. Greetings, thanks, polite particles, emoji and stretched letters all go into the search query. In our tests, large amounts of this noise, added by a script, lowered the scores of all eight retrievers. NRAG removes the common forms with fixed rules, in about 50 µs, before your existing embedder sees the text.
+Users type to a chatbot the way they type to a person: *"hi there! how do I reset my password?? thanks 🙏"*, *"สวัสดีค่ะ อยากทราบว่าค่าส่งไปเชียงใหม่เท่าไหร่คะ"*, *"and who starred in it?"*. Greetings, thanks, polite particles, emoji and stretched letters all go into the search query. In our tests, large amounts of this noise, added by a script, lowered the scores of all eight retrievers. NRAG removes the common forms with fixed rules, in about 60 µs, before your existing embedder sees the text.
 
 ```text
 "Hello! How do I reset my password? Thanks in advance 🙏"   ->  "How do I reset my password?"
@@ -84,9 +84,10 @@ The metric is nDCG@10, from 0 to 1. Eight retrievers were tested: BM25, TF-IDF a
 | Thai messages with a lot of chat noise | BM25 +81%, TF-IDF +19%, multilingual embedders +3% to +19% | Yes |
 | A medium amount of noise, English | +1% to +6%, mean of three datasets | A little. In 6 of 30 tests, Thai included, the confidence interval includes zero |
 | Follow-up questions such as "who directed it?" | +59% to +119% with `history` | Yes, with every retriever tested |
-| Messages with no noise | within ±0.0007 on average | It changes almost nothing |
-| Search with no model at all, `Index()` | +0.02 to +0.15 over BM25 on plain words | When you can't run an embedder. A good embedder finds more |
-| Cost per message | @@CLEAN50@@ µs, no model call, no dependency | |
+| Real posts from two Thai sites | −0.002 to +0.005 (absolute) | No. The posts are long, so a greeting or a particle is a small part of them |
+| Messages with no noise | within ±0.0007 (absolute), on average | It changes almost nothing |
+| Search with no model at all, `Index()` | +0.02 to +0.22 (absolute) over BM25 on plain words, six query sets | When you can't run an embedder. A good embedder finds more |
+| Cost per message | about 60 µs, no model call, no dependency | |
 
 What to know before you quote these numbers:
 
@@ -95,7 +96,6 @@ What to know before you quote these numbers:
 - **Some messages get worse.** With a lot of noise, over all 30 tests, 11% of the queries gained a relevant result in the top 3 and 2% lost one. With `history`, 16% to 23% of follow-ups gained one and 3% to 7% lost one. We read the 20 worst losses of one embedder: nearly all were conversations that had moved to another topic, where the first message pulls the search back.
 - **History sent with a new question costs a little:** up to 0.013 nDCG@10 (fiqa, MIRACL-th). In a simulated mix on six embedders, `history` paid off once 10% of messages were follow-ups. Your break-even may differ ([docs/diy-vs-nrag.md](https://github.com/NineNatthanarong/NRAG/blob/main/docs/diy-vs-nrag.md)).
 - **A careful regex scores about the same on English.** In that comparison `to_query()` did not find more than a well-written regex. What it adds is that numbers, codes, negations and names such as "Hey Jude" survive.
-@@POSTCLEAN@@
 
 ![Dumbbell chart. to_query() wins back 75 to 88% of what heavy chat noise costs, on scifact, nfcorpus and fiqa. Gain over the noisy query at heavy noise: TF-IDF +37%, BM25 +32%, all-MiniLM-L6-v2 +25%, bge-base-en-v1.5 +24%, bge-m3 +13%, text-embedding-3-small +12%, multilingual-e5-large +11%, Qwen3-Embedding-4B +6%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
 
@@ -238,7 +238,18 @@ The gain is significant everywhere except `Index(variants=True)` on scifact. On 
 
 **Real Thai posts.** Two sets of posts people wrote on Thai sites (from the public `clips/mqa` data), 1,500 posts each. A post counts as answered when its own answer is found. Nobody judged the other answers, so compare rows only.
 
-@@POSTTABLE@@
+| | web forum, 27,824 answers | health sites, 20,000 answers |
+|---|---|---|
+| `Index()` | 0.259 | 0.177 |
+| `Index()` in 0.4.0 | 0.116 | 0.147 |
+| BM25 on plain words | 0.043 | 0.062 |
+| TF-IDF | 0.143 | 0.120 |
+| bge-m3 | 0.345 | 0.300 |
+| multilingual-e5-large | 0.379 | 0.306 |
+| text-embedding-3-small | 0.123 | 0.091 |
+| Qwen3-Embedding-4B | 0.354 | 0.379 |
+
+The two English-only embedders score 0.03 or less. Every difference between `Index()` and another row is significant. The rules for long messages were developed on other posts from the same source, and the health answers are a sample of about 150,000. Cleaning the post with `to_query()` first changed these scores by −0.002 to +0.005, depending on the retriever.
 
 **All of Thai Wikipedia.** On MIRACL-th's full corpus (542,166 passages) `Index()` scores 0.592. That is +0.008 over 0.4.0, and the interval [−0.002, +0.018] includes zero. With `lead_prior=0.1` it scores 0.628, +0.017 [+0.008, +0.025] over 0.4.0 with the same setting. No embedder was run on the full corpus.
 
@@ -252,7 +263,14 @@ The settings were chosen on train and dev splits, but earlier test results sugge
 python benchmarks/retrieve_bench.py --data-dir datasets --sections --cost
 ```
 
-@@COSTTABLE@@
+| | chunks | build | memory | search p50 (p99) | `fusion=False`: build, memory, p50 |
+|---|---|---|---|---|---|
+| scifact | 5.2k | 3.2 s | 66 MB | 13 ms (30 ms) | 2.3 s, 25 MB, 0.6 ms |
+| fiqa | 58k | 23 s | 328 MB | 59 ms (113 ms) | 11 s, 125 MB, 6.0 ms |
+| MIRACL-th (Thai, with pythainlp) | 57k | 36 s | 339 MB | 56 ms (161 ms) | same search |
+| Thai web forum, long posts | 28k | 12 s | 116 MB | 23 ms (79 ms) | same search |
+
+One run each on an Apple M4 that was busy with other programs (load average 4 to 9), so an idle machine should be faster. Memory is what the index keeps. The whole process peaked at 137 to 569 MB, dataset included. 0.4.0, timed next to it, took about the same time, except on the long Thai posts, where a search took 104 ms. `variants=True` adds about 1 to 3 ms to a search. No embedder or LLM rewriter was timed, so these numbers don't say how much faster NRAG is than either.
 
 ## Benchmark details
 
@@ -309,8 +327,8 @@ The other measurements, in short:
 
 On an Apple M4, measured with `benchmarks/perf_bench.py` over 10,000 synthetic chat messages averaging 208 characters:
 
-- **Per call:** median (p50) 47.1 µs, p99 78.2 µs.
-- **Import:** about 16 ms cold.
+- **Per call:** median (p50) 51 to 61 µs, p99 85 to 168 µs, over six runs on a machine that was busy with other programs.
+- **Import:** about 20 ms cold.
 
 ## Reproducing the benchmark
 
@@ -337,6 +355,8 @@ Then run it:
 ```bash
 OPENROUTER_API_KEY=... python benchmarks/clean_bench.py --phase 2 --conv
 ```
+
+Add `--all-langs` to run the English-only embedders on Thai too, and `--datasets th-forum th-health --levels` for the real Thai posts. The whole 2026-12-23 run cost $0.60. Not run, because of cost: embedders on the full MIRACL-th corpus and on all 150,000 health answers.
 
 Each run takes a cost cap, `--cost-cap` ($5 by default). Embeddings are cached in `.bench_cache/`.
 

@@ -32,7 +32,7 @@ All notable changes to NRAG are documented here. The format follows
 - Package description, keywords, classifiers and links say what NRAG does more plainly.
 - Thai search in `Index`: long messages rely less on character bigrams, titles match with or without
   a class noun or in another spelling, and "how many" and "how tall" questions look for a number with
-  the right classifier or unit. nDCG@10 against 0.4.0: @@CLPOSTS@@, MIRACL-th +0.004
+  the right classifier or unit. nDCG@10 against 0.4.0: +0.143 and +0.030 on two sets of real Thai posts, MIRACL-th +0.004
   (interval includes zero). English rankings are the same as in 0.4.0.
 - Results in the README and on the site were measured again. The cleaning scores did not move. The
   gain from `history` is now reported on the 2,309 turns that have an earlier question

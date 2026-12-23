@@ -256,7 +256,7 @@ Done when you can name the file and function, and list real or realistic message
 
 What was measured, as nDCG@10 (conditions and confidence intervals are in the [README](https://github.com/NineNatthanarong/NRAG#results)):
 
-- **Rules 1 to 3 together:** +6% to +37% under heavy chat noise, depending on the retriever (8 tested, mean of three English datasets). The noise is synthetic. At medium noise, +1% to +6%, and in 6 of 30 tests the confidence interval includes zero. On clean queries the mean moves by at most 0.0007. Keyword search and small embedders gain most; large LLM-based embedders gain least.
+- **Rules 1 to 3 together:** +6% to +37% under heavy chat noise, depending on the retriever (8 tested, mean of three English datasets). The noise is synthetic. At medium noise, +1% to +6%, and in 6 of 30 tests the confidence interval includes zero. On clean queries the mean moves by at most 0.0007. On long posts from two real Thai sites, cleaning moved it by −0.002 to +0.005. Keyword search and small embedders gain most; large LLM-based embedders gain least.
 - **Rule 5:** +59% to +119% on English questions that come after an earlier one (2,309 TopiOCQA turns). This is in-sample: the rule was developed on those conversations. 3% to 7% of these questions lost a relevant result from the top 3; the worst cases we read were changes of topic. An unrelated new question sent with history loses up to 0.013.
 - **Rule 4:** no retrieval measurement.
 
