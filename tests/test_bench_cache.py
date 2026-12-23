@@ -443,3 +443,29 @@ def test_a_short_batch_is_resent_and_paid_for(tmp_path, fake, monkeypatch):
     )
     assert len(sent) == 2 and out.shape[0] == 2
     assert meta["cost"] > 1e-9  # the short reply may be billed too
+
+
+def test_mqa_forum_keeps_the_answers_of_every_post(tmp_path):
+    """Dropping other posts' answers would leave only right-ish documents to search."""
+    import gzip
+    import json
+
+    post = "ถามเรื่องที่ {} หน่อยค่ะ"
+    pages = [
+        {
+            "domain": "dek-d.com",
+            "questions": [
+                {"name": "", "text": post.format(i), "answers": [{"text": f"{i} " * 30}]}
+            ],
+        }
+        for i in range(1100)
+    ]
+    f = tmp_path / "mqa-th" / "data.th.cqa.json.gz"
+    f.parent.mkdir()
+    with gzip.open(f, "wt", encoding="utf-8") as fh:
+        fh.write("\n".join(map(json.dumps, pages)))
+    corpus, queries, qrels = bench_common.load_mqa_th("th-forum", str(tmp_path))
+    assert (len(corpus), len(queries)) == (1100, 100)
+    for q, text in queries.items():  # each post's own answer is the relevant one
+        (d,) = qrels[q]
+        assert text == post.format(corpus[d]["text"].split()[0])

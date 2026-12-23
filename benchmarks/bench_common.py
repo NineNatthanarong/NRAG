@@ -530,6 +530,8 @@ def load_mqa_th(name: str, data_dir: str = "datasets", n_docs: int = 20_000,
     documents are its own answers of 40+ characters. 1,500 posts, never used for tuning
     (the first 1,000 of the shuffle were).
 
+    th-forum searches every answer on the board.
+
     shortcut: th-health is cut to the 1,500 posts' answers plus random ones up to ``n_docs``
     (150k answers would cost $0.7 per embedder); scores are inflated, gaps comparable.
     """
@@ -560,8 +562,9 @@ def load_mqa_th(name: str, data_dir: str = "datasets", n_docs: int = 20_000,
     rng = random.Random(seed)
     rng.shuffle(posts)
     held = posts[1000:2500]
-    keep = {d for _, rel in held for d in rel}
+    keep = set(range(len(docs)))
     if name == "th-health":
+        keep = {d for _, rel in held for d in rel}
         rest = [d for d in range(len(docs)) if d not in keep]
         keep.update(rng.sample(rest, n_docs - len(keep)))
     corpus = {f"{d:06d}": {"title": "", "text": docs[d]} for d in sorted(keep)}
