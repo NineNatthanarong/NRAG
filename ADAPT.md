@@ -101,7 +101,7 @@ Shortcuts that look equivalent and are not:
 
 ## Porting notes
 
-- **Print the final regexes.** Many are assembled from the word lists at import. From a clone, with nothing installed: `python -c "from nrag import rules; print(rules._EN_GREETING.pattern)"`.
+- **Print the final regexes.** Many are assembled from the word lists at import. From a clone, with nothing installed and Python 3.10 or later: `python -c "from nrag import rules; print(rules._EN_GREETING.pattern)"`.
 - **Regex engine.** The rules rely on lookbehind, lookahead and backreferences (`([a-z])\1{2,}` finds stretched letters). Go's `regexp` and Rust's `regex` support none of them: use an engine that does, or write those checks in code.
 - **Unicode classes.** Python's `\w`, `\b` and `\s` are Unicode-aware here. In JavaScript they are ASCII-only for `\w` and `\b` even with the `u` flag: use `[\p{L}\p{N}_]` for `\w`, and write `\b` as lookarounds on it.
 - **Code points.** Lengths and the 200-character cut count code points, not UTF-16 units or bytes.
