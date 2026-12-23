@@ -494,6 +494,47 @@ EN_FUNCTION_WORDS = frozenset(
     )
 )
 
+# Rule 4: a glossary key that is also one of these (IT, US, OR, WHO) must be typed in its own
+# capitals. Grammar words only: a lower-case "pin", "ram" or "aids" may well be the abbreviation.
+EN_EVERYDAY_WORDS = (
+    EN_FUNCTION_WORDS
+    | frozenset(EN_PRONOUNS)
+    | frozenset(
+        [
+            "all",
+            "am",
+            "any",
+            "as",
+            "be",
+            "been",
+            "but",
+            "from",
+            "had",
+            "has",
+            "have",
+            "i",
+            "if",
+            "into",
+            "me",
+            "my",
+            "nor",
+            "not",
+            "now",
+            "off",
+            "our",
+            "out",
+            "per",
+            "than",
+            "there",
+            "up",
+            "us",
+            "we",
+            "you",
+            "your",
+        ]
+    )
+)
+
 # Common English words spelled with a double letter (general English, not taken from any
 # benchmark). Rule 1 collapses a stretched run (3+ of a letter) to two letters only when that
 # spells one of these, with an -s/-es/-ed/-ing/-er/-ly ending or none: "goooood" -> good,
