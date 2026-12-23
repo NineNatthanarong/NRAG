@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import multiprocessing
 import random
 import re
 import sys
@@ -32,6 +33,9 @@ LABELS = Path(__file__).resolve().parent / "data" / "short_thai_labels.tsv"
 SEEDS = range(5)
 METRICS = ("ndcg@10", "recall@10", "hit@5")
 HEALTH = {"honestdocs.co", "hd.co.th"}
+LOADERS = {"health": "load_health", "miracl": "load_miracl"}
+KINDS = ("bm25", "tfidf", "index")
+WORKERS = 4
 
 
 def fires_on_length(message: str) -> bool:
@@ -99,6 +103,7 @@ def load_miracl(root: Path, n_distractors: int = 50_000):
 
 
 def labels() -> dict[str, str]:
+    """One "context" message is left out of the file: it is only a person's name."""
     rows = [line.split("\t") for line in LABELS.read_text(encoding="utf-8").splitlines()[1:]]
     return {message: label for label, message in rows}
 
@@ -138,37 +143,55 @@ def summary(rows: list[dict], cond: str, metric: str) -> dict:
             "ci": boot(d), "better": int((d >= 0.1).sum()), "worse": int((d <= -0.1).sum())}
 
 
-def run(root: Path) -> dict:
+def search_all(search, queries: list[str]) -> dict[str, dict[str, float]]:
+    """Each distinct query once, in forked workers that share the built index."""
+    global _search
+    _search = search
+    with multiprocessing.get_context("fork").Pool(WORKERS) as pool:
+        return dict(zip(queries, pool.map(_call, queries, chunksize=8), strict=True))
+
+
+def _call(query: str) -> dict[str, float]:
+    return _search(query)
+
+
+def run(root: Path, sets: list[str], kinds: list[str]) -> dict:
     result: dict = {}
     label_of = labels()
-    for name, load in (("health", load_health), ("miracl", load_miracl)):
-        corpus, posts, rel = load(root)
+    for name in sets:
+        corpus, posts, rel = globals()[LOADERS[name]](root)
         short = [p for p in posts if p in rel and fires_on_length(p)]
         rate = sum(map(fires_on_length, posts)) / len(posts)
         ids = list(corpus)
         texts = [" ".join(corpus[d]).strip() for d in ids]
         by_post = LexicalIndex("bm25", posts)
         hist = {m: histories(m, posts, [posts[i] for i, _ in by_post.search(m, 20)]) for m in short}
-        index = Index()
-        index.add([corpus[d][1] for d in ids], ids, titles=[corpus[d][0] for d in ids])
-        searchers = {"index": lambda q, ix=index: dict(ix.search(q, k=10))}
-        for kind in ("bm25", "tfidf"):
-            lex = LexicalIndex(kind, texts)
-            searchers[kind] = lambda q, ix=lex: {ids[i]: s for i, s in ix.search(q, 10)}
         print(f"{name}: {len(posts)} messages, {rate:.2%} fire on length alone; "
               f"{len(short)} scored, {len(ids)} documents", flush=True)
-        for kind, search in searchers.items():
-            def score(q, m, search=search):
-                got = {"q": search(q)}
+        asked = {m: {c: [to_query(m, history=h) for h in hs] for c, hs in hist[m].items()}
+                 for m in short}
+        distinct = list(dict.fromkeys(
+            [to_query(m) for m in short] + [q for a in asked.values() for qs in a.values() for q in qs]
+        ))
+        for kind in kinds:
+            if kind == "index":
+                index = Index()
+                index.add([corpus[d][1] for d in ids], ids, titles=[corpus[d][0] for d in ids])
+                found = search_all(lambda q, ix=index: dict(ix.search(q, k=10)), distinct)
+            else:
+                lex = LexicalIndex(kind, texts)
+                found = search_all(lambda q, ix=lex: {ids[i]: s for i, s in ix.search(q, 10)}, distinct)
+
+            def score(q, m, found=found):
+                got = {"q": found[q]}
                 return {k: per_query({"q": rel[m]}, got, k)["q"] for k in METRICS}
 
             rows = []
             for m in short:
-                row = {"message": m, "label": label_of.get(m, "alone") if name == "health" else "alone",
+                row = {"message": m, "label": label_of.get(m, "context") if name == "health" else "alone",
                        "none": score(to_query(m), m), "queries": {}}
-                for cond, hs in hist[m].items():
-                    qs = [to_query(m, history=h) for h in hs]
-                    assert all(q != to_query(m) for q in qs), (m, hs)
+                for cond, qs in asked[m].items():
+                    assert all(q != to_query(m) for q in qs), (m, qs)
                     s = [score(q, m) for q in qs]
                     row[cond] = {k: [x[k] for x in s] for k in METRICS}
                     row["queries"][cond] = qs
@@ -196,13 +219,15 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data-dir", type=Path, required=True)
     ap.add_argument("--list", action="store_true", help="print the short health messages and stop")
+    ap.add_argument("--sets", nargs="+", choices=LOADERS, default=list(LOADERS))
+    ap.add_argument("--kinds", nargs="+", choices=KINDS, default=list(KINDS))
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
     if args.list:
         _, posts, rel = load_health(args.data_dir)
         print("\n".join(p for p in posts if fires_on_length(p)))
         return 0
-    result = run(args.data_dir)
+    result = run(args.data_dir, args.sets, args.kinds)
     if args.out:
         args.out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0

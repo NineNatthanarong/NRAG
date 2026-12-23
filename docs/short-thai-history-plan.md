@@ -80,4 +80,40 @@ with their queries, the `context` messages, and the result by message length (8 
 
 ## Amendments
 
-None yet.
+- After the first scores: the search was split into parallel processes and the script got `--sets` and
+  `--kinds`. Scoring did not change.
+- After the first scores: one `context` message that is only a person's name was removed from the
+  label file; the script still counts it as `context`.
+
+## Results
+
+**The rule harms.** On the primary test, one unrelated earlier message takes BM25 nDCG@10 from
+0.088 to 0.003 (-0.086, 95% interval -0.113 to -0.060; the bar was -0.02). MIRACL agrees.
+
+nDCG@10, messages that stand alone; the other columns are the change against the message alone:
+
+| Set | Search | Message alone | + 1 random | + 2 random | + 1 similar | Worse / better (1 random) |
+|---|---|---:|---:|---:|---:|---:|
+| health (245) | bm25 | 0.088 | -0.086 [-0.113, -0.060] | -0.088 [-0.116, -0.062] | -0.069 [-0.095, -0.044] | 43 / 0 |
+| health (245) | tfidf | 0.028 | -0.026 [-0.040, -0.013] | -0.026 [-0.042, -0.013] | -0.013 [-0.025, -0.002] | 19 / 1 |
+| miracl (44) | bm25 | 0.206 | -0.184 [-0.264, -0.111] | -0.202 [-0.292, -0.121] | -0.106 [-0.184, -0.022] | 20 / 0 |
+| miracl (44) | tfidf | 0.239 | -0.146 [-0.213, -0.082] | -0.193 [-0.272, -0.118] | -0.068 [-0.116, -0.023] | 19 / 1 |
+| miracl (44) | index | 0.556 | -0.445 [-0.542, -0.350] | -0.513 [-0.618, -0.407] | -0.303 [-0.415, -0.195] | 35 / 0 |
+
+Every number: `benchmarks/results/short_thai_bench.json`. 0.66% of the health posts and 1.19% of the MIRACL
+questions fire on length alone, so the harm averaged over a whole set of first messages is small. The
+share in real chat is unknown.
+
+- **`context` messages (71, health):** 0.000 in BM25 and TF-IDF with and without history. The set cannot show a gain
+  there: the right answer depends on a conversation we do not have.
+- **Length (BM25, one random):** no shorter limit is safe on health. 8 characters or fewer -0.039 of
+  0.042 (18 messages), 9-12 -0.094 of 0.099 (67), 13-15 -0.087 of 0.089 (160).
+- **Length of the added text (not in the plan, health, BM25):** up to 20 characters 0.075 -> 0.058 (28
+  draws), 21-40 0.097 -> 0.009 (139), over 40 almost 0. Health posts are longer than most chat
+  messages, but MIRACL's earlier questions are short and lose as much.
+- **Worst losses:** "สังฆทาน คืออะไร?" after a question about a BTS album, 1.00 -> 0.13 (mean of 5
+  draws); "โปรตอน คืออะไร ?" 1.00 -> 0.15; "ปวดตรงไหล่" 1.00 -> 0.00.
+- **Best gains, similar history only:** "ควอนตัม คืออะไร?" 0.00 -> 1.00, "ชอบปวดหัวบ่อยๆ" 0.00 -> 0.42.
+
+What this does not say: how much the rule gains on real short follow-ups. A changed rule needs new
+messages to be tested on, since these have now been read.
