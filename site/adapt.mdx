@@ -1,0 +1,53 @@
+---
+title: Use it without installing
+description: "A prompt that has your coding agent add NRAG's rules to an existing project, without adding a dependency."
+keywords: ["coding agent", "adapt", "port", "no dependency"]
+---
+
+Open your project in Claude Code, Codex, Cursor or a similar agent and paste this:
+
+```text wrap
+Improve search quality in this project with the NRAG query-cleaning method, without installing NRAG as a dependency.
+
+1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It has the method as short code blocks, and the steps for adapting them. If you need the full rules, get the source with git clone into a temporary folder outside this project.
+2. Find where this project turns a user's message into a search query. Tell me which NRAG rules would help here, which would not and why, and wait for my go-ahead before you change code.
+3. Add the rules we agreed on, in this project's own language and style, and keep NRAG's licence notice with any code you copy or port.
+4. Run NRAG's test cases for those rules, then show me before/after pairs for messages typical of this project, and anything that got worse.
+```
+
+The prompt asks the agent to stop and tell you which rules it wants to use before it edits anything.
+
+<Visibility for="agents">
+If you are the agent doing this job, read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full before you start. This page is only a summary of it. If you need the full rules, take the source with `git clone --depth 1 https://github.com/NineNatthanarong/NRAG` into a temporary folder outside the project: the regexes and Thai strings must arrive byte for byte.
+</Visibility>
+
+## Picking rules
+
+You rarely need all five.
+
+| If your messages have | Use |
+|---|---|
+| Invisible characters, full-width letters, words like `goooood` or `มากกกก` | [Normalize](/rules#normalize) |
+| Emoji, HTML tags, `**bold**` | [Strip markup](/rules#strip-markup) |
+| Greetings, thanks, Thai polite particles | [Strip filler](/rules#strip-filler) |
+| Abbreviations your documents write out in full | [Glossary](/rules#glossary) |
+| Follow-ups like "who directed it?" | [History](/rules#history) |
+
+Skip the history rule if an LLM already turns each message into a standalone question.
+
+## Doing it by hand
+
+Find the line where the user's message goes into your embedder or search call, and clean the message just before it. Use the cleaned text for the search only. The chat model, the interface and your logs should keep what the user wrote.
+
+The [short version of the code](/code) covers the common cases in Python. For everything the library does, copy `cleaner.py`, `rules.py` and `lexicon.py` from the repository; they import nothing outside the standard library. [ADAPT.md](https://github.com/NineNatthanarong/NRAG/blob/main/ADAPT.md) has notes on porting to JavaScript, Go and Rust.
+
+To check your copy, run it against [adapt_cases.json](https://github.com/NineNatthanarong/NRAG/blob/main/tests/data/adapt_cases.json), a JSON list of messages and expected results. Then try it on real messages from your own logs.
+
+## License
+
+NRAG is MIT-licensed, so keep its copyright and permission notice with the code you copy. It also helps to note the commit you copied from:
+
+```text wrap
+NRAG method (MIT), commit <sha>
+https://github.com/NineNatthanarong/NRAG
+```

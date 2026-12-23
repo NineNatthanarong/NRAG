@@ -1,0 +1,206 @@
+---
+title: Code to copy
+description: "NRAG as plain Python functions: normalize, strip emoji and markup, strip greetings, add history to follow-ups."
+keywords: ["clean chat message", "remove greetings from query", "query preprocessing code", "follow-up question"]
+---
+
+This is a shorter version of [the rules](/rules), written to be pasted into a project. It needs Python 3.10 or later and nothing else. The `assert` lines at the end of each block check that it works; you can delete them.
+
+With BM25 and heavy generated chat noise, this code brings nDCG@10 from 0.592 to 0.649 on scifact, and from 0.272 to 0.468 on Thai MIRACL. The full library gets 0.654 and 0.494.
+
+## Normalize
+
+Removes invisible characters and shortens stretched letters. It only touches whole words, so URLs, hashtags and codes keep their repeats.
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+import unicodedata
+
+DOUBLED = set("good cool too soon need see seen free book week feel food look room school been keep".split())
+
+
+def shorten(match):
+    word = match.group()
+    # Guard: a word that is only the run (yyyy), a size (xxxl) or a Roman numeral (xviii).
+    if re.fullmatch(r"(?i)(.)\1*|x+[ls]|[ivxlcdm]+", word):
+        return word
+    one, two = (re.sub(r"([aeiouy])\1{2,}|([a-z])\2{3,}", keep, word, flags=re.I) for keep in (r"\1\2", r"\1\1\2\2"))
+    return two if two.lower() in DOUBLED else one
+
+
+def normalize(text):
+    text = re.sub("[\u00ad\u200b\u200e\u200f\u2060\ufeff]", "", text)  # invisible characters
+    # Full-width letters only. Guard: NFKC on the whole text turns 10⁶ into 106.
+    text = re.sub("[\uff01-\uff5e]+", lambda m: unicodedata.normalize("NFKC", m.group()), text)
+    text = re.sub("\u0e4d([\u0e48-\u0e4b]?)\u0e32", "\\1\u0e33", text)  # Thai sara am typed as two characters
+    text = text.replace("\u0e40\u0e40", "\u0e41")  # two sara e typed for sara ae
+    text = re.sub("([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\1+", r"\1", text)  # Thai vowels never repeat
+    text = re.sub("([\u0e01-\u0e2e])\\1{3,}", r"\1", text)
+    # Guard: only whole Latin words, never part of a URL, #tag, @name, path or code with digits.
+    text = re.sub(r"(?<![\w#@/.:])[A-Za-z]+(?![\w@/:]|\.\w)", shorten, text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+assert normalize("pleeease help, it is goooood") == "please help, it is good"
+assert normalize("ราคาเท่าไหร่ มากกกก") == "ราคาเท่าไหร่ มาก"
+assert normalize("$4,000 for size xxxl, color #ffffff") == "$4,000 for size xxxl, color #ffffff"
+```
+
+## Strip emoji and markup
+
+Leaves the emoji alone when the message is asking about it.
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+
+EMOJI = "[\U0001f000-\U0001faff\u2600-\u266c\u2670-\u2712\u2719-\u27bf\ufe0f]+"
+
+
+def strip_markup(text):
+    text = re.sub(r"(?<!\w)\*\*(?=\w)([^*]+)(?<=\S)\*\*(?!\w)", r"\1", text)  # **bold**, not 2**31
+    # Guard: an emoji the message asks about is the question.
+    if not re.search(r"(?i)\b(?:emojis?|icons?|symbols?|stickers?|mean(?:s|ing)?)\b|อีโมจิ|ไอคอน|หมายถึง|แปลว่า", text):
+        text = re.sub(EMOJI, " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+assert strip_markup("**Where** is my order 😭😭") == "Where is my order"
+assert strip_markup("what does 🙏 mean") == "what does 🙏 mean"
+```
+
+## Strip greetings and thanks
+
+Greetings go only from the start of the message, and thanks only after a finished sentence.
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+
+# Start of the message, and only before punctuation or a word that opens a question.
+OPENING = re.compile(
+    r"(?i)^(?:hi|hello|hey|good (?:morning|afternoon|evening))(?:\s+(?:there|team|everyone))?"
+    r"(?:[,.!]+(?=\s)(?!\s*world\b)|(?=\s+(?:how|what|where|when|why|who|which|can i|can you|could you)\b))\s*"
+)
+# End of the message, and only after a finished sentence.
+CLOSING = re.compile(
+    r"(?i)(?<=[.!?])\s+(?:many thanks|thanks|thank you|thx)"
+    r"(?:\s+(?:so much|very much|a lot|in advance|again|for your (?:help|time)))?[\s.!]*$"
+)
+TH_POLITE = "(?:ครับผม|ครับ|ค่ะ|คะ|จ้า|จ้ะ)"
+TH_OPENING = re.compile(
+    f"^(?:(?:สวัสดี|หวัดดี){TH_POLITE}(?=\\s|$)\\s*)?"
+    "(?:(?:อยากทราบว่า|อยากถามว่า|อยากรู้ว่า|รบกวนสอบถามว่า|ขอสอบถามว่า)\\s*)?"
+)
+TH_CLOSING = re.compile(f"\\s(?:ขอบคุณ)(?:มาก|ล่วงหน้า)?(?:นะ)?{TH_POLITE}[\\s.!]*$")
+# End of a clause, attached to a Thai word: never the start of a longer word such as คะแนน.
+TH_PARTICLE = re.compile(f"(?<=[\u0e01-\u0e4e])(?<![\u0e40-\u0e44])(?<!รา)(?<!โย){TH_POLITE}(?=[\\s,.!?]|$)")
+# Guard: a question about the words themselves keeps them.
+ABOUT_WORDS = re.compile(r"(?i)translat|how (?:do|would|to) .{0,8}(?:say|write|spell)|พูดว่า|แปลว่า|เรียกว่า|เขียน|สะกด|[\"'`“‘]")
+
+
+def strip_filler(text):
+    if ABOUT_WORDS.search(text):
+        return text
+    out = TH_CLOSING.sub("", CLOSING.sub("", TH_OPENING.sub("", OPENING.sub("", text))))
+    out = TH_PARTICLE.sub("", out).strip()
+    return out if re.search(r"\w", out) else text  # Guard: never return an empty query.
+
+
+assert strip_filler("Hello! How do I reset my password? Thanks in advance") == "How do I reset my password?"
+assert strip_filler("สวัสดีค่ะ อยากทราบว่าค่าส่งเท่าไหร่คะ ขอบคุณค่ะ") == "ค่าส่งเท่าไหร่"
+for content in ("Hey Jude chords", "hello world in rust", "คะแนนสอบออกวันไหน", "how do you say thank you in Thai", "thanks!"):
+    assert strip_filler(content) == content
+```
+
+## Add history
+
+`is_follow_up` decides whether the earlier messages are needed. Don't skip it: adding history to every message drags new questions back to the old topic.
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+
+POINTS_BACK = re.compile(r"(?i)^and\s|\b(?:what about|how about|that one|this one)\b")
+PRONOUN = re.compile(r"(?i)\b(?:it|its|he|him|his|she|her|they|them|their|this|that|these|those)\b(?!-)")
+MORE = re.compile(r"(?i)\b(?:else|other|another|besides|also)\b")
+THE = re.compile(r"(?i)\bthe\b")  # "what about the price?", typed in lower case
+TH_POINTS_BACK = re.compile("^แล้ว(?!แต่)|อันนั้น|อันนี้|ตัวนั้น|ตัวนี้|อันเดิม")
+SMALL_TALK = re.compile(r"(?i)^(?:ok(?:ay)?|thanks|thank you|yes|no|ครับ|ค่ะ|โอเค|ขอบคุณ|[\s.,!])+$")
+
+
+def is_follow_up(query):
+    if re.search("[\u0e00-\u0e7f]", query):
+        size = len(re.sub(r"\s", "", query))
+        return size <= 15 or (size <= 40 and bool(TH_POINTS_BACK.search(query)))
+    words = len(query.split())
+    if words <= 8 and (PRONOUN.search(query) or (THE.search(query) and not re.search("[A-Z0-9]", query[1:]))):
+        return True
+    return words <= 12 and bool(POINTS_BACK.search(query) or MORE.search(query))
+
+
+def add_history(query, earlier):
+    """earlier: the user's previous messages after steps 1 to 3, oldest first, no assistant replies."""
+    earlier = [turn for turn in earlier if turn and not SMALL_TALK.match(turn)]
+    if not earlier or not is_follow_up(query):
+        return query  # Guard: history added to a new question sends the search to the old topic.
+    # The first message holds the topic; the latest holds what "it" points at.
+    return " ".join(dict.fromkeys([earlier[0][:200], earlier[-1][:200], query]))
+
+
+assert add_history("and for students?", ["Do you ship to Japan?", "How much is the premium plan?", "ok thanks"]) == (
+    "Do you ship to Japan? How much is the premium plan? and for students?"
+)
+assert add_history("refund policy?", ["Do you ship to Japan?"]) == "refund policy?"
+```
+
+## Expand abbreviations
+
+Optional. Run it after stripping greetings and before adding history.
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+
+
+def expand(query, glossary):
+    """Run between steps 3 and 4. The abbreviation stays, because documents may use either form."""
+    full = {short.lower(): text for short, text in glossary.items() if text.lower() not in query.lower()}
+    if not full:
+        return query
+    # Guard: whole Latin words only, never inside a URL, path, e-mail or hyphenated ID.
+    keys = "|".join(re.escape(short) for short in sorted(full, key=len, reverse=True))
+    pattern = rf"(?i)(?<![\w./@-])(?:{keys})(?![\w/@-]|\.\w)"
+    return re.sub(pattern, lambda m: f"{m.group()} ({full[m.group().lower()]})", query)
+
+
+assert expand("how do I compute ROI?", {"ROI": "return on investment"}) == "how do I compute ROI (return on investment)?"
+assert expand("see api/ROI.md", {"ROI": "return on investment"}) == "see api/ROI.md"
+```
+
+## All together
+
+This one needs the functions above.
+
+```python
+# NRAG method, compact form. Uses normalize, strip_markup, strip_filler and add_history from steps 1 to 4.
+def to_query(message, history=()):
+    def clean(text):
+        return strip_filler(strip_markup(normalize(text)))
+
+    return add_history(clean(message), [clean(turn) for turn in history])
+
+
+assert to_query("and how much is it? 🙏", ["Hi! What is the price of the iPhone 16?"]) == (
+    "What is the price of the iPhone 16? and how much is it?"
+)
+# query = to_query(user_message, earlier_user_messages)
+# hits = search(embed(query))        # the chat model still gets user_message, unchanged
+```
+
+## What's missing
+
+The library also handles openers like "Dear support team,", sign-offs like "Please advise.", HTML tags, headings, Thai digits, abbreviations written in Thai, and a bare "ok" as a follow-up. If you need those, copy the [full rules](/adapt#doing-it-by-hand) instead.
+
+This version was only tested with BM25 and TF-IDF. The rules behind it were tuned on the same benchmarks, so expect somewhat less on your own data.

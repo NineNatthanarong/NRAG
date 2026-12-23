@@ -1,0 +1,48 @@
+---
+title: Python package
+sidebarTitle: Install
+description: "Install the nrag package and clean a chat message before you search."
+---
+
+The package runs all [five rules](/rules) with one call. If you don't want the dependency, [copy the code](/code) instead.
+
+```bash
+pip install nrag
+```
+
+It needs Python 3.10 or later and has no dependencies of its own.
+
+```python
+from nrag import to_query
+
+q = to_query(user_message, history=earlier_user_messages)
+hits = vector_db.search(embed(q))
+```
+
+`history` is a list of what the user wrote earlier, oldest first. Leave out the assistant's replies. You can also leave out `history` altogether, and follow-ups will be searched as they are.
+
+Use `q` for the search only, and send the original message to your chat model. If your embedder wants a prefix like `"query: "`, add it after cleaning.
+
+## Abbreviations
+
+Pass a glossary to write out abbreviations. `Cleaner` keeps it, so you don't have to pass it on every call:
+
+```python
+from nrag import Cleaner
+
+cleaner = Cleaner(glossary={"ROI": "return on investment"})
+cleaner("hi, how do I compute ROI? thanks!")
+# 'how do I compute ROI (return on investment)?'
+```
+
+## Documents
+
+If your documents have invisible characters or full-width text in them, run `to_document()` on each chunk before you embed it. Do this after chunking, because it removes line breaks.
+
+```python
+from nrag import to_document
+
+chunks = [to_document(chunk) for chunk in chunks]
+```
+
+Most collections don't need this. On published datasets that were already clean, it made no measurable difference.

@@ -1,0 +1,85 @@
+---
+title: Rules
+description: "The five rules NRAG applies to a chat message, in order: normalize, strip markup, strip filler, glossary, history."
+---
+
+The rules run in the order on this page. The last two are optional: the glossary needs your list of abbreviations, and history needs the user's earlier messages.
+
+When a rule isn't sure, it leaves the text alone. A leftover "thanks" does little damage, but taking "Hey" out of "Hey Jude chords" ruins the search.
+
+## Normalize
+
+Cleans up Unicode, invisible characters, full-width letters, extra whitespace and stretched words.
+
+| Typed | Searched |
+|---|---|
+| `pleeease` | `please` |
+| `high-faaaaat` | `high-fat` |
+| `เเพง` (two เ) | `แพง` |
+| `yyyy-MM-dd` | `yyyy-MM-dd` |
+| `#ffffff` | `#ffffff` |
+
+This is the only rule that makes sense for documents too. In the library, `to_document()` runs it alone.
+
+## Strip markup
+
+Takes out emoji, HTML tags, `**bold**` and `~~strike~~` markers, and a `#` heading at the start.
+
+| Typed | Searched |
+|---|---|
+| `<b>refund</b> policy` | `refund policy` |
+| `where is my order 😭😭` | `where is my order` |
+| `what does <br> do` | `what does <br> do` |
+| `what does 🙏 mean` | `what does 🙏 mean` |
+| `2**31 overflow` | `2**31 overflow` |
+
+## Strip filler
+
+Removes greetings, thanks and sign-offs from the start and end of a message, and Thai polite particles from the end of each clause.
+
+| Typed | Searched |
+|---|---|
+| ~~Dear support team,~~ my invoice is wrong. ~~Thank you for your time.~~ | my invoice is wrong. |
+| ได้ไหม~~คะ~~ หรือต้องจองก่อน~~คะ~~ | ได้ไหม หรือต้องจองก่อน |
+| what does lmk mean | what does lmk mean |
+| where is my order, thanks | where is my order, thanks |
+| คะแนนสอบออกวันไหน | คะแนนสอบออกวันไหน |
+
+English thanks is only removed after a `.`, `!` or `?`, which is why the fourth message keeps it. In the last one, คะ is the start of คะแนน (score) and not a particle.
+
+If a message is only filler, like "thanks!", it comes back as it was, so you never search for an empty string.
+
+## Glossary
+
+Writes out your abbreviations next to the short form, so documents that use either one can match.
+
+```python
+to_query("how do I compute ROI?", glossary={"ROI": "return on investment"})
+# 'how do I compute ROI (return on investment)?'
+```
+
+Latin abbreviations match in any case. Be careful with ones that are also words: an entry for `IT` will also expand "fix it".
+
+## History
+
+If the message looks like a follow-up, NRAG adds the first message of the conversation and the most recent one in front of it. Messages like "ok thanks" don't count, and each one is cut at 200 characters.
+
+```python
+to_query(
+    "and for students?",
+    history=["Do you ship to Japan?", "How much is the premium plan?"],
+)
+# 'Do you ship to Japan? How much is the premium plan? and for students?'
+```
+
+A question that stands on its own is searched as it is:
+
+```python
+to_query(
+    "How do I delete my account permanently?",
+    history=["Do you ship to Japan?", "How much is the premium plan?"],
+)
+# 'How do I delete my account permanently?'
+```
+
+NRAG spots follow-ups by words such as "it", "this" and "other", and by length in Thai. It doesn't understand the message, so it gets some wrong. "Is this store open on Sunday?" is treated as a follow-up because of "this". After a change of topic, the first message of the conversation is still added.

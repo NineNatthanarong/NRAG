@@ -1,0 +1,33 @@
+---
+title: Clean chat messages before you search
+sidebarTitle: Introduction
+description: "NRAG removes greetings, thanks and emoji from a message before it reaches your RAG or keyword search. It works on English and Thai, with fixed rules and no model."
+keywords: ["RAG query cleaning", "query preprocessing", "chatbot search", "follow-up questions", "BM25", "Thai NLP"]
+---
+
+If you put a chat box in front of a search index, people write to it as if someone is there. They say hello, they say thanks, they add an emoji. All of that ends up in the query, and the search returns worse results for it.
+
+NRAG strips those parts out before the search runs. The struck-out words below are what it removes.
+
+| Typed | Searched |
+|---|---|
+| ~~Hello!~~ How do I reset my password? ~~Thanks in advance 🙏~~ | How do I reset my password? |
+| ~~สวัสดีค่ะ อยากทราบว่า~~ค่าส่งไปเชียงใหม่เท่าไหร่~~คะ ขอบคุณค่ะ 😊~~ | ค่าส่งไปเชียงใหม่เท่าไหร่ |
+| ~~Dear support team,~~ my invoice is wrong. ~~Thank you for your time.~~ | my invoice is wrong. |
+| Hey Jude chords | Hey Jude chords |
+
+The last one stays whole because "Hey" belongs to the song title.
+
+It also handles follow-ups. Someone asks "What is the price of the iPhone 16?" and then "and how much is it?". The second message can't be searched alone, so NRAG puts the first question in front of it.
+
+## Using it
+
+NRAG is a set of [five rules](/rules), and you can use them without installing the package. The code is MIT-licensed. [Copy the functions](/code) into your project, or [have a coding agent do it](/adapt), in Python or whatever language you work in. There is also a [Python package](/quickstart) if you'd rather have a dependency.
+
+Your documents don't need to be embedded again, because only the query changes.
+
+## Where it works, and where it doesn't
+
+It makes the biggest difference to BM25, TF-IDF and small embedding models. With a lot of chat noise added to English test queries, nDCG@10 went up by 6% to 37% depending on the retriever. The noise was generated, not collected from real users. The [results page](/results) has the details.
+
+You won't get much from it if your users already type short keywords, or if an LLM rewrites each message before you search. It doesn't fix typos, and it only knows English and Thai.
