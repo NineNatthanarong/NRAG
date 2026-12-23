@@ -28,6 +28,6 @@ Your documents don't need to be embedded again, because only the query changes.
 
 ## Where it works, and where it doesn't
 
-It makes the biggest difference to BM25, TF-IDF and small embedding models. With a lot of chat noise added to English test queries, nDCG@10 went up by 6% to 37% depending on the retriever. The noise was generated, not collected from real users. The [results page](/results) has the details.
+It makes the biggest difference to BM25, TF-IDF and small embedding models. With a lot of chat noise added to English test queries, nDCG@10 went up by 6% to 37% on average, depending on the retriever. The noise was generated, not collected from real users. The [results page](/results) has the details.
 
 You won't get much from it if your users already type short keywords, or if an LLM rewrites each message before you search. It doesn't fix typos, and it only knows English and Thai.

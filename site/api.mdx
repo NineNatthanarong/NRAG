@@ -84,6 +84,13 @@ An in-memory BM25 index. `len(index)` is the number of documents.
 | `b` | BM25 length normalization, from 0 to 1 |
 | `fusion` | Set to `False` for [faster English search](/search#faster-english-search) |
 
+Two more options are in the source on GitHub and will be in the release after 0.4.0:
+
+| Parameter | Meaning |
+|---|---|
+| `variants` | Set to `True` to [match misspelled English words](/search#misspelled-english-words). The default is `False` |
+| `synonyms` | Thai words and the words that may stand for them, each with a weight above 0 and up to 1: `{"หมอ": {"แพทย์": 0.5}}`. Needs pythainlp |
+
 ### Index.add
 
 ```python

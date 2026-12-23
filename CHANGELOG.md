@@ -18,10 +18,25 @@ All notable changes to NRAG are documented here. The format follows
 - `site/how-to.mdx`: integrations (Qdrant, LangChain, LlamaIndex, FastAPI), testing on your own
   data, finding the rule that removed a word, upgrading, and what the package can't do.
   `tests/test_site.py` runs its examples.
+- `Index(variants=True)`, English only and off by default: a word also matches its word family at a
+  fifth of a match, and a word no document has matches the words one slip away. With one
+  misspelled word per query, nDCG@10 rises by 0.010 (not significant), 0.046 and 0.023 on scifact,
+  nfcorpus and fiqa.
+- `Index(synonyms=...)`, Thai only: your own table of words that may stand for each other. No table
+  is shipped.
+- Benchmarks: two sets of real Thai posts (`th-forum`, `th-health`), English-only embedders on
+  Thai, a one-typo arm, a comparison with 0.4.0, counts of queries that got worse, and peak memory.
 
 ### Changed
 
 - Package description, keywords, classifiers and links say what NRAG does more plainly.
+- Thai search in `Index`: long messages rely less on character bigrams, titles match with or without
+  a class noun or in another spelling, and "how many" and "how tall" questions look for a number with
+  the right classifier or unit. nDCG@10 against 0.4.0: @@CLPOSTS@@, MIRACL-th +0.004
+  (interval includes zero). English rankings are the same as in 0.4.0.
+- Results in the README and on the site were measured again. The cleaning scores did not move. The
+  gain from `history` is now reported on the 2,309 turns that have an earlier question
+  (+59% to +119%) as well as on all 2,514 (+44% to +77%), with intervals over whole conversations.
 
 ## [0.4.0] — 2026-12-17
 
