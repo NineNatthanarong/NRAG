@@ -1,13 +1,236 @@
-# Adapt NRAG into an existing system, without installing it
+# The NRAG method: clean a chat message before retrieval
 
-For a coding agent working in someone else's project, and for the people reviewing its work. Describes NRAG 0.4.0.
+People type to a chatbot the way they type to a person: "Hello! How do I reset my password? Thanks in advance 🙏". The greeting, thanks and emoji go into the search query and pull it away from the question. A follow-up such as "and how much is it?" finds nothing useful alone. NRAG fixes both with fixed rules, between the user's message and an existing embedder or keyword search.
 
-NRAG turns a chat message into a better search query with deterministic rules: no model, no network, standard library only. Everything lives in a few files under MIT, so a project can copy or port the parts it needs and own them.
+It is a method, and it needs no package: the code below is short, standard library only and MIT-licensed. Copy it, or write it in the project's own language. The [nrag](https://github.com/NineNatthanarong/NRAG) library is the full reference implementation. Describes NRAG 0.4.0.
 
 ```text
-"Hello! How do I reset my password? Thanks in advance 🙏"        ->  "How do I reset my password?"
+"Hello! How do I reset my password? Thanks in advance 🙏"           ->  "How do I reset my password?"
+"สวัสดีค่ะ อยากทราบว่าค่าส่งเท่าไหร่คะ ขอบคุณค่ะ"                          ->  "ค่าส่งเท่าไหร่"
 "and how much is it?", after "What is the price of the iPhone 16?"  ->  "What is the price of the iPhone 16? and how much is it?"
+"Hey Jude chords"                                                   ->  "Hey Jude chords"   (content: kept)
 ```
+
+- **It fits** a RAG or search system where people type chat messages in English or Thai, most of all with keyword search or a small embedder.
+- **It does not fit** short keyword queries, other languages without new word lists, or a system where an LLM already rewrites every message into a standalone query. It does not correct typos.
+
+## The method in code
+
+Four steps, in this order. Each block runs on its own with Python 3.10 or later and ends with its own checks.
+
+### NRAG step 1: normalize text and stretched letters
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+import unicodedata
+
+DOUBLED = set("good cool too soon need see seen free book week feel food look room school been keep".split())
+
+
+def shorten(match):
+    word = match.group()
+    # Guard: a word that is only the run (yyyy), a size (xxxl) or a Roman numeral (xviii).
+    if re.fullmatch(r"(?i)(.)\1*|x+[ls]|[ivxlcdm]+", word):
+        return word
+    one, two = (re.sub(r"([aeiouy])\1{2,}|([a-z])\2{3,}", keep, word, flags=re.I) for keep in (r"\1\2", r"\1\1\2\2"))
+    return two if two.lower() in DOUBLED else one
+
+
+def normalize(text):
+    text = re.sub("[\u00ad\u200b\u200e\u200f\u2060\ufeff]", "", text)  # invisible characters
+    # Full-width letters only. Guard: NFKC on the whole text turns 10⁶ into 106.
+    text = re.sub("[\uff01-\uff5e]+", lambda m: unicodedata.normalize("NFKC", m.group()), text)
+    text = re.sub("\u0e4d([\u0e48-\u0e4b]?)\u0e32", "\\1\u0e33", text)  # Thai sara am typed as two characters
+    text = text.replace("\u0e40\u0e40", "\u0e41")  # two sara e typed for sara ae
+    text = re.sub("([\u0e30\u0e32\u0e33\u0e40-\u0e46])\\1+", r"\1", text)  # Thai vowels never repeat
+    text = re.sub("([\u0e01-\u0e2e])\\1{3,}", r"\1", text)
+    # Guard: only whole Latin words, never part of a URL, #tag, @name, path or code with digits.
+    text = re.sub(r"(?<![\w#@/.:])[A-Za-z]+(?![\w@/:]|\.\w)", shorten, text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+assert normalize("pleeease help, it is goooood") == "please help, it is good"
+assert normalize("ราคาเท่าไหร่ มากกกก") == "ราคาเท่าไหร่ มาก"
+assert normalize("$4,000 for size xxxl, color #ffffff") == "$4,000 for size xxxl, color #ffffff"
+```
+
+### NRAG step 2: strip emoji and markup
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+
+EMOJI = "[\U0001f000-\U0001faff\u2600-\u266c\u2670-\u2712\u2719-\u27bf\ufe0f]+"
+
+
+def strip_markup(text):
+    text = re.sub(r"(?<!\w)\*\*(?=\w)([^*]+)(?<=\S)\*\*(?!\w)", r"\1", text)  # **bold**, not 2**31
+    # Guard: an emoji the message asks about is the question.
+    if not re.search(r"(?i)\b(?:emojis?|icons?|symbols?|stickers?|mean(?:s|ing)?)\b|อีโมจิ|ไอคอน|หมายถึง|แปลว่า", text):
+        text = re.sub(EMOJI, " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+assert strip_markup("**Where** is my order 😭😭") == "Where is my order"
+assert strip_markup("what does 🙏 mean") == "what does 🙏 mean"
+```
+
+### NRAG step 3: strip greetings and thanks, only by position
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+
+# Start of the message, and only before punctuation or a word that opens a question.
+OPENING = re.compile(
+    r"(?i)^(?:hi|hello|hey|good (?:morning|afternoon|evening))(?:\s+(?:there|team|everyone))?"
+    r"(?:[,.!]+(?=\s)(?!\s*world\b)|(?=\s+(?:how|what|where|when|why|who|which|can i|can you|could you)\b))\s*"
+)
+# End of the message, and only after a finished sentence.
+CLOSING = re.compile(
+    r"(?i)(?<=[.!?])\s+(?:many thanks|thanks|thank you|thx)"
+    r"(?:\s+(?:so much|very much|a lot|in advance|again|for your (?:help|time)))?[\s.!]*$"
+)
+TH_POLITE = "(?:ครับผม|ครับ|ค่ะ|คะ|จ้า|จ้ะ)"
+TH_OPENING = re.compile(
+    f"^(?:(?:สวัสดี|หวัดดี){TH_POLITE}(?=\\s|$)\\s*)?"
+    "(?:(?:อยากทราบว่า|อยากถามว่า|อยากรู้ว่า|รบกวนสอบถามว่า|ขอสอบถามว่า)\\s*)?"
+)
+TH_CLOSING = re.compile(f"\\s(?:ขอบคุณ)(?:มาก|ล่วงหน้า)?(?:นะ)?{TH_POLITE}[\\s.!]*$")
+# End of a clause, attached to a Thai word: never the start of a longer word such as คะแนน.
+TH_PARTICLE = re.compile(f"(?<=[\u0e01-\u0e4e])(?<![\u0e40-\u0e44])(?<!รา)(?<!โย){TH_POLITE}(?=[\\s,.!?]|$)")
+# Guard: a question about the words themselves keeps them.
+ABOUT_WORDS = re.compile(r"(?i)translat|how (?:do|would|to) .{0,8}(?:say|write|spell)|พูดว่า|แปลว่า|เรียกว่า|เขียน|สะกด|[\"'`“‘]")
+
+
+def strip_filler(text):
+    if ABOUT_WORDS.search(text):
+        return text
+    out = TH_CLOSING.sub("", CLOSING.sub("", TH_OPENING.sub("", OPENING.sub("", text))))
+    out = TH_PARTICLE.sub("", out).strip()
+    return out if re.search(r"\w", out) else text  # Guard: never return an empty query.
+
+
+assert strip_filler("Hello! How do I reset my password? Thanks in advance") == "How do I reset my password?"
+assert strip_filler("สวัสดีค่ะ อยากทราบว่าค่าส่งเท่าไหร่คะ ขอบคุณค่ะ") == "ค่าส่งเท่าไหร่"
+for content in ("Hey Jude chords", "hello world in rust", "คะแนนสอบออกวันไหน", "how do you say thank you in Thai", "thanks!"):
+    assert strip_filler(content) == content
+```
+
+### NRAG step 4: add history to follow-up questions, behind a gate
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+
+POINTS_BACK = re.compile(r"(?i)^and\s|\b(?:what about|how about|that one|this one)\b")
+PRONOUN = re.compile(r"(?i)\b(?:it|its|he|him|his|she|her|they|them|their|this|that|these|those)\b(?!-)")
+MORE = re.compile(r"(?i)\b(?:else|other|another|besides|also)\b")
+THE = re.compile(r"(?i)\bthe\b")  # "what about the price?", typed in lower case
+TH_POINTS_BACK = re.compile("^แล้ว(?!แต่)|อันนั้น|อันนี้|ตัวนั้น|ตัวนี้|อันเดิม")
+SMALL_TALK = re.compile(r"(?i)^(?:ok(?:ay)?|thanks|thank you|yes|no|ครับ|ค่ะ|โอเค|ขอบคุณ|[\s.,!])+$")
+
+
+def is_follow_up(query):
+    if re.search("[\u0e00-\u0e7f]", query):
+        size = len(re.sub(r"\s", "", query))
+        return size <= 15 or (size <= 40 and bool(TH_POINTS_BACK.search(query)))
+    words = len(query.split())
+    if words <= 8 and (PRONOUN.search(query) or (THE.search(query) and not re.search("[A-Z0-9]", query[1:]))):
+        return True
+    return words <= 12 and bool(POINTS_BACK.search(query) or MORE.search(query))
+
+
+def add_history(query, earlier):
+    """earlier: the user's previous messages after steps 1 to 3, oldest first, no assistant replies."""
+    earlier = [turn for turn in earlier if turn and not SMALL_TALK.match(turn)]
+    if not earlier or not is_follow_up(query):
+        return query  # Guard: history added to a new question sends the search to the old topic.
+    # The first message holds the topic; the latest holds what "it" points at.
+    return " ".join(dict.fromkeys([earlier[0][:200], earlier[-1][:200], query]))
+
+
+assert add_history("and for students?", ["Do you ship to Japan?", "How much is the premium plan?", "ok thanks"]) == (
+    "Do you ship to Japan? How much is the premium plan? and for students?"
+)
+assert add_history("refund policy?", ["Do you ship to Japan?"]) == "refund policy?"
+```
+
+### NRAG optional step: expand abbreviations in place
+
+```python
+# NRAG method, compact form. Source: https://github.com/NineNatthanarong/NRAG (MIT)
+import re
+
+
+def expand(query, glossary):
+    """Run between steps 3 and 4. The abbreviation stays, because documents may use either form."""
+    full = {short.lower(): text for short, text in glossary.items() if text.lower() not in query.lower()}
+    if not full:
+        return query
+    # Guard: whole Latin words only, never inside a URL, path, e-mail or hyphenated ID.
+    keys = "|".join(re.escape(short) for short in sorted(full, key=len, reverse=True))
+    pattern = rf"(?i)(?<![\w./@-])(?:{keys})(?![\w/@-]|\.\w)"
+    return re.sub(pattern, lambda m: f"{m.group()} ({full[m.group().lower()]})", query)
+
+
+assert expand("how do I compute ROI?", {"ROI": "return on investment"}) == "how do I compute ROI (return on investment)?"
+assert expand("see api/ROI.md", {"ROI": "return on investment"}) == "see api/ROI.md"
+```
+
+### NRAG assembled: from chat message to search query
+
+```python
+# NRAG method, compact form. Uses normalize, strip_markup, strip_filler and add_history from steps 1 to 4.
+def to_query(message, history=()):
+    def clean(text):
+        return strip_filler(strip_markup(normalize(text)))
+
+    return add_history(clean(message), [clean(turn) for turn in history])
+
+
+assert to_query("and how much is it? 🙏", ["Hi! What is the price of the iPhone 16?"]) == (
+    "What is the price of the iPhone 16? and how much is it?"
+)
+# query = to_query(user_message, earlier_user_messages)
+# hits = search(embed(query))        # the chat model still gets user_message, unchanged
+```
+
+### What the compact code gives, measured
+
+nDCG@10, BM25, on queries with heavy synthetic chat noise. "Clean" is the original query with no noise added.
+
+| Dataset | Noisy message | Compact code | nrag library | Clean |
+|---|---|---|---|---|
+| scifact | 0.592 | 0.649 | 0.654 | 0.662 |
+| nfcorpus | 0.109 | 0.274 | 0.274 | 0.304 |
+| fiqa | 0.170 | 0.217 | 0.219 | 0.232 |
+| MIRACL-th (Thai) | 0.272 | 0.468 | 0.494 | 0.546 |
+| TopiOCQA follow-ups | 0.145 without history | 0.254 | 0.256 | |
+
+- **Clean queries** scored the same with and without the compact code on all four datasets.
+- **A new question** sent with unrelated history can still pass the gate. The library loses up to 0.013 that way; the compact code was not measured on it.
+- **At medium noise** the BM25 gain is smaller: +0.006 to +0.055.
+- **Limits:** the noise is generated. The library's rules, which this code condenses, were tuned while watching these numbers and on the TopiOCQA conversations, so read the results as in-sample. The compact code was run with BM25 and TF-IDF only.
+- **Reproduce:** `benchmarks/compact.py` runs these exact code blocks.
+
+The library was also measured with six embedders: +6% to +25% nDCG@10 under heavy noise in English, depending on the embedder. See the [README](https://github.com/NineNatthanarong/NRAG#results).
+
+### What the compact code leaves to the full rules
+
+- Openers such as "Dear support team," and sign-offs such as "Please advise."
+- HTML tags, headings and strikethrough
+- Thai digits, playful Thai spellings, and most Thai openers
+- Abbreviations written in Thai, history for a bare "ok", and cutting a long earlier turn at a space
+- Quoted text: a message that contains a quote or backtick keeps all its filler
+- Four titles that open like a greeting lose it, as they do in the library: "Hello, Dolly! soundtrack" becomes "Dolly! soundtrack"
+
+It leaves the other 320 look-alike phrases in `tests/data/hazards.json` intact.
+
+## Adapt NRAG to an existing system
+
+Steps for a coding agent working in someone else's project, and for the people reviewing its work.
 
 ## Step 1: Find the seam
 
@@ -41,15 +264,17 @@ Done when each rule is marked use or skip, with the reason taken from step 1.
 
 ## Step 3: Bring the code in
 
-Clone the source into a temporary folder outside the project: `git clone --depth 1 https://github.com/NineNatthanarong/NRAG`. Without git, download files with `curl` from `https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/<path>`. Web-page readers may summarise or cut a file, and the regexes and Thai strings must arrive byte for byte. `nrag/rules.py` and `nrag/lexicon.py` are about 1,000 lines each: read them in parts, to the end. The comments beside each regex say which real message forced it.
+Take the first route that covers the rules chosen in step 2:
 
-**Python 3.10 or later: copy.** Put `nrag/cleaner.py`, `nrag/rules.py` and `nrag/lexicon.py` in one package folder of the project. They import only each other and the standard library, and behave exactly like the library. Call `to_query(text, history=..., glossary=...)`. To leave a rule out, remove its call in `cleaner.Cleaner`, or do not pass `history` or `glossary`.
+1. **Write it from this page.** Copy the blocks in [The method in code](#the-method-in-code), or rewrite them in the project's language. Add word lists for the greetings and languages its users really type.
+2. **Take the full rules.** For Python 3.10 or later, put `nrag/cleaner.py`, `nrag/rules.py` and `nrag/lexicon.py` in one package folder. They import only each other and the standard library, and behave exactly like the library: call `to_query(text, history=..., glossary=...)`. For another language, port them with the [rule map](#rule-map) and [porting notes](#porting-notes), one rule at a time, running its cases before starting the next.
+3. **Install the package.** `pip install nrag`, where the project accepts the dependency.
 
-**Any other language: port.** Follow the [rule map](#rule-map) and [porting notes](#porting-notes), one rule at a time, running its cases before starting the next.
+For route 2, clone the source into a temporary folder outside the project: `git clone --depth 1 https://github.com/NineNatthanarong/NRAG`. Without git, download files with `curl` from `https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/<path>`. Web-page readers may summarise or cut a file, and the regexes and Thai strings must arrive byte for byte. `nrag/rules.py` and `nrag/lexicon.py` are about 1,000 lines each: read them in parts, to the end. The comments beside each regex say which real message forced it.
 
-Either way:
+For routes 1 and 2:
 
-- Record the NRAG commit you took the code from, so a later comparison is possible.
+- Name the source next to the code: "NRAG method, https://github.com/NineNatthanarong/NRAG", with the commit it came from.
 - The MIT licence requires its copyright and permission notice (`LICENSE`) to stay with copies of substantial portions. `nrag/_snowball.py` carries its own BSD-3-Clause notice in the file.
 
 ## Step 4: Wire it in
@@ -61,7 +286,7 @@ Either way:
 
 ## Step 5: Check it
 
-1. **Cases.** [`tests/data/adapt_cases.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/adapt_cases.json) is a list of `{"rule", "call", "text", "history"?, "glossary"?, "expected"}`, where `call` is `to_query` or `to_document`. Expected values are NRAG's own output. `to_query` cases go through the whole pipeline, so where you skipped a rule, a case that also needs it can differ: explain each difference.
+1. **Cases.** [`tests/data/adapt_cases.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/adapt_cases.json) is a list of `{"rule", "call", "text", "history"?, "glossary"?, "expected"}`, where `call` is `to_query` or `to_document`. Expected values are NRAG's own output. `to_query` cases go through the whole pipeline, so where you skipped a rule, a case that also needs it can differ: explain each difference. The compact code matches 53 of the 63 cases; [this list](#what-the-compact-code-leaves-to-the-full-rules) explains the rest.
 2. **Hazards.** [`tests/data/hazards.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/hazards.json) holds 324 phrases that look like chat but are content (`"Hey Jude lyrics"`). English ones should come back as rule 1 leaves them; Thai ones may lose only polite particles at the end of a word. `tests/test_hazards.py` lists the 8 English titles NRAG is known to get wrong.
 3. **The project's own data.** Run its product names, codes and real messages through the function and read every before/after pair. If it has a retrieval evaluation, compare scores with and without the change.
 
