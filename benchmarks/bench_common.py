@@ -389,13 +389,30 @@ def dense_run(emb_corpus: np.ndarray, emb_queries: np.ndarray,
 
 def paired_ci(a: dict[str, float], b: dict[str, float], *, n_boot: int = 1000,
               seed: int = 0) -> tuple[float, float, float]:
-    """Mean of a - b over the queries both score, and its paired-bootstrap 95% CI
-    (``n_boot`` resamples of the queries, fixed ``seed``)."""
-    qs = sorted(a.keys() & b.keys())
+    """Mean of a - b and its paired-bootstrap 95% CI (``n_boot`` resamples of the queries,
+    fixed ``seed``). Both sides must score the same queries."""
+    assert a.keys() == b.keys(), "the two sides cover different queries"
+    qs = sorted(a)
     d = np.array([a[q] - b[q] for q in qs])
     means = d[np.random.default_rng(seed).integers(0, len(d), (n_boot, len(d)))].mean(axis=1)
     lo, hi = np.percentile(means, [2.5, 97.5])
     return float(d.mean()), float(lo), float(hi)
+
+
+def conv_ci(a: dict[str, float], b: dict[str, float]) -> tuple[float, float, float]:
+    """Turn-weighted mean of a - b and its 95% CI from resampling whole conversations
+    (turn ids "{conversation}_{turn}"), 1000 resamples, seed 0."""
+    assert a.keys() == b.keys(), "the two sides cover different queries"
+    qs = sorted(a)
+    convs = sorted({q.rsplit("_", 1)[0] for q in qs})
+    at = {c: i for i, c in enumerate(convs)}
+    s, n = np.zeros(len(convs)), np.zeros(len(convs))
+    for q in qs:
+        s[at[q.rsplit("_", 1)[0]]] += a[q] - b[q]
+        n[at[q.rsplit("_", 1)[0]]] += 1
+    idx = np.random.default_rng(0).integers(0, len(convs), (1000, len(convs)))
+    lo, hi = np.percentile(s[idx].sum(1) / n[idx].sum(1), [2.5, 97.5])
+    return float(s.sum() / n.sum()), float(lo), float(hi)
 
 
 # ------------------------------------------------------------------ datasets

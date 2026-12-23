@@ -381,9 +381,17 @@ def test_paired_ci_is_a_seeded_bootstrap_of_the_paired_deltas():
     d, lo, hi = bench_common.paired_ci(noisy, a)
     assert lo < d < hi and d == pytest.approx(0.1)
     assert bench_common.paired_ci(noisy, a) == (d, lo, hi)  # fixed seed
-    assert bench_common.paired_ci(noisy, {"q0": 0.0, "zz": 1.0})[0] == pytest.approx(
-        -0.1
-    )  # common qids
+    with pytest.raises(AssertionError):  # never a silent score on the queries they share
+        bench_common.paired_ci(noisy, {"q0": 0.0, "zz": 1.0})
+
+
+def test_conv_ci_resamples_whole_conversations():
+    b = {f"{c}_{t}": 0.0 for c in range(20) for t in range(1, 6)}
+    a = {q: float(int(q.split("_")[0]) % 2) for q in b}  # a whole conversation wins or ties
+    d, lo, hi = bench_common.conv_ci(a, b)
+    turn = bench_common.paired_ci(a, b)
+    assert d == turn[0] == 0.5
+    assert hi - lo > 1.5 * (turn[2] - turn[1])  # turns of a conversation are not independent
 
 
 def test_topiocqa_topics_cover_every_dev_turn(tmp_path):

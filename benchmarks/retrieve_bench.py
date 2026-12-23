@@ -1,5 +1,5 @@
 """nrag.retrieve (Index, Session): the numbers in the README's "Search without an embedder"
-section and the CHANGELOG's 0.4.0 "Measured" list.
+section and the CHANGELOG's "Measured" lists.
 
 No model and no network: nrag.retrieve is BM25 in pure Python. The datasets must already be in
 --data-dir (the other benchmarks fetch them; a missing BEIR set stops the run, and
@@ -8,6 +8,8 @@ HF_HUB_OFFLINE=1 keeps the Hugging Face loaders offline):
 - scifact, nfcorpus, fiqa: BEIR test splits (bench_common.load_beir_stdlib).
 - MIRACL-th dev, 733 queries: on the benchmark's 57k-passage sample (load_miracl_th, seed 0)
   or, with --full, on the whole corpus (542,166 passages, docs-0 and docs-1 in file order).
+- th-forum, th-health: 1,500 real Thai posts each, a web board and ask-a-doctor pages
+  (load_mqa_th; put data.th.cqa.json.gz of clips/mqa in --data-dir/mqa-th).
 - TopiOCQA dev, 2,514 turns in 205 conversations, 20k passages (load_topiocqa, seed 0).
 
 Documents are added in sorted-id order, title and text, and queries run in sorted-id order
@@ -17,36 +19,37 @@ TopiOCQA also resamples conversations, turn-weighted. Random noise is seeded per
 
 Run from the repository root (pythainlp installed, as ``pip install -e ".[bench,thai]"``):
 
-    python benchmarks/retrieve_bench.py --data-dir datasets               # 1, 3, 6, 7 (~25 min)
-    python benchmarks/retrieve_bench.py --sections quality --dense RUNS/p2-dense.jsonl   # 1 + 2
+    python benchmarks/retrieve_bench.py --data-dir datasets               # 1, 3, 6, 7, 9
+    python benchmarks/retrieve_bench.py --sections quality posts --dense RUNS/p2.jsonl   # + 2
     python benchmarks/retrieve_bench.py --sections --no-pythainlp         # 5
-    python benchmarks/retrieve_bench.py --sections --full                 # 4 (~3 GB, ~25 min)
+    python benchmarks/retrieve_bench.py --sections --full                 # 4 (~3 GB)
     python benchmarks/retrieve_bench.py --sections --cost                 # 8
 
-1 quality       Index() and Index(fusion=False) on the four test sets, raw queries and the
-                heavy chat-noise arm (clean_bench.noisy_texts); CIs fusion=False - Index and
-                Index - "BM25 on plain words" (benchmarks/lexical.py bm25, k1=0.9 b=0.4).
-2 --dense PATH  Index - each embedder on raw queries, from a clean_bench phase-2 rows file
-                and its .perq.jsonl sidecar (OpenRouter models, see clean_bench.py).
-3 thai          MIRACL-th sample: the 0.4.0 Thai rules on vs off, and lead_prior=0.1 with lead
-                flags on each article's first passage (id ends "#0"). "Off" is checked to be
-                commit 492a897's ranking, top-100 ids and scores, on every query: this needs
-                the git history (in a shallow clone, ``git fetch --unshallow``) and is
-                checked before any section runs.
+1 quality       Index(), Index(fusion=False) and, on the English sets, Index(variants=True)
+                with and without fusion: raw queries, the heavy chat-noise arm
+                (clean_bench.noisy_texts) and, in English, one typo per query (``typo``).
+2 --dense PATH  Index - each embedder on raw queries, from clean_bench phase-2 rows files
+                and their .perq.jsonl sidecars (OpenRouter models, see clean_bench.py).
+3 thai          MIRACL-th sample: this checkout vs 0.4.0 (commit BASE_COMMIT, loaded from git;
+                in a shallow clone, ``git fetch --unshallow`` first), both also with
+                lead_prior=0.1 and lead flags on each article's first passage (id ends "#0").
 4 --full        section 3 on the full MIRACL-th corpus.
 5 --no-pythainlp  MIRACL-th sample with Thai by character bigrams only (no segmenter).
 6 session       TopiOCQA dev: Session vs Index.search(message, history=earlier messages).
 7 alone         MIRACL-th sample: a new question with the previous query of the split as
                 unrelated history, Session and Index+history vs no history.
-8 --cost        build seconds, index MB (tracemalloc, a separate run), search p50/p99 at k=10
-                on scifact, fiqa, MIRACL-th sample; one process per cell. Timings depend on load;
-                MB moves by about 1 MB with the interpreter's interned-string table (scifact),
-                and fiqa's includes pythainlp's dictionary (one fiqa document has Thai).
+8 --cost        build seconds, index MB (tracemalloc, a separate run), the timing process's
+                peak resident memory (the loaded dataset included), search p50/p99 at k=10
+                on scifact, fiqa, MIRACL-th sample, th-forum, this checkout and 0.4.0 back to
+                back; one process per cell. Timings depend on load; MB moves by about 1 MB with
+                the interpreter's interned-string table (scifact), and fiqa's includes
+                pythainlp's dictionary (one fiqa document has Thai).
+9 posts         th-forum and th-health: this checkout vs 0.4.0 and vs BM25 on plain words.
 
 Each section prints a report, writes OUT/<section>.json (its means, CIs and per-query rows;
 --out, default .bench_cache/retrieve) and merges its means and CIs into OUT/summary.json.
 Expected numbers: benchmarks/results/retrieve_bench.json, the summary.json of every section
-run on 0.4.0 (pythainlp 5.4.1, Apple M4); README.md and CHANGELOG.md quote them rounded.
+(pythainlp 5.4.1, Apple M4); README.md and CHANGELOG.md quote them rounded.
 """
 
 from __future__ import annotations
@@ -57,6 +60,8 @@ import gzip
 import importlib.util
 import json
 import os
+import random
+import resource
 import subprocess
 import sys
 import tempfile
@@ -72,15 +77,17 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))  # this checkout's nrag, never another one an install would give
 
-import numpy as np  # noqa: E402
 from bench_common import (  # noqa: E402
     _hf_file,
+    conv_ci,
     load_beir_stdlib,
     load_miracl_th,
+    load_mqa_th,
     load_topiocqa,
     paired_ci,
 )
 from clean_bench import (  # noqa: E402
+    POSTS,
     doc_text,
     lang_of,
     noisy_texts,
@@ -97,17 +104,12 @@ import nrag.retrieve as R  # noqa: E402
 MIRACL = "miracl-th"
 DATASETS = ("scifact", "nfcorpus", "fiqa", MIRACL)
 CONFIGS: dict[str, dict[str, Any]] = {"Index()": {}, "fusion=False": {"fusion": False}}
-SECTIONS = ("quality", "thai", "session", "alone")
-BASE_COMMIT = "492a897"  # nrag.retrieve before the 0.4.0 Thai rules
-# The Thai rules off, in nrag.retrieve's own settings: k1 0.9 and title b 0 as before, no title
-# or answer-type bonus, question words kept. thai_runs checks it is BASE_COMMIT's ranking.
-RULES_OFF: dict[str, Any] = {
-    "TH_K1": 0.9,
-    "TITLE_B": 0.0,
-    "TQ_W": 0.0,
-    "ATYPE_W": 0.0,
-    "_strip_qwords": lambda text: text,
+VARIANTS: dict[str, dict[str, Any]] = {  # English only: Thai queries are not changed
+    "variants=True": {"variants": True},
+    "fusion=False, variants=True": {"fusion": False, "variants": True},
 }
+SECTIONS = ("quality", "thai", "session", "alone", "posts")
+BASE_COMMIT = "ca5dad2"  # release 0.4.0
 LEAD = 0.1
 
 Qrels = dict[str, dict[str, int]]
@@ -119,6 +121,8 @@ def load(ds: str, data_dir: str) -> tuple[dict[str, dict], list[str], dict[str, 
     """corpus, doc ids in the order they are added (sorted), queries, qrels."""
     if ds == MIRACL:
         corpus, queries, qrels = load_miracl_th(data_dir)
+    elif ds in POSTS:
+        corpus, queries, qrels = load_mqa_th(ds, data_dir)
     elif not (Path(data_dir) / ds / "corpus.jsonl").exists():  # load_beir_stdlib would download
         sys.exit(f"{ds} is not in {data_dir}: fetch it first (see the module docstring)")
     else:
@@ -126,9 +130,9 @@ def load(ds: str, data_dir: str) -> tuple[dict[str, dict], list[str], dict[str, 
     return corpus, sorted(corpus), queries, qrels
 
 
-def build(ds: str, data_dir: str, lead: bool = False, **kw: Any) -> R.Index:
+def build(ds: str, data_dir: str, lead: bool = False, mod: Any = R, **kw: Any) -> R.Index:
     corpus, ids, _, _ = load(ds, data_dir)
-    ix = R.Index(**kw)
+    ix = mod.Index(**kw)
     ix.add(
         [corpus[d]["text"] for d in ids],
         ids,
@@ -166,13 +170,13 @@ def base_module() -> Any:
     rc = subprocess.run([*git, "diff", "--quiet", BASE_COMMIT, "--", *shared]).returncode
     if rc == 1:
         sys.exit(
-            f"section 3 (thai): the cleaner differs from {BASE_COMMIT}'s, so its rules-off "
-            "check cannot run; leave thai out of --sections"
+            f"the cleaner differs from {BASE_COMMIT}'s, which 0.4.0's Index would import: "
+            "leave thai, posts, --full and --cost out"
         )
     if rc:
         sys.exit(
-            f"section 3 (thai) loads {BASE_COMMIT} from git: run `git fetch --unshallow` "
-            "in a shallow clone, or leave thai out of --sections"
+            f"{BASE_COMMIT} (0.4.0) is loaded from git: run `git fetch --unshallow` in a "
+            "shallow clone, or leave thai, posts, --full and --cost out"
         )
     src = subprocess.run(
         [*git, "show", f"{BASE_COMMIT}:nrag/retrieve.py"], check=True, capture_output=True
@@ -185,6 +189,29 @@ def base_module() -> Any:
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
     return mod
+
+
+def typo(text: str, seed: str) -> str:
+    """One slip in one random word of 5+ ASCII letters: a letter dropped, doubled, replaced or
+    swapped with the next, never the first. A query with no such word stays as it is."""
+    rng = random.Random(seed)
+    words = text.split(" ")
+    at = [i for i, w in enumerate(words) if len(w) >= 5 and w.isascii() and w.isalpha()]
+    if not at:
+        return text
+    i = rng.choice(at)
+    w = words[i]
+    j = rng.randrange(1, len(w) - 1)
+    new = rng.choice([c for c in "abcdefghijklmnopqrstuvwxyz" if c != w[j].lower()])
+    words[i] = rng.choice(
+        (
+            w[:j] + w[j + 1 :],
+            w[:j] + w[j] + w[j:],
+            w[:j] + new + w[j + 1 :],
+            w[:j] + w[j + 1] + w[j] + w[j + 2 :],
+        )
+    )
+    return " ".join(words)
 
 
 def mean(x: dict[str, float]) -> float:
@@ -246,21 +273,6 @@ def compare(
     )
 
 
-def conv_ci(a: dict[str, float], b: dict[str, float]) -> tuple[float, float, float]:
-    """Turn-weighted mean of a - b and its 95% CI from resampling whole conversations
-    (turn ids "{conversation}_{turn}"), 1000 resamples, seed 0."""
-    qs = sorted(a.keys() & b.keys())
-    convs = sorted({q.rsplit("_", 1)[0] for q in qs})
-    at = {c: i for i, c in enumerate(convs)}
-    s, n = np.zeros(len(convs)), np.zeros(len(convs))
-    for q in qs:
-        s[at[q.rsplit("_", 1)[0]]] += a[q] - b[q]
-        n[at[q.rsplit("_", 1)[0]]] += 1
-    idx = np.random.default_rng(0).integers(0, len(convs), (1000, len(convs)))
-    lo, hi = np.percentile(s[idx].sum(1) / n[idx].sum(1), [2.5, 97.5])
-    return float(s.sum() / n.sum()), float(lo), float(hi)
-
-
 # ------------------------------------------------------------------ sections
 def quality(args: argparse.Namespace) -> tuple[dict, dict]:
     """1 (and 2 with --dense): test-split quality of both configs, raw and heavy noise."""
@@ -273,8 +285,12 @@ def quality(args: argparse.Namespace) -> tuple[dict, dict]:
         qids = sorted(queries)
         heavy = noisy_texts(ds, lang_of(ds), queries, qids, "heavy")
         arms = {"raw": queries, "heavy": dict(zip(qids, heavy, strict=True))}
+        configs = CONFIGS
+        if lang_of(ds) == "en":
+            arms["typo"] = {q: typo(queries[q], f"{ds}:{q}") for q in qids}
+            configs = CONFIGS | VARIANTS
         res = {}
-        for cfg, kw in CONFIGS.items():
+        for cfg, kw in configs.items():
             ix = build(ds, args.data_dir, **kw)
             for arm, texts in arms.items():
                 res[f"{cfg} {arm}"] = run(partial(ix.search, k=100), texts, qrels)
@@ -286,6 +302,10 @@ def quality(args: argparse.Namespace) -> tuple[dict, dict]:
             for arm in arms:
                 a, b = res[f"fusion=False {arm}"], res[f"Index() {arm}"]
                 compare(cis, ds, metric, f"fusion=False - Index() [{arm}]", a[key], b[key])
+                for cfg in [c for c in configs if c not in CONFIGS]:
+                    plain = cfg.removesuffix("variants=True").rstrip(", ") or "Index()"
+                    a, b = res[f"{cfg} {arm}"], res[f"{plain} {arm}"]
+                    compare(cis, ds, metric, f"{cfg} - {plain} [{arm}]", a[key], b[key])
             for cfg in CONFIGS:
                 a, b = res[f"{cfg} raw"], res["BM25 raw"]
                 compare(cis, ds, metric, f"{cfg} - BM25 on plain words", a[key], b[key])
@@ -295,86 +315,98 @@ def quality(args: argparse.Namespace) -> tuple[dict, dict]:
         rows[ds] = res
     if not args.dense:
         print("  embedder comparison skipped: no --dense rows file given")
-    return {"means": means, "ci": cis, "dense": args.dense.name if args.dense else ""}, rows
+    return {"means": means, "ci": cis, "dense": [p.name for p in args.dense or ()]}, rows
 
 
-def dense_rows(path: Path) -> dict[tuple[str, str], dict[str, float]]:
+def dense_rows(paths: list[Path]) -> dict[tuple[str, str], dict[str, float]]:
     """(dataset, model) -> {qid: nDCG@10} of each embedder's raw arm on the plain corpus."""
-    perq = read_perq(perq_path(path))
     out: dict[tuple[str, str], dict[str, float]] = {}
-    for r in read_rows(path):
-        if r["arm"] != "raw" or r.get("limited") or r["dataset"] not in DATASETS:
-            continue
-        if r.get("doc_noise", "none") != "none" or r.get("doc_proc", "none") != "none":
-            continue
-        key = (r["dataset"], r["model"].split("/")[-1])
-        assert key not in out, f"{path}: two raw rows for {key}"
-        out[key] = perq[r["pq"]]
+    for path in paths:
+        perq = read_perq(perq_path(path))
+        for r in read_rows(path):
+            if r["arm"] != "raw" or r.get("limited") or r["dataset"] not in DATASETS + POSTS:
+                continue
+            if r.get("doc_noise", "none") != "none" or r.get("doc_proc", "none") != "none":
+                continue
+            key = (r["dataset"], r["model"].split("/")[-1])
+            assert key not in out, f"{path}: two raw rows for {key}"
+            out[key] = perq[r["pq"]]
     return out
-
-
-def thai_runs(
-    ix: R.Index, queries: dict[str, str], qrels: Qrels, check: Search | None, keep: int
-) -> dict[str, dict]:
-    """The Thai rules off, on, and on with lead_prior=LEAD. ``check`` (BASE_COMMIT's search at
-    k=100 over the same documents) must give the rules-off ids and scores on every query."""
-    with patched(**RULES_OFF):
-        off = {q: ix.search(queries[q], k=100) for q in sorted(queries)}
-    if check:
-        same = sum(off[q] == check(queries[q]) for q in off)
-        print(f"  rules off vs {BASE_COMMIT}: same top-100 ids and scores on {same}/{len(off)}")
-        assert same == len(off), f"the rules-off settings no longer give {BASE_COMMIT}'s ranking"
-    return {
-        "rules off": score({q: [d for d, _ in h] for q, h in off.items()}, qrels, keep),
-        "rules on": run(partial(ix.search, k=100), queries, qrels, keep),
-        f"rules on + lead {LEAD}": run(
-            partial(ix.search, k=100, lead_prior=LEAD), queries, qrels, keep
-        ),
-    }
 
 
 def thai_report(where: str, res: dict[str, dict]) -> dict[str, Any]:
     cis: list[dict] = []
     means = [show(where, name, r) for name, r in res.items()]
-    off, on, lead = res.values()
-    compare(cis, where, "ndcg@10", "rules on - rules off", on["pq"], off["pq"])
-    compare(cis, where, "recall@100", "rules on - rules off", on["pr100"], off["pr100"])
-    compare(cis, where, "ndcg@10", f"rules on + lead {LEAD} - rules on", lead["pq"], on["pq"])
-    compare(cis, where, "ndcg@10", f"rules on + lead {LEAD} - rules off", lead["pq"], off["pq"])
+    for a, b in (("now", "0.4.0"), ("now + lead", "0.4.0 + lead"), ("now + lead", "now")):
+        for metric, key in (("ndcg@10", "pq"), ("recall@100", "pr100")):
+            compare(cis, where, metric, f"{a} - {b}", res[a][key], res[b][key])
     return {"means": means, "ci": cis}
 
 
 def thai(args: argparse.Namespace) -> tuple[dict, dict]:
-    """3: the Thai rules on the MIRACL-th sample, rules off proven equal to BASE_COMMIT."""
-    corpus, ids, queries, qrels = load(MIRACL, args.data_dir)
-    base = base_module().Index()
-    base.add([corpus[d]["text"] for d in ids], ids, titles=[corpus[d]["title"] for d in ids])
-    res = thai_runs(thai_index(args.data_dir), queries, qrels, partial(base.search, k=100), 10)
+    """3: this checkout vs 0.4.0 on the MIRACL-th sample."""
+    _, _, queries, qrels = load(MIRACL, args.data_dir)
+    res = {}
+    for name, mod in (("0.4.0", base_module()), ("now", R)):
+        ix = build(MIRACL, args.data_dir, lead=True, mod=mod)
+        res[name] = run(partial(ix.search, k=100), queries, qrels)
+        res[f"{name} + lead"] = run(partial(ix.search, k=100, lead_prior=LEAD), queries, qrels)
     return thai_report(MIRACL, res), res
 
 
 def full(args: argparse.Namespace) -> tuple[dict, dict]:
-    """4: section 3 on the full MIRACL-th corpus, streamed into one Index in batches."""
+    """4: section 3 on the full MIRACL-th corpus, streamed into one Index at a time."""
     _, queries, qrels = load_miracl_th(args.data_dir, n_distractors=0)  # topics and qrels only
-    ix = R.Index()
-    t0 = time.perf_counter()
-    for part in ("docs-0.jsonl.gz", "docs-1.jsonl.gz"):
-        path = _hf_file("miracl/miracl-corpus", f"miracl-corpus-v1.0-th/{part}", args.data_dir)
-        with gzip.open(path, "rt", encoding="utf-8") as fh:
-            lines = map(json.loads, fh)
-            while batch := list(islice(lines, 20_000)):
-                ids = [str(d["docid"]) for d in batch]
-                ix.add(
-                    [d.get("text", "") for d in batch],
-                    ids,
-                    titles=[d.get("title", "") for d in batch],
-                    lead=[i.endswith("#0") for i in ids],
-                )
-        print(f"  {part}: {len(ix)} passages, {time.perf_counter() - t0:.0f} s")
-    build_s = time.perf_counter() - t0
-    res = thai_runs(ix, queries, qrels, None, 100)  # top-100 kept: the whole ranking scored
-    where = "miracl-th full"
-    return {"n_docs": len(ix), "build_s": build_s} | thai_report(where, res), res
+    res, build_s, n_docs = {}, {}, 0
+    for name, mod in (("0.4.0", base_module()), ("now", R)):
+        ix = mod.Index()
+        t0 = time.perf_counter()
+        for part in ("docs-0.jsonl.gz", "docs-1.jsonl.gz"):
+            path = _hf_file("miracl/miracl-corpus", f"miracl-corpus-v1.0-th/{part}", args.data_dir)
+            with gzip.open(path, "rt", encoding="utf-8") as fh:
+                lines = map(json.loads, fh)
+                while batch := list(islice(lines, 20_000)):
+                    ids = [str(d["docid"]) for d in batch]
+                    ix.add(
+                        [d.get("text", "") for d in batch],
+                        ids,
+                        titles=[d.get("title", "") for d in batch],
+                        lead=[i.endswith("#0") for i in ids],
+                    )
+        n_docs, build_s[name] = len(ix), time.perf_counter() - t0
+        print(f"  {name}: {n_docs} passages, {build_s[name]:.0f} s")
+        res[name] = run(partial(ix.search, k=100), queries, qrels, 100)  # whole ranking scored
+        res[f"{name} + lead"] = run(
+            partial(ix.search, k=100, lead_prior=LEAD), queries, qrels, 100
+        )
+        del ix
+        gc.collect()  # one index in memory at a time
+    return {"n_docs": n_docs, "build_s": build_s} | thai_report("miracl-th full", res), res
+
+
+def posts(args: argparse.Namespace) -> tuple[dict, dict]:
+    """9 (and 2 with --dense): real Thai posts, this checkout vs 0.4.0, BM25 and embedders."""
+    dense = dense_rows(args.dense) if args.dense else {}
+    means: list[dict] = []
+    cis: list[dict] = []
+    rows = {}
+    for ds in POSTS:
+        _, _, queries, qrels = load(ds, args.data_dir)
+        res = {
+            "Index()": run(partial(build(ds, args.data_dir).search, k=100), queries, qrels),
+            "0.4.0": run(
+                partial(build(ds, args.data_dir, mod=base_module()).search, k=100), queries, qrels
+            ),
+            "BM25": run(bm25_search(ds, args.data_dir), queries, qrels),
+        }
+        means += [show(ds, name, r) for name, r in res.items()]
+        for other in ("0.4.0", "BM25"):
+            for metric, key in (("ndcg@10", "pq"), ("recall@100", "pr100")):
+                compare(cis, ds, metric, f"Index() - {other}", res["Index()"][key], res[other][key])
+        for model, pq in sorted((m, pq) for (d, m), pq in dense.items() if d == ds):
+            compare(cis, ds, "ndcg@10", f"Index() - {model}", res["Index()"]["pq"], pq)
+        rows[ds] = res
+    return {"means": means, "ci": cis, "dense": [p.name for p in args.dense or ()]}, rows
 
 
 def nothai(args: argparse.Namespace) -> tuple[dict, dict]:
@@ -457,23 +489,39 @@ def alone(args: argparse.Namespace) -> tuple[dict, dict]:
     return {"ci": cis}, {"plain": plain, "hist": hist, "sess": ses}
 
 
+COST_SETS = ("scifact", "fiqa", MIRACL, "th-forum")
+
+
+def cost_configs(ds: str) -> dict[str, tuple[Any, dict[str, Any]]]:
+    """name -> (module, Index arguments) of every cost row of a dataset."""
+    out = {}
+    for name, kw in (CONFIGS | (VARIANTS if lang_of(ds) == "en" else {})).items():
+        if lang_of(ds) == "th" and "fusion" in kw:
+            continue  # a Thai query takes one path, fusion or not
+        out[name] = (R, kw)
+        if name in CONFIGS:
+            out[f"{name} 0.4.0"] = (base_module(), kw)
+    return out
+
+
 def cost_cell(data_dir: str, ds: str, cfg: str, mode: str) -> dict[str, Any]:
     """One cost cell, in a process of its own: build seconds and search ms (mode "time"), or
     the bytes the index holds by tracemalloc (mode "mem", slower, so a separate run)."""
     _, _, queries, _ = load(ds, data_dir)
     texts = [queries[q] for q in sorted(queries)]
     seg = "pythainlp" if R._thai_segmenter() else "none"  # imports pythainlp before measuring
-    if ds == MIRACL:
+    if lang_of(ds) == "th":
         R._thai("ทดสอบ")  # and loads its dictionary: elsewhere the first Thai text does (fiqa)
+    mod, kw = cost_configs(ds)[cfg]
     gc.collect()
     row: dict[str, Any] = {"dataset": ds, "config": cfg, "mode": mode, "segmenter": seg}
     if mode == "mem":
         tracemalloc.start()
-        ix = build(ds, data_dir, **CONFIGS[cfg])
+        ix = build(ds, data_dir, mod=mod, **kw)
         ix.search(texts[0])  # the lazy idf and length-norm caches
         return row | {"docs": len(ix), "index_mb": tracemalloc.get_traced_memory()[0] / 2**20}
     t0 = time.perf_counter()
-    ix = build(ds, data_dir, **CONFIGS[cfg])
+    ix = build(ds, data_dir, mod=mod, **kw)
     row |= {"docs": len(ix), "build_s": time.perf_counter() - t0}
     for t in texts[:5]:
         ix.search(t)
@@ -487,15 +535,18 @@ def cost_cell(data_dir: str, ds: str, cfg: str, mode: str) -> dict[str, Any]:
     return row | {
         "ms_p50": ms[n // 2],
         "ms_p99": ms[min(n - 1, int(0.99 * n))],
+        # the whole process at its peak, dataset and pythainlp included (bytes on macOS, KB on Linux)
+        "peak_rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        / (2**20 if sys.platform == "darwin" else 2**10),
         "load1": os.getloadavg()[0],
     }
 
 
 def cost(args: argparse.Namespace) -> tuple[dict, dict]:
-    """8: build, memory and search time of both configs on scifact, fiqa and MIRACL-th."""
+    """8: build, memory and search time, this checkout and 0.4.0."""
     cells = []
-    for ds in ("scifact", "fiqa", MIRACL):
-        for cfg in CONFIGS:
+    for ds in COST_SETS:
+        for cfg in cost_configs(ds):
             cell = {}
             for mode in ("time", "mem"):
                 cmd = [
@@ -513,8 +564,8 @@ def cost(args: argparse.Namespace) -> tuple[dict, dict]:
             del cell["mode"]
             cells.append(cell)
             print(
-                f"  {ds:9s} {cfg:12s} {cell['docs']:6d} docs: build {cell['build_s']:5.1f} s, "
-                f"{cell['index_mb']:6.1f} MB, search p50 {cell['ms_p50']:6.2f} ms, "
+                f"  {ds:9s} {cfg:28s} {cell['docs']:6d} docs: build {cell['build_s']:5.1f} s, "
+                f"{cell['index_mb']:6.1f} MB (peak {cell['peak_rss_mb']:.0f}), search p50 {cell['ms_p50']:6.2f} ms, "
                 f"p99 {cell['ms_p99']:6.2f} ms (load {cell['load1']:.1f})"
             )
     return {"cells": cells}, {}
@@ -538,7 +589,7 @@ def main() -> None:
     p.add_argument("--data-dir", default="datasets")
     p.add_argument("--out", type=Path, default=Path(".bench_cache/retrieve"))
     p.add_argument("--sections", nargs="*", choices=SECTIONS, default=list(SECTIONS))
-    p.add_argument("--dense", type=Path, help="clean_bench phase-2 rows file (section 2)")
+    p.add_argument("--dense", type=Path, nargs="+", help="clean_bench phase-2 rows files (section 2)")
     p.add_argument("--no-pythainlp", action="store_true", help="section 5")
     p.add_argument("--full", action="store_true", help="section 4: the full MIRACL-th corpus")
     p.add_argument("--cost", action="store_true", help="section 8")
@@ -547,16 +598,16 @@ def main() -> None:
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]  # progress in a log
     if args.cost_cell:
         ds, cfg, mode = args.cost_cell
-        if ds not in DATASETS or cfg not in CONFIGS or mode not in ("time", "mem"):
+        if ds not in COST_SETS or cfg not in cost_configs(ds) or mode not in ("time", "mem"):
             p.error(f"--cost-cell: unknown {args.cost_cell}")  # an unknown BEIR name downloads
         print(json.dumps(cost_cell(args.data_dir, ds, cfg, mode)))
         return
-    if args.dense and "quality" not in args.sections:
-        p.error("--dense compares with the quality section: add it to --sections")
+    if args.dense and not {"quality", "posts"} & set(args.sections):
+        p.error("--dense compares with the quality and posts sections: add one to --sections")
     assert Path(nrag.__file__).resolve().is_relative_to(ROOT), nrag.__file__
     seg = "pythainlp" if R._thai_segmenter() else "none (Thai by character bigrams)"
     print(f"nrag {nrag.__version__} from {nrag.__file__}; Thai segmenter: {seg}")
-    if "thai" in args.sections:
+    if {"thai", "posts"} & set(args.sections) or args.full or args.cost:
         base_module()  # git and the cleaner checked now, not after the sections before it
     jobs = (
         ("quality", "quality" in args.sections, quality),
@@ -565,6 +616,7 @@ def main() -> None:
         ("full", args.full, full),
         ("session", "session" in args.sections, session),
         ("alone", "alone" in args.sections, alone),
+        ("posts", "posts" in args.sections, posts),
         ("cost", args.cost, cost),
     )
     for name, wanted, fn in jobs:

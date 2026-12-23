@@ -146,7 +146,7 @@ def noise_chart(data: dict) -> str:
 def history_chart(data: dict) -> str:
     hist = data["history"]
     order = [k for k, *_ in noise_rows(data)]
-    rows = [(NAMES[k][0], NAMES[k][1], hist[k]) for k in order]
+    rows = [(NAMES[k][0], NAMES[k][1], hist[k]["followups"]) for k in order]
     pct = [100 * (v["with"] / v["without"] - 1) for *_, v in rows]
     dif = [v["with"] - v["without"] for *_, v in rows]
     n_turns = rows[0][2]["n_turns"]
@@ -160,7 +160,7 @@ def history_chart(data: dict) -> str:
         text(PAD, 50, f"Follow-up questions need the conversation: history= adds {min(pct):.0f}–{max(pct):.0f}%",
              23, INK, 650),
         text(PAD, 80, f"nDCG@10 on TopiOCQA (English): {n_turns:,} turns of real human conversations, "
-                      "such as \"who directed it?\" after a question.", 15, INK2),
+                      "each after an earlier question.", 15, INK2),
         text(PAD, 101, "Baseline: the follow-up alone, already cleaned. Same row order as the noise chart.", 15, INK2),
         *legend(140, "follow-up alone: to_query(message)", "with history: to_query(message, history=earlier_messages)"),
         text(col, top - 22, "relative gain", 13, INK2, 400, "end"),
@@ -177,7 +177,7 @@ def history_chart(data: dict) -> str:
         body.append(text(PAD, y + 18, kind, 13, INK2))
     foot = y_end + 80
     body += [
-        text(PAD, foot, f"Every gain is significant (paired-bootstrap 95% CI above zero). Bar length is the absolute "
+        text(PAD, foot, f"Every gain is significant (95% CI above zero, whole conversations resampled). Bar length is the absolute "
                         f"change, +{min(dif):.2f} to +{max(dif):.2f}.", 13, INK2),
         text(PAD, foot + 20, "In-sample: the English follow-up rule was tuned on these TopiOCQA turns. "
                              "Thai follow-ups are not measured here.", 13, INK2),
