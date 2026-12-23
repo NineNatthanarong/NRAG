@@ -1,0 +1,258 @@
+---
+title: How-to
+description: "NRAG with Qdrant, LangChain, LlamaIndex and FastAPI, your own phrases, one rule at a time, testing on your own data, and what NRAG can't do."
+keywords: ["LangChain", "LlamaIndex", "FastAPI", "Qdrant", "vector database", "evaluate", "limitations"]
+---
+
+Most of these examples only call `to_query(message, history=earlier)`. They work the same with the [copied code](/code): leave out the `from nrag import to_query` line and use your own function.
+
+## Use NRAG with OpenAI embeddings and Qdrant
+
+Clean the message just before you embed it. Any other vector database works the same way, because NRAG only changes the text.
+
+```python
+from nrag import to_query
+from openai import OpenAI
+from qdrant_client import QdrantClient
+
+openai = OpenAI()
+qdrant = QdrantClient("http://localhost:6333")
+
+
+def embed(text):
+    return openai.embeddings.create(model="text-embedding-3-small", input=text).data[0].embedding
+
+
+def retrieve(message, earlier, k=5):
+    """earlier: this user's previous messages, oldest first."""
+    query = to_query(message, history=earlier)
+    return qdrant.query_points("docs", query=embed(query), limit=k).points
+```
+
+## Use NRAG with a LangChain retriever
+
+A LangChain chat history also holds the assistant's replies. Pass only the human messages.
+
+```python
+from langchain_core.messages import HumanMessage
+from nrag import to_query
+
+
+def retrieve(retriever, message, chat_history):
+    earlier = [m.text for m in chat_history if isinstance(m, HumanMessage)]
+    return retriever.invoke(to_query(message, history=earlier))
+```
+
+## Use NRAG with a LlamaIndex query engine
+
+`custom_embedding_strs` is the text that gets embedded. `query_str` is what the model answers, so it stays as the user wrote it. This works with vector retrievers. For a BM25 retriever, call `retriever.retrieve(to_query(message, history=earlier))`.
+
+```python
+from llama_index.core import QueryBundle
+from llama_index.core.llms import MessageRole
+from nrag import to_query
+
+
+def answer(query_engine, message, chat_history):
+    earlier = [m.content for m in chat_history if m.role == MessageRole.USER]
+    query = to_query(message, history=earlier)
+    return query_engine.query(QueryBundle(query_str=message, custom_embedding_strs=[query]))
+```
+
+## Use NRAG in a FastAPI chatbot with many users
+
+Keep one list of messages for each conversation. `to_query()` does no I/O and is fast enough to call directly in an async endpoint.
+
+```python
+from collections import defaultdict
+
+from fastapi import FastAPI
+from nrag import to_query
+from pydantic import BaseModel
+
+app = FastAPI()
+conversations = defaultdict(list)  # in memory, for one process: use your database in production
+
+
+class Chat(BaseModel):
+    conversation_id: str
+    message: str
+
+
+@app.post("/chat")
+async def chat(body: Chat):
+    earlier = conversations[body.conversation_id]
+    query = to_query(body.message, history=earlier)
+    earlier.append(body.message)
+    return {"query": query}  # search with query, answer body.message
+```
+
+## Share one Cleaner between threads and processes
+
+A `Cleaner` doesn't change after you create it, so every thread and request can use the same one. A `Cleaner` with a glossary can't be pickled, so with `multiprocessing` create it at the top of a module and let each worker import it. A `Session` belongs to one conversation. Don't share it.
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+
+from nrag import Cleaner
+
+cleaner = Cleaner(glossary={"ROI": "return on investment"})  # once, at import
+
+with ThreadPoolExecutor() as pool:
+    queries = list(pool.map(cleaner, ["hi! what is ROI?", "Hello, where is my order?"]))
+
+assert queries == ["what is ROI (return on investment)?", "where is my order?"]
+```
+
+## Handle empty messages and messages that are only a greeting
+
+`to_query()` returns an empty string only when the message has no visible text. A message that is only a greeting or a thank-you is kept, with rule 1 applied (`thanksssss!` becomes `thanks!`). NRAG doesn't tell you that a message is small talk, so check for that yourself if you want to skip the search.
+
+```python
+from nrag import to_query
+
+assert to_query("   ") == ""  # nothing to search for
+assert to_query("thanks!") == "thanks!"
+assert to_query("สวัสดีครับ") == "สวัสดีครับ"
+assert to_query("ok", history=["where is my order?"]) == "where is my order? ok"
+```
+
+## Remove your own phrases
+
+There is no setting for extra filler words. Remove them before you call `to_query()`, in the earlier messages too.
+
+```python
+import re
+
+from nrag import to_query
+
+BOT_NAME = re.compile(r"(?i)^\s*(?:(?:hi|hey)\s+)?acme ?bot\s*[,:!]\s*")
+
+
+def search_query(message, earlier=()):
+    return to_query(BOT_NAME.sub("", message), history=[BOT_NAME.sub("", m) for m in earlier])
+
+
+assert search_query("Hey AcmeBot, where is my order? Thanks!") == "where is my order?"
+assert search_query("is acme bot free?") == "is acme bot free?"
+```
+
+## Turn a rule off
+
+The glossary and history rules are off until you pass `glossary` or `history`. The first three have no switch in the package. To drop one, use the [copied code](/code) and leave out its call. This version keeps emoji and markup:
+
+```python
+def to_query(message, history=()):
+    def clean(text):
+        return strip_filler(normalize(text))  # no strip_markup
+
+    return add_history(clean(message), [clean(turn) for turn in history])
+
+
+assert to_query("Hello! is 🌶️ on the menu?") == "is 🌶️ on the menu?"
+```
+
+## Find out which rule removed a word
+
+Run the rules one at a time and print each step. `nrag.rules` is internal and can change between versions, so use this for debugging and not in your application.
+
+```python
+from nrag import rules
+
+text = "Hi there! **Where** is my orderrrr? thanks 🙏"
+steps = [("typed", text)]
+for rule in (rules.normalize, rules.strip_markup, rules.strip_filler):
+    text = rule(text)
+    steps.append((rule.__name__, text))
+
+assert steps[1:] == [
+    ("normalize", "Hi there! **Where** is my order? thanks 🙏"),
+    ("strip_markup", "Hi there! Where is my order? thanks"),
+    ("strip_filler", "Where is my order?"),
+]
+```
+
+If it removed something that carries meaning, please [open an issue](https://github.com/NineNatthanarong/NRAG/issues) with the message.
+
+## Test NRAG on your own data
+
+Take real messages from your logs and write down which chunk should be found for each. Include messages that are already clean, and new questions asked in the middle of a conversation, because those are the ones NRAG can make worse.
+
+```python
+from nrag import to_query
+
+
+def compare(examples, search, k=5):
+    """examples: (message, earlier user messages, id of the right chunk).
+    search(text, k) returns chunk ids. Gives the hit rate before, after, and what got worse."""
+    before, after, worse = 0, 0, []
+    for message, earlier, right in examples:
+        query = to_query(message, history=earlier)
+        old, new = right in search(message, k), right in search(query, k)
+        before, after = before + old, after + new
+        if old and not new:
+            worse.append((message, query))
+    return before / len(examples), after / len(examples), worse
+```
+
+A few dozen examples will show you obvious problems. Small differences need a few hundred.
+
+## Choose between NRAG and LLM query rewriting
+
+| | NRAG | LLM rewriting |
+|---|---|---|
+| Runs on | Your CPU, in microseconds | A model, one call per message |
+| Same message, same result | Always | Not guaranteed |
+| Greetings, thanks, emoji | Removed by rules | Removed |
+| "and how much is it?" | Adds the earlier messages in front | Can rewrite it as a full question |
+| Typos | Not corrected | Can be corrected |
+| Languages | English and Thai | Whatever the model knows |
+
+If you already rewrite every message with an LLM, you probably don't need NRAG. If the extra call is too slow or too expensive, NRAG covers part of the same job. The [results](/results) don't include a comparison with LLM rewriting.
+
+## Use NRAG with other languages
+
+Only English and Thai have rules for greetings, thanks and follow-ups. In other languages NRAG still removes emoji, markup and invisible characters. It has no word lists for them, so greetings and thanks stay. It won't recognize a follow-up either.
+
+```python
+from nrag import to_query
+
+assert to_query("hola, ¿cómo cambio mi contraseña? 🙏 gracias") == "hola, ¿cómo cambio mi contraseña? gracias"
+assert to_query("¿y cuánto cuesta?", history=["¿Cuál es el precio del iPhone 16?"]) == "¿y cuánto cuesta?"
+```
+
+## Update, delete or save documents in an Index
+
+`Index` can only add. `add()` returns nothing, and adding an id a second time keeps both copies. It has no way to update, delete or save to disk. Keep your chunks somewhere else and build a new index when they change:
+
+```python
+from nrag.retrieve import Index
+
+chunks = {"password": "Reset your password from the account page.", "shipping": "We ship to Japan."}
+
+
+def build(chunks):
+    index = Index()
+    index.add(list(chunks.values()), ids=list(chunks))
+    return index
+
+
+index = build(chunks)
+chunks["shipping"] = "We ship to Japan and Korea."
+del chunks["password"]
+index = build(chunks)  # searches that are still running keep the old one
+
+assert [i for i, score in index.search("do you ship to Korea?")] == ["shipping"]
+assert index.search("password") == []  # no match gives an empty list
+```
+
+If your documents change all the time, use a search engine or vector database, and clean the query with `to_query()`.
+
+## Upgrade from an older version
+
+| From | Change |
+|---|---|
+| 0.2 | `clean()` is now `to_query()` and `clean_document()` is now `to_document()`. The arguments are the same. |
+| 0.1 | The search engine, command line and LangChain adapters are gone. Version 0.2 and later only clean text and, since 0.4, search in memory. To stay on the old library, `pip install "nrag<0.2"`. |
+
+There are no aliases for the old names, so an old import fails with `ImportError`. In 0.3 the history rule also started to add the first message of the conversation, so queries for follow-ups are longer than in 0.2.
