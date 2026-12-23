@@ -25,7 +25,18 @@ Four steps, in this order. Each block runs on its own with Python 3.10 or later 
 import re
 import unicodedata
 
-DOUBLED = set("good cool too soon need see seen free book week feel food look room school been keep".split())
+# Common words with a real double letter: extend it for your domain. Any other stretch goes to one letter.
+DOUBLED = set(
+    """
+    account address agree all apple application apply appointment approve arrive attach battery been bill book bottom
+    business button call cannot cell class coffee collect comment connect cool correct different difficult door
+    dress effect egg employee error express fee feed feel feet fill follow food football free full good happen happy
+    hello immediate issue keep kill less letter look meet meeting message miss need offer office pass password pizza
+    pool possible pretty process professional really recommend room school see seen sell session shell shipping
+    shopping small soon sorry speed staff still street stress success suggest summer supplier supply support sweet
+    tell tomorrow too tool traffic tree unless wall week well will wood worry wrapper yellow
+    """.split()
+)
 
 
 def shorten(match):
@@ -34,7 +45,7 @@ def shorten(match):
     if re.fullmatch(r"(?i)(.)\1*|x+[ls]|[ivxlcdm]+", word):
         return word
     one, two = (re.sub(r"([aeiouy])\1{2,}|([a-z])\2{3,}", keep, word, flags=re.I) for keep in (r"\1\2", r"\1\1\2\2"))
-    return two if two.lower() in DOUBLED else one
+    return two if {two.lower(), two.lower().removesuffix("s")} & DOUBLED else one
 
 
 def normalize(text):
@@ -51,6 +62,7 @@ def normalize(text):
 
 
 assert normalize("pleeease help, it is goooood") == "please help, it is good"
+assert normalize("cofffffee for my accccount") == "coffee for my account"
 assert normalize("ราคาเท่าไหร่ มากกกก") == "ราคาเท่าไหร่ มาก"
 assert normalize("$4,000 for size xxxl, color #ffffff") == "$4,000 for size xxxl, color #ffffff"
 ```
@@ -100,8 +112,8 @@ TH_OPENING = re.compile(
 TH_CLOSING = re.compile(f"\\s(?:ขอบคุณ)(?:มาก|ล่วงหน้า)?(?:นะ)?{TH_POLITE}[\\s.!]*$")
 # End of a clause, attached to a Thai word: never the start of a longer word such as คะแนน.
 TH_PARTICLE = re.compile(f"(?<=[\u0e01-\u0e4e])(?<![\u0e40-\u0e44])(?<!รา)(?<!โย){TH_POLITE}(?=[\\s,.!?]|$)")
-# Guard: a question about the words themselves keeps them.
-ABOUT_WORDS = re.compile(r"(?i)translat|how (?:do|would|to) .{0,8}(?:say|write|spell)|พูดว่า|แปลว่า|เรียกว่า|เขียน|สะกด|[\"'`“‘]")
+# Guard: a question about the words themselves keeps them. A quote counts, the apostrophe in "what's" does not.
+ABOUT_WORDS = re.compile(r"(?i)translat|how (?:do|would|to) .{0,8}(?:say|write|spell)|พูดว่า|แปลว่า|เรียกว่า|เขียนแบบไหน|เขียนยังไง|สะกด|[\"`“‘]|(?<![a-z0-9])'")
 
 
 def strip_filler(text):
@@ -113,6 +125,8 @@ def strip_filler(text):
 
 
 assert strip_filler("Hello! How do I reset my password? Thanks in advance") == "How do I reset my password?"
+assert strip_filler("Hi! What's my balance? Thanks in advance") == "What's my balance?"
+assert strip_filler("สวัสดีค่ะ เขียนใบเคลมยังไงคะ ขอบคุณค่ะ") == "เขียนใบเคลมยังไง"
 assert strip_filler("สวัสดีค่ะ อยากทราบว่าค่าส่งเท่าไหร่คะ ขอบคุณค่ะ") == "ค่าส่งเท่าไหร่"
 for content in ("Hey Jude chords", "hello world in rust", "คะแนนสอบออกวันไหน", "how do you say thank you in Thai", "thanks!"):
     assert strip_filler(content) == content
@@ -223,7 +237,8 @@ The library was also measured with six embedders: +6% to +25% nDCG@10 under heav
 - HTML tags, headings and strikethrough
 - Thai digits, playful Thai spellings, and most Thai openers
 - Abbreviations written in Thai, history for a bare "ok", and cutting a long earlier turn at a space
-- Quoted text: a message that contains a quote or backtick keeps all its filler
+- Quoted text: a message that contains a quote or backtick keeps all its filler (an apostrophe inside a word, as in "what's", is not a quote)
+- Most of the library's 677 words with a real double letter: a stretched word outside the short list goes to one letter
 - Four titles that open like a greeting lose it, as they do in the library: "Hello, Dolly! soundtrack" becomes "Dolly! soundtrack"
 
 It leaves the other 320 look-alike phrases in `tests/data/hazards.json` intact.
@@ -286,7 +301,7 @@ For routes 1 and 2:
 
 ## Step 5: Check it
 
-1. **Cases.** [`tests/data/adapt_cases.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/adapt_cases.json) is a list of `{"rule", "call", "text", "history"?, "glossary"?, "expected"}`, where `call` is `to_query` or `to_document`. Expected values are NRAG's own output. `to_query` cases go through the whole pipeline, so where you skipped a rule, a case that also needs it can differ: explain each difference. The compact code matches 53 of the 63 cases; [this list](#what-the-compact-code-leaves-to-the-full-rules) explains the rest.
+1. **Cases.** [`tests/data/adapt_cases.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/adapt_cases.json) is a list of `{"rule", "call", "text", "history"?, "glossary"?, "expected"}`, where `call` is `to_query` or `to_document`. Expected values are NRAG's own output. `to_query` cases go through the whole pipeline, so where you skipped a rule, a case that also needs it can differ: explain each difference. The compact code matches 59 of the 69 cases; [this list](#what-the-compact-code-leaves-to-the-full-rules) explains the rest.
 2. **Hazards.** [`tests/data/hazards.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/hazards.json) holds 324 phrases that look like chat but are content (`"Hey Jude lyrics"`). English ones should come back as rule 1 leaves them; Thai ones may lose only polite particles at the end of a word. `tests/test_hazards.py` lists the 8 English titles NRAG is known to get wrong.
 3. **The project's own data.** Run its product names, codes and real messages through the function and read every before/after pair. If it has a retrieval evaluation, compare scores with and without the change.
 
