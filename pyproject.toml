@@ -5,18 +5,20 @@ build-backend = "hatchling.build"
 [project]
 name = "nrag"
 dynamic = ["version"]
-description = "Rule-based query cleaning for RAG: a few lines, zero dependencies, no LLM."
+description = "Query cleaning for RAG: strip greetings, filler and emoji from chat messages and add history to follow-up questions. No LLM, zero dependencies, English and Thai."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT AND BSD-3-Clause" }  # BSD: the vendored Snowball stemmer
 authors = [{ name = "NineNatthanarong" }]
-keywords = ["rag", "query-cleaning", "preprocessing", "thai", "embedding", "semantic-search", "chatbot", "retrieval"]
+keywords = ["rag", "retrieval-augmented-generation", "query-cleaning", "query-preprocessing", "query-rewriting", "text-cleaning", "conversational-search", "follow-up-questions", "chatbot", "embedding", "semantic-search", "bm25", "thai", "thai-nlp"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
     "License :: OSI Approved :: BSD License",
+    "Natural Language :: English",
+    "Natural Language :: Thai",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
@@ -25,6 +27,8 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Text Processing :: Linguistic",
     "Topic :: Text Processing :: Indexing",
+    "Topic :: Text Processing :: Filters",
+    "Topic :: Internet :: WWW/HTTP :: Indexing/Search",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Typing :: Typed",
 ]
@@ -39,6 +43,8 @@ bench = ["numpy>=1.23", "huggingface_hub>=0.20", "httpx>=0.24"]  # benchmarks/ o
 Homepage = "https://github.com/NineNatthanarong/NRAG"
 Repository = "https://github.com/NineNatthanarong/NRAG"
 Issues = "https://github.com/NineNatthanarong/NRAG/issues"
+Changelog = "https://github.com/NineNatthanarong/NRAG/blob/main/CHANGELOG.md"
+"Use without installing" = "https://github.com/NineNatthanarong/NRAG/blob/main/ADAPT.md"
 
 [tool.hatch.version]
 path = "nrag/__init__.py"

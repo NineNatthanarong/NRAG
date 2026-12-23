@@ -9,6 +9,8 @@
 ![dependencies](https://img.shields.io/badge/dependencies-0-7c3aed)
 [![CI](https://github.com/NineNatthanarong/NRAG/actions/workflows/ci.yml/badge.svg)](https://github.com/NineNatthanarong/NRAG/actions/workflows/ci.yml)
 
+# NRAG: query cleaning for RAG
+
 **Clean chat messages before you embed them. One line, zero dependencies, no LLM.**
 
 </div>
@@ -35,6 +37,26 @@ hits = vector_db.search(embed(q))                  # your existing code, unchang
 It works with any embedder or search engine (OpenAI, bge-m3, e5, Qwen3-Embedding, BM25, TF-IDF) because it only changes the text. English and Thai are supported.
 
 No embedder? [`nrag.retrieve`](#search-without-an-embedder) searches your chunks by BM25 with the same cleaning, standard library only.
+
+| Use NRAG when | Skip it when |
+|---|---|
+| Users type chat messages into a RAG or keyword search | Queries are already short keywords |
+| You search with BM25, TF-IDF or a small embedder | An LLM already rewrites every message into a standalone query |
+| Follow-ups such as "and how much is it?" find the wrong chunks | You need typo correction before embedding |
+| Your users write English or Thai | Your users write other languages |
+
+## Use it without installing
+
+You don't have to add a young library to your project. The rules are plain MIT-licensed code, and [ADAPT.md](https://github.com/NineNatthanarong/NRAG/blob/main/ADAPT.md) tells a coding agent how to choose the ones your system needs, copy or port them in any language, and check the result against NRAG's own test cases. Paste this into your agent (Claude Code, Codex, Cursor, ...), inside your project:
+
+```text
+Improve search quality in this project with the query-cleaning methods from NRAG, without installing NRAG as a dependency.
+
+1. Read https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/ADAPT.md in full. It is the guide for this job. Get the source it names with git clone into a temporary folder outside this project.
+2. Find where this project turns a user's message into a search query. Tell me which NRAG rules would help here, which would not and why, and wait for my go-ahead before you change code.
+3. Add the rules we agreed on, in this project's own language and style, and keep NRAG's licence notice with any code you copy or port.
+4. Run NRAG's test cases for those rules, then show me before/after pairs for messages typical of this project, and anything that got worse.
+```
 
 ## Results
 
