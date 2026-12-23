@@ -151,7 +151,7 @@ def history_chart(data: dict) -> str:
     dif = [v["with"] - v["without"] for *_, v in rows]
     n_turns = rows[0][2]["n_turns"]
     label_w, x1, col = 232, 812, 912
-    x0, lo, hi = PAD + label_w, 0.12, 0.44
+    x0, lo, hi = PAD + label_w, 0.08, 0.44
     sx = lambda v: x0 + (v - lo) / (hi - lo) * (x1 - x0)  # noqa: E731
     top, row_h = 206, 42
     y_end = top + row_h * (len(rows) - 1) + 20
@@ -165,7 +165,7 @@ def history_chart(data: dict) -> str:
         *legend(140, "follow-up alone: to_query(message)", "with history: to_query(message, history=earlier_messages)"),
         text(col, top - 22, "relative gain", 13, INK2, 400, "end"),
     ]
-    for t in (0.15, 0.20, 0.25, 0.30, 0.35, 0.40):
+    for t in (0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40):
         body.append(f'<line x1="{sx(t):.1f}" y1="{top - 14}" x2="{sx(t):.1f}" y2="{y_end}" stroke="{GRID}" stroke-width="1"/>')
         body.append(text(sx(t), y_end + 20, f"{t:.2f}", 13, INK2, 400, "middle", True))
     body.append(text((x0 + x1) / 2, y_end + 42, "nDCG@10 (higher is better)", 13, INK2, 400, "middle"))
