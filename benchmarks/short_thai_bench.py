@@ -4,7 +4,8 @@
     python benchmarks/short_thai_bench.py --data-dir datasets --list    # messages only, no scores
     python benchmarks/short_thai_bench.py --data-dir datasets --out FILE.json
 
-Needs the MIRACL-th files and mqa-th/data.th.cqa.json.gz in --data-dir. No model, no network.
+Scores the nrag of this checkout. The published harm is of the rule up to fd5eb38: run commit
+f4a7a6a for it. Needs the MIRACL-th files and mqa-th/data.th.cqa.json.gz in --data-dir. No model, no network.
 """
 
 from __future__ import annotations
@@ -39,16 +40,16 @@ WORKERS = 4
 
 
 def fires_on_length(message: str) -> bool:
-    """to_query would add history to this message, and only because it is short."""
+    """Up to 15 Thai characters, no opener and no reference word: the messages that got history
+    only for being short up to commit fd5eb38, whatever the rule is now."""
     out = rules.strip_filler(rules.strip_markup(rules.normalize(message)))
     opened = rules.opens_topic(rules.strip_markup(rules.normalize(message)))
-    if not rules._THAI_CHAR.search(out) or not rules.needs_history(out, opened=opened):
+    bare = rules._without_bare_filler(out, opened)
+    if not rules._THAI_CHAR.search(out) or opened or len(rules._SPACES.sub("", bare)) > 15:
         return False
-    limit, rules._SHORT_THAI_CHARS = rules._SHORT_THAI_CHARS, -1
-    try:
-        return not rules.needs_history(out, opened=opened)
-    finally:
-        rules._SHORT_THAI_CHARS = limit
+    return not (
+        rules._TH_REF.search(bare) or rules._TH_FOLLOW.search(bare) or rules._ack_then_follow(bare)
+    )
 
 
 def plain(text: str) -> str:
@@ -191,7 +192,6 @@ def run(root: Path, sets: list[str], kinds: list[str]) -> dict:
                 row = {"message": m, "label": label_of.get(m, "context") if name == "health" else "alone",
                        "none": score(to_query(m), m), "queries": {}}
                 for cond, qs in asked[m].items():
-                    assert all(q != to_query(m) for q in qs), (m, qs)
                     s = [score(q, m) for q in qs]
                     row[cond] = {k: [x[k] for x in s] for k in METRICS}
                     row["queries"][cond] = qs

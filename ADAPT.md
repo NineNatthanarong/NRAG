@@ -143,13 +143,15 @@ PRONOUN = re.compile(r"(?i)\b(?:it|its|he|him|his|she|her|they|them|their|this|t
 MORE = re.compile(r"(?i)\b(?:else|other|another|besides|also)\b")
 THE = re.compile(r"(?i)\bthe\b")  # "what about the price?", typed in lower case
 TH_POINTS_BACK = re.compile("^แล้ว(?!แต่)|อันนั้น|อันนี้|ตัวนั้น|ตัวนี้|อันเดิม")
+# A short Thai message of these words only names nothing to search for ("ราคาเท่าไหร่"). Add your users' own.
+TH_VAGUE = re.compile(r"^(?:ราคา|แพง|เท่าไหร่|เท่าไร|กี่|วัน|บาท|อะไร|ยังไง|ทำไม|ที่ไหน|เมื่อไหร่|ไหม|มั้ย|บ้าง|มี|ได้|ไม่|ใช้|สี|ไซส์|\s)+$|ล่ะ$")
 SMALL_TALK = re.compile(r"(?i)^(?:ok(?:ay)?|thanks|thank you|yes|no|ครับ|ค่ะ|โอเค|ขอบคุณ|[\s.,!])+$")
 
 
 def is_follow_up(query):
     if re.search("[\u0e00-\u0e7f]", query):
         size = len(re.sub(r"\s", "", query))
-        return size <= 15 or (size <= 40 and bool(TH_POINTS_BACK.search(query)))
+        return bool(size <= 15 and TH_VAGUE.search(query) or size <= 40 and TH_POINTS_BACK.search(query))
     words = len(query.split())
     if words <= 8 and (PRONOUN.search(query) or (THE.search(query) and not re.search("[A-Z0-9]", query[1:]))):
         return True
@@ -169,6 +171,8 @@ assert add_history("and for students?", ["Do you ship to Japan?", "How much is t
     "Do you ship to Japan? How much is the premium plan? and for students?"
 )
 assert add_history("refund policy?", ["Do you ship to Japan?"]) == "refund policy?"
+assert add_history("บัตรหายทำไง", ["ส่งไปญี่ปุ่นไหม"]) == "บัตรหายทำไง"
+assert add_history("ราคาเท่าไหร่", ["มีสีดำไหม"]) == "มีสีดำไหม ราคาเท่าไหร่"
 ```
 
 ### NRAG optional step: expand abbreviations in place
@@ -301,7 +305,7 @@ For routes 1 and 2:
 
 ## Step 5: Check it
 
-1. **Cases.** [`tests/data/adapt_cases.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/adapt_cases.json) is a list of `{"rule", "call", "text", "history"?, "glossary"?, "expected"}`, where `call` is `to_query` or `to_document`. Expected values are NRAG's own output. `to_query` cases go through the whole pipeline, so where you skipped a rule, a case that also needs it can differ: explain each difference. The compact code matches 59 of the 69 cases; [this list](#what-the-compact-code-leaves-to-the-full-rules) explains the rest.
+1. **Cases.** [`tests/data/adapt_cases.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/adapt_cases.json) is a list of `{"rule", "call", "text", "history"?, "glossary"?, "expected"}`, where `call` is `to_query` or `to_document`. Expected values are NRAG's own output. `to_query` cases go through the whole pipeline, so where you skipped a rule, a case that also needs it can differ: explain each difference. The compact code matches 61 of the 71 cases; [this list](#what-the-compact-code-leaves-to-the-full-rules) explains the rest.
 2. **Hazards.** [`tests/data/hazards.json`](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/tests/data/hazards.json) holds 324 phrases that look like chat but are content (`"Hey Jude lyrics"`). English ones should come back as rule 1 leaves them; Thai ones may lose only polite particles at the end of a word. `tests/test_hazards.py` lists the 8 English titles NRAG is known to get wrong.
 3. **The project's own data.** Run its product names, codes and real messages through the function and read every before/after pair. If it has a retrieval evaluation, compare scores with and without the change.
 
@@ -327,7 +331,7 @@ The order matters. `cleaner.Cleaner` runs it:
 | 3, Thai particles | `rules._TH_PARTICLE_END`, `rules._drop_particle` | `lexicon.TH_PARTICLES`, `lexicon.TH_PARTICLE_WORDS` |
 | 3, words asked about | `rules._about_words`, `rules._MENTION` | none |
 | 4 | `rules.make_glossary` | the project's own |
-| 5 | `rules.needs_history`, `rules.opens_topic`, `rules.is_ack` | `lexicon.EN_REF_MARKERS`, `lexicon.EN_PRONOUNS`, `lexicon.EN_FUNCTION_WORDS`, `lexicon.TH_REF_MARKERS`, `lexicon.ACKS` |
+| 5 | `rules.needs_history`, `rules.opens_topic`, `rules.is_ack` | `lexicon.EN_REF_MARKERS`, `lexicon.EN_PRONOUNS`, `lexicon.EN_FUNCTION_WORDS`, `lexicon.TH_REF_MARKERS`, `lexicon.TH_VAGUE_WORDS`, `lexicon.ACKS` |
 
 The principle behind every guard: **a harm is worse than a miss.** Leaving a "thanks" in costs a little; removing "Hello" from "Hello Kitty backpack" loses the question. A word list says what filler looks like, and position (start, end, after punctuation, not inside quotes) says whether it may go. Keep both halves when you simplify or add another language.
 

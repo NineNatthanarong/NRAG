@@ -414,6 +414,17 @@ ACKS = (
 )
 # A message containing one of these points back at an earlier turn.
 TH_REF_MARKERS = ("อันนั้น", "อันนี้", "ตัวนั้น", "ตัวนี้", "อันเดิม")
+# Rule 5, Thai: a short message of these words only names nothing to search for ("ราคาเท่าไหร่",
+# "ใช้ได้กี่วัน"). Question words, grammar words, and attributes any product or service has. Not a
+# word that can be the subject by itself: a colour, an illness, a service (ผ่อน, จอง).
+TH_VAGUE_WORDS = tuple(
+    "อะไร ใคร ไหน ที่ไหน ตรงไหน เมื่อไหร่ เมื่อไร เมื่อใด กี่ ยังไง อย่างไร ไง ทำไม เพราะอะไร เท่าไหร่ เท่าไร "  # noqa: SIM905
+    "เท่าใด ไหม มั้ย เปล่า ป่าว หรือ หรือเปล่า หรือไม่ หรือยัง หรอ เหรอ บ้าง "
+    "ได้ ไม่ ไม่ได้ มี เป็น คือ ใช่ ใช้ ต้อง ทำ จะ ให้ ของ ที่ แบบ นี้ นั้น นี่ นั่น มัน ไป มา อยู่ แล้ว ยัง อีก ก็ "
+    "จาก ถึง ดี เลย กว่า นะ อะ อ่ะ "
+    "วัน เดือน ปี ชั่วโมง นาที บาท ครั้ง คน อัน ตัว "
+    "ราคา แพง ถูก นาน ขนาด ไซส์ สี รุ่น".split()
+)
 EN_REF_MARKERS = ("what about", "how about", "that one", "this one", "the other one")
 # Rule 5, English: a pronoun in a short message points back at an earlier turn ("who directed
 # it?"); "there" counts as a place only (rules.py drops "is there"). A short message of these

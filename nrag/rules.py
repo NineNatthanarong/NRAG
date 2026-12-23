@@ -760,7 +760,7 @@ _TH_REF = re.compile(_alt(lex.TH_REF_MARKERS))
 # Thai follow-ups: a leading แล้ว ("and then"; not แล้วแต่, "it depends"), or a closing ล่ะ/หละ
 # ("what about ...?") after a leading ถ้า or after a name with no Thai in it (iPhone 16 Pro Max ล่ะ).
 # Anywhere else a closing ล่ะ is emphasis (ทำไมยังไม่ได้เงินคืนล่ะ, ...เลยล่ะ) and แหละ always is;
-# a short สีดำล่ะ carries anyway, by the length rule, unless the message opens with a greeting or
+# there only a message of up to 15 characters carries (สีดำล่ะ), unless it opens with a greeting or
 # opener ("สวัสดีค่ะ สีดำล่ะคะ": a new question, see opens_topic).
 _TH_FOLLOW = re.compile(
     r"^แล้ว(?!แต่)|^(?:(?:แต่)?ถ้า.*(?:ล่ะ|[^แ]หละ)|[^\u0e00-\u0e7f]+(?:ล่ะ|หละ))[\s?!.]*$"
@@ -769,7 +769,12 @@ _TH_FOLLOW = re.compile(
 # leading "and", but not AND the operator.
 _EN_REF = re.compile(rf"(?i)\b(?:{_alt(lex.EN_REF_MARKERS)})(?!-?\w)(?! of\b)")
 _EN_AND = ("and ", "And ")
+_TH_CLOSING_LA = re.compile(r"(?:ล่ะ|[^แ]หละ)[\s?!.]*$")
 _SHORT_THAI_CHARS = 15
+# Matched on at most _SHORT_THAI_CHARS characters, so its many ways to split a text stay cheap.
+_TH_VAGUE = re.compile(
+    rf"^(?:{_alt((*lex.TH_VAGUE_WORDS, *lex.TH_PARTICLES, *lex.TH_PARTICLE_VARIANTS))}|[\sๆ?!.,])+$"
+)
 _SHORT_TOKENS = 4
 # Past these a message stands on its own, marker or not ("this is the error I get: ...").
 _LONG_THAI_CHARS = 40
@@ -869,7 +874,10 @@ def _ack_then_follow(text: str) -> bool:
 def needs_history(text: str, *, opened: bool = False) -> bool:
     """Rule 5 trigger: the cleaned message points back at an earlier turn.
 
-    Thai: a reference marker or follow-up form, or a short message. English: a reference
+    Thai: a reference marker or follow-up form, or a short message that names nothing ("ราคา
+    เท่าไหร่"), ends in ล่ะ ("สีดำล่ะ") or only acknowledges. Short alone is not enough: "บัตรหายทำไง" is a question of its
+    own, and an unrelated earlier message took BM25 nDCG@10 on such messages from 0.088 to 0.003
+    (docs/short-thai-history-plan.md). English: a reference
     marker, a pronoun in a message of at most 8 words ("who directed it?"), at most 4
     function words ("how much?"), else/other/another/besides/also in at most 12 words ("what
     else?"), or "the" in a lower-case message of at most 8 words ("what about the price?"). A
@@ -887,7 +895,9 @@ def needs_history(text: str, *, opened: bool = False) -> bool:
         if size > _LONG_THAI_CHARS:
             return False
         marker = bool(_TH_REF.search(text) or _TH_FOLLOW.search(text) or _ack_then_follow(text))
-        return marker or (not opened and size <= _SHORT_THAI_CHARS)
+        if marker or opened or size > _SHORT_THAI_CHARS:
+            return marker
+        return bool(_TH_VAGUE.match(text) or _TH_CLOSING_LA.search(text)) or is_ack(text)
     tokens = len(text.split())
     if tokens > _LONG_TOKENS:
         return False

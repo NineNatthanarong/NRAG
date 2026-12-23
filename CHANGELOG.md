@@ -35,6 +35,11 @@ All notable changes to NRAG are documented here. The format follows
 
 ### Changed
 
+- `history`: a Thai message of up to 15 characters no longer gets the earlier messages just for being
+  short. It does when it names nothing to search for ("ราคาเท่าไหร่"), ends in ล่ะ ("สีดำล่ะ"), holds a
+  reference word or only acknowledges. On 245 short posts that stand alone, one unrelated earlier
+  message had taken BM25 nDCG@10 from 0.088 to 0.003 (`docs/short-thai-history-plan.md`). A short
+  answer such as "สีดำ" is now searched alone.
 - Package description, keywords, classifiers and links say what NRAG does more plainly.
 - Thai search in `Index`: long messages rely less on character bigrams, titles match with or without
   a class noun or in another spelling, and "how many" and "how tall" questions look for a number with

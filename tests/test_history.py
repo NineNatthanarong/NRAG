@@ -104,7 +104,15 @@ def test_any_sequence_history_works_like_a_list(box):
         ("ok แล้วไซส์ XXL สีกรมท่าล่ะ", True),
         ("โอเค ทำไมยังไม่ได้รับเงินคืนเลยล่ะ", False),
         ("ได้ แล้วจะได้รับของภายในกี่วันแหละ", False),
-        ("ราคา", True),  # short Thai
+        # short Thai: only words that name nothing, or a closing ล่ะ, need the earlier turn
+        ("ราคา", True),
+        ("ราคาเท่าไหร่คะ", True),
+        ("ใช้ได้กี่วัน", True),
+        ("สีดำล่ะ", True),
+        ("สีดำ", False),  # a miss: may be an answer, may be a topic
+        ("บัตรหายทำไง", False),
+        ("สังฆทาน คืออะไร?", False),
+        ("โรคไต", False),
         (
             "refund policy?",
             False,
@@ -317,19 +325,19 @@ def test_is_not_ack(text):
             ["iPhone 15 Pro ราคาเท่าไหร่คะ"],
             "สวัสดี แล้วสวัสดีตอนเย็นพูดว่าอะไร",
         ),
-        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีค่ะ พี่"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
-        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีครับพี่"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ใช้ได้กี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีค่ะ พี่"], "iPhone 15 Pro 256GB ใช้ได้กี่วัน"),
+        ("ใช้ได้กี่วันคะ", ["iPhone 15 Pro 256GB", "สวัสดีครับพี่"], "iPhone 15 Pro 256GB ใช้ได้กี่วัน"),
         (
-            "ส่งของกี่วันคะ",
+            "ใช้ได้กี่วันคะ",
             ["iPhone 15 Pro 256GB", "สวัสดีค่ะ พี่ ขอถามหน่อยค่ะ"],
-            "iPhone 15 Pro 256GB ส่งของกี่วัน",
+            "iPhone 15 Pro 256GB ใช้ได้กี่วัน",
         ),
         (
-            "ส่งของกี่วันคะ",
+            "ใช้ได้กี่วันคะ",
             ["iPhone 15 Pro 256GB", "สวัสดีครับพี่ ขอสอบถามหน่อยครับ"],
-            "iPhone 15 Pro 256GB ส่งของกี่วัน",
+            "iPhone 15 Pro 256GB ใช้ได้กี่วัน",
         ),
-        ("ส่งของกี่วันคะ", ["iPhone 15 Pro 256GB", "หวัดดีค้าบ น้อง"], "iPhone 15 Pro 256GB ส่งของกี่วัน"),
+        ("ใช้ได้กี่วันคะ", ["iPhone 15 Pro 256GB", "หวัดดีค้าบ น้อง"], "iPhone 15 Pro 256GB ใช้ได้กี่วัน"),
         # a greeting, a vocative and an ack: the vocative left over says nothing either
         (
             "แล้วสีดำล่ะ",
