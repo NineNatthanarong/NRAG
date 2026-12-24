@@ -2,7 +2,7 @@
 
 People type to a chatbot the way they type to a person: "Hello! How do I reset my password? Thanks in advance 🙏". The greeting, thanks and emoji go into the search query, and in large amounts they lowered the scores of every retriever we tested. A follow-up such as "and how much is it?" doesn't say what it is about. NRAG handles the common forms of both with fixed rules, between the user's message and an existing embedder or keyword search.
 
-It is a method, and it needs no package: the code below is short, standard library only and MIT-licensed. Copy it, or write it in the project's own language. The [nrag](https://github.com/NineNatthanarong/NRAG) library is the full reference implementation. Describes NRAG 0.4.0.
+It is a method, and it needs no package: the code below is short, standard library only and MIT-licensed. Copy it, or write it in the project's own language. The [nrag](https://github.com/NineNatthanarong/NRAG) library is the full reference implementation. Describes NRAG 0.5.0.
 
 ```text
 "Hello! How do I reset my password? Thanks in advance 🙏"           ->  "How do I reset my password?"

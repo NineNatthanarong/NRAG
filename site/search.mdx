@@ -60,7 +60,7 @@ By default, an English query runs three BM25 searches and merges them. `Index(fu
 
 ## Misspelled English words
 
-`Index(variants=True)` also matches words from the same family, such as "write" and "wrote". If no document contains a word, it tries the words one slip away. This option isn't on PyPI yet. It will be in the release after 0.4.0.
+`Index(variants=True)` also matches words from the same family, such as "write" and "wrote". If no document contains a word, it tries the words one slip away. It needs version 0.5.0 or later.
 
 With one misspelled word in each query, nDCG@10 on nfcorpus went from 0.277 to 0.323, and on fiqa from 0.226 to 0.249. The gain on scifact was too small to be sure of. On queries spelled correctly it changed almost nothing, so it is off unless you ask for it. Thai queries aren't affected.
 
