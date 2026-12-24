@@ -101,7 +101,7 @@ What to know before you quote these numbers:
 
 ![Bar chart: search score (nDCG@10) of BM25 on messages with heavy chat noise. Thai: 0.272 without NRAG, 0.494 with it, +81%. English: 0.290 without, 0.382 with, +32%. Embedding models gain less: +3% to +19% in Thai, +6% to +25% in English.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
 
-![Column chart: search score (nDCG@10) on English messages with heavy chat noise, before and after to_query(), mean of scifact, nfcorpus and fiqa. TF-IDF 0.26 to 0.35 (+37%), BM25 0.29 to 0.38 (+32%), all-MiniLM-L6-v2 0.34 to 0.43 (+25%), bge-base-en-v1.5 0.39 to 0.49 (+24%), bge-m3 0.39 to 0.44 (+13%), text-embedding-3-small 0.46 to 0.51 (+12%), multilingual-e5-large 0.43 to 0.48 (+11%), Qwen3-Embedding-4B 0.55 to 0.58 (+6%).](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-models.png)
+![Column chart: English messages with heavy chat noise, scored as a share of the same retriever's nDCG@10 on the original question, before and after to_query(). TF-IDF 69% to 95% (+37%), BM25 73% to 96% (+32%), all-MiniLM-L6-v2 77% to 97% (+25%), bge-base-en-v1.5 78% to 97% (+24%), bge-m3 86% to 96% (+13%), text-embedding-3-small 88% to 99% (+12%), multilingual-e5-large 88% to 98% (+11%), Qwen3-Embedding-4B 93% to 98% (+6%).](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-models.png)
 
 Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning and +60% from `history` on TopiOCQA. Follow-up questions have their own chart under [Benchmark details](https://github.com/NineNatthanarong/NRAG#benchmark-details).
 
@@ -202,7 +202,7 @@ chat.search(message, k=5)      # chat.reset() to start a new one
 
 ### Search quality
 
-![Bar chart: search score (nDCG@10) on real Thai posts. Web forum: plain BM25 0.043, NRAG 0.4.0 0.116, NRAG 0.5.0 0.259. Health sites: 0.062, 0.147, 0.177.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-index.png)
+![Bar chart: search score (nDCG@10) on real Thai posts. Web forum: plain BM25 0.043, NRAG Index() 0.259. Health sites: 0.062 and 0.177.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-index.png)
 
 nDCG@10 on the test splits with the original queries:
 

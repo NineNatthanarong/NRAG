@@ -1,59 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" role="img" aria-label="Column chart: nDCG@10 of 8 retrievers on English messages with heavy chat noise, as typed and after to_query()." font-family="Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-<rect width="960" height="640" fill="#0f0f0e"/>
-<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed">NRAG raises the score of every retriever tested</text>
-<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa">Search score (nDCG@10) on very messy English messages.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 669" role="img" aria-label="Column chart: nDCG@10 of 8 retrievers on English messages with heavy chat noise, as typed and after to_query(), as a share of the score on the original question." font-family="Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<rect width="960" height="669" fill="#0f0f0e"/>
+<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed">NRAG wins back most of what messy messages cost</text>
+<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa">100% = the same model’s score on the original question, before the mess was added.</text>
 <rect x="40" y="107" width="13" height="13" fill="#5e5d57"/>
-<text x="61.0" y="119.0" font-size="15" font-weight="400" fill="#b3b1aa">as typed</text>
-<rect x="140" y="107" width="13" height="13" fill="#e8ad48"/>
-<text x="161.0" y="119.0" font-size="15" font-weight="600" fill="#f3f2ed">added by to_query()</text>
-<rect x="40.0" y="344.3" width="105.6" height="133.7" fill="#5e5d57"/>
-<rect x="40.0" y="294.9" width="105.6" height="47.4" fill="#e8ad48"/>
-<text x="39.0" y="282.9" font-size="36" font-weight="700" fill="#e8ad48">+37%</text>
-<text x="40.0" y="502.0" font-size="14" font-weight="600" fill="#f3f2ed">TF-IDF</text>
-<text x="40.0" y="521.0" font-size="13" font-weight="400" fill="#b3b1aa">keyword search</text>
-<text x="40.0" y="543.0" font-size="13.5" font-weight="400" fill="#f3f2ed">0.26 → 0.35</text>
-<rect x="150.6" y="327.1" width="105.6" height="150.9" fill="#5e5d57"/>
-<rect x="150.6" y="279.1" width="105.6" height="45.9" fill="#e8ad48"/>
-<text x="149.6" y="267.1" font-size="36" font-weight="700" fill="#e8ad48">+32%</text>
-<text x="150.6" y="502.0" font-size="14" font-weight="600" fill="#f3f2ed">BM25</text>
-<text x="150.6" y="521.0" font-size="13" font-weight="400" fill="#b3b1aa">keyword search</text>
-<text x="150.6" y="543.0" font-size="13.5" font-weight="400" fill="#f3f2ed">0.29 → 0.38</text>
-<rect x="261.2" y="299.5" width="105.6" height="178.5" fill="#5e5d57"/>
-<rect x="261.2" y="254.4" width="105.6" height="43.1" fill="#e8ad48"/>
-<text x="260.2" y="242.4" font-size="36" font-weight="700" fill="#e8ad48">+25%</text>
-<text x="261.2" y="502.0" font-size="14" font-weight="600" fill="#f3f2ed">MiniLM-L6</text>
-<text x="261.2" y="521.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
-<text x="261.2" y="543.0" font-size="13.5" font-weight="400" fill="#f3f2ed">0.34 → 0.43</text>
-<rect x="371.9" y="273.1" width="105.6" height="204.9" fill="#5e5d57"/>
-<rect x="371.9" y="223.0" width="105.6" height="48.0" fill="#e8ad48"/>
-<text x="370.9" y="211.0" font-size="36" font-weight="700" fill="#e8ad48">+24%</text>
-<text x="371.9" y="502.0" font-size="14" font-weight="600" fill="#f3f2ed">bge-base-en</text>
-<text x="371.9" y="521.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
-<text x="371.9" y="543.0" font-size="13.5" font-weight="400" fill="#f3f2ed">0.39 → 0.49</text>
-<rect x="482.5" y="274.5" width="105.6" height="203.5" fill="#5e5d57"/>
-<rect x="482.5" y="248.6" width="105.6" height="23.9" fill="#e8ad48"/>
-<text x="481.5" y="236.6" font-size="36" font-weight="700" fill="#e8ad48">+13%</text>
-<text x="482.5" y="502.0" font-size="14" font-weight="600" fill="#f3f2ed">bge-m3</text>
-<text x="482.5" y="521.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
-<text x="482.5" y="543.0" font-size="13.5" font-weight="400" fill="#f3f2ed">0.39 → 0.44</text>
-<rect x="593.1" y="239.8" width="105.6" height="238.2" fill="#5e5d57"/>
-<rect x="593.1" y="210.7" width="105.6" height="27.1" fill="#e8ad48"/>
-<text x="592.1" y="198.7" font-size="36" font-weight="700" fill="#e8ad48">+12%</text>
-<text x="593.1" y="502.0" font-size="14" font-weight="600" fill="#f3f2ed">OpenAI small</text>
-<text x="593.1" y="521.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
-<text x="593.1" y="543.0" font-size="13.5" font-weight="400" fill="#f3f2ed">0.46 → 0.51</text>
-<rect x="703.8" y="252.0" width="105.6" height="226.0" fill="#5e5d57"/>
-<rect x="703.8" y="227.7" width="105.6" height="22.3" fill="#e8ad48"/>
-<text x="702.8" y="215.7" font-size="36" font-weight="700" fill="#e8ad48">+11%</text>
-<text x="703.8" y="502.0" font-size="14" font-weight="600" fill="#f3f2ed">e5-large</text>
-<text x="703.8" y="521.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
-<text x="703.8" y="543.0" font-size="13.5" font-weight="400" fill="#f3f2ed">0.43 → 0.48</text>
-<rect x="814.4" y="191.4" width="105.6" height="286.6" fill="#5e5d57"/>
-<rect x="814.4" y="175.2" width="105.6" height="14.3" fill="#e8ad48"/>
-<text x="813.4" y="163.2" font-size="36" font-weight="700" fill="#e8ad48">+6%</text>
-<text x="814.4" y="502.0" font-size="14" font-weight="600" fill="#f3f2ed">Qwen3 4B</text>
-<text x="814.4" y="521.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
-<text x="814.4" y="543.0" font-size="13.5" font-weight="400" fill="#f3f2ed">0.55 → 0.58</text>
-<text x="40.0" y="582.0" font-size="14.5" font-weight="400" fill="#b3b1aa">Average of scifact, nfcorpus and fiqa. A script added a lot of greetings, thanks, emoji and stretched letters.</text>
-<text x="40.0" y="606.0" font-size="14.5" font-weight="400" fill="#b3b1aa">Tidy messages barely change.</text>
+<text x="61.0" y="119.0" font-size="15" font-weight="400" fill="#b3b1aa">messy message</text>
+<rect x="196" y="107" width="13" height="13" fill="#e8ad48"/>
+<text x="217.0" y="119.0" font-size="15" font-weight="600" fill="#f3f2ed">won back by to_query()</text>
+<rect x="40.0" y="305.7" width="105.6" height="200.3" fill="#5e5d57"/>
+<rect x="40.0" y="231.7" width="105.6" height="72.0" fill="#e8ad48"/>
+<text x="39.0" y="184.0" font-size="36" font-weight="700" fill="#e8ad48">+37%</text>
+<text x="40.0" y="530.0" font-size="14" font-weight="600" fill="#f3f2ed">TF-IDF</text>
+<text x="40.0" y="549.0" font-size="13" font-weight="400" fill="#b3b1aa">keyword search</text>
+<text x="40.0" y="572.0" font-size="14" font-weight="400" fill="#f3f2ed">69% → 95%</text>
+<rect x="150.6" y="295.3" width="105.6" height="210.7" fill="#5e5d57"/>
+<rect x="150.6" y="228.4" width="105.6" height="64.9" fill="#e8ad48"/>
+<text x="149.6" y="184.0" font-size="36" font-weight="700" fill="#e8ad48">+32%</text>
+<text x="150.6" y="530.0" font-size="14" font-weight="600" fill="#f3f2ed">BM25</text>
+<text x="150.6" y="549.0" font-size="13" font-weight="400" fill="#b3b1aa">keyword search</text>
+<text x="150.6" y="572.0" font-size="14" font-weight="400" fill="#f3f2ed">73% → 96%</text>
+<rect x="261.2" y="281.5" width="105.6" height="224.5" fill="#5e5d57"/>
+<rect x="261.2" y="224.8" width="105.6" height="54.7" fill="#e8ad48"/>
+<text x="260.2" y="184.0" font-size="36" font-weight="700" fill="#e8ad48">+25%</text>
+<text x="261.2" y="530.0" font-size="14" font-weight="600" fill="#f3f2ed">MiniLM-L6</text>
+<text x="261.2" y="549.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
+<text x="261.2" y="572.0" font-size="14" font-weight="400" fill="#f3f2ed">77% → 97%</text>
+<rect x="371.9" y="280.5" width="105.6" height="225.5" fill="#5e5d57"/>
+<rect x="371.9" y="225.4" width="105.6" height="53.1" fill="#e8ad48"/>
+<text x="370.9" y="184.0" font-size="36" font-weight="700" fill="#e8ad48">+24%</text>
+<text x="371.9" y="530.0" font-size="14" font-weight="600" fill="#f3f2ed">bge-base-en</text>
+<text x="371.9" y="549.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
+<text x="371.9" y="572.0" font-size="14" font-weight="400" fill="#f3f2ed">78% → 97%</text>
+<rect x="482.5" y="257.9" width="105.6" height="248.1" fill="#5e5d57"/>
+<rect x="482.5" y="226.3" width="105.6" height="29.5" fill="#e8ad48"/>
+<text x="481.5" y="184.0" font-size="36" font-weight="700" fill="#e8ad48">+13%</text>
+<text x="482.5" y="530.0" font-size="14" font-weight="600" fill="#f3f2ed">bge-m3</text>
+<text x="482.5" y="549.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
+<text x="482.5" y="572.0" font-size="14" font-weight="400" fill="#f3f2ed">86% → 96%</text>
+<rect x="593.1" y="251.4" width="105.6" height="254.6" fill="#5e5d57"/>
+<rect x="593.1" y="220.3" width="105.6" height="29.1" fill="#e8ad48"/>
+<text x="592.1" y="184.0" font-size="36" font-weight="700" fill="#e8ad48">+12%</text>
+<text x="593.1" y="530.0" font-size="14" font-weight="600" fill="#f3f2ed">OpenAI small</text>
+<text x="593.1" y="549.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
+<text x="593.1" y="572.0" font-size="14" font-weight="400" fill="#f3f2ed">88% → 99%</text>
+<rect x="703.8" y="250.5" width="105.6" height="255.5" fill="#5e5d57"/>
+<rect x="703.8" y="223.0" width="105.6" height="25.5" fill="#e8ad48"/>
+<text x="702.8" y="184.0" font-size="36" font-weight="700" fill="#e8ad48">+11%</text>
+<text x="703.8" y="530.0" font-size="14" font-weight="600" fill="#f3f2ed">e5-large</text>
+<text x="703.8" y="549.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
+<text x="703.8" y="572.0" font-size="14" font-weight="400" fill="#f3f2ed">88% → 98%</text>
+<rect x="814.4" y="236.2" width="105.6" height="269.8" fill="#5e5d57"/>
+<rect x="814.4" y="220.8" width="105.6" height="13.3" fill="#e8ad48"/>
+<text x="813.4" y="184.0" font-size="36" font-weight="700" fill="#e8ad48">+6%</text>
+<text x="814.4" y="530.0" font-size="14" font-weight="600" fill="#f3f2ed">Qwen3 4B</text>
+<text x="814.4" y="549.0" font-size="13" font-weight="400" fill="#b3b1aa">embedding</text>
+<text x="814.4" y="572.0" font-size="14" font-weight="400" fill="#f3f2ed">93% → 98%</text>
+<rect x="40" y="215.0" width="880" height="1.5" fill="#b3b1aa"/>
+<text x="40.0" y="208.0" font-size="13" font-weight="400" fill="#b3b1aa">100%</text>
+<text x="40.0" y="611.0" font-size="14.5" font-weight="400" fill="#b3b1aa">Top row: how much higher the score is after to_query(). Score is nDCG@10, averaged over scifact, nfcorpus and fiqa.</text>
+<text x="40.0" y="635.0" font-size="14.5" font-weight="400" fill="#b3b1aa">The mess is a lot of greetings, thanks, emoji and stretched letters, added by a script to English questions.</text>
 </svg>
