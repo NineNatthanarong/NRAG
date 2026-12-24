@@ -61,7 +61,7 @@ The package includes its own [BM25 search](/search). On the original queries it 
 
 It beats plain BM25 on all four sets, and every embedder tested beats it on at least one. "No fusion" is `Index(fusion=False)`. The Thai column uses pythainlp and a sample of 57,000 passages. MiniLM is an English model, which is why it finds nothing there.
 
-The Thai scores are for the code on GitHub. Version 0.4.0 scores 0.691.
+The scores are for version 0.5.0. On the Thai set, version 0.4.0 scores 0.691.
 
 ![Bar chart: search score (nDCG@10) on real Thai posts. Web forum: plain BM25 0.043, NRAG Index() 0.259. Health sites: 0.062 and 0.177.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-index.png)
 
