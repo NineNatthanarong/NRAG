@@ -101,7 +101,7 @@ What to know before you quote these numbers:
 
 ![Bar chart: search score (nDCG@10) of BM25 on messages with heavy chat noise. Thai: 0.272 without NRAG, 0.494 with it, +81%. English: 0.290 without, 0.382 with, +32%. Embedding models gain less: +3% to +19% in Thai, +6% to +25% in English.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
 
-![Range chart, 60 to 100%: English messages with heavy chat noise, scored as a share of the same retriever's nDCG@10 on the original question, before and after to_query(). TF-IDF 69% to 95% (+37%), BM25 73% to 96% (+32%), all-MiniLM-L6-v2 77% to 97% (+25%), bge-base-en-v1.5 78% to 97% (+24%), bge-m3 86% to 96% (+13%), text-embedding-3-small 88% to 99% (+12%), multilingual-e5-large 88% to 98% (+11%), Qwen3-Embedding-4B 93% to 98% (+6%).](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-models.png)
+![Before and after chart: search score on English messages with heavy chat noise, as a share of what the same model gets on the clean question (nDCG@10). Without NRAG, then with NRAG: TF-IDF 69%, 95%. BM25 73%, 96%. all-MiniLM-L6-v2 77%, 97%. bge-base-en-v1.5 78%, 97%. bge-m3 86%, 96%. text-embedding-3-small 88%, 99%. multilingual-e5-large 88%, 98%. Qwen3-Embedding-4B 93%, 98%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-models.png)
 
 Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning and +60% from `history` on TopiOCQA. Follow-up questions have their own chart under [Benchmark details](https://github.com/NineNatthanarong/NRAG#benchmark-details).
 

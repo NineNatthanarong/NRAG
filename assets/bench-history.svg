@@ -1,25 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 452" role="img" aria-label="Bar chart: BM25 search score on follow-up questions, alone and with history, on TopiOCQA and on MTRAG." font-family="Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <rect width="960" height="452" fill="#0f0f0e"/>
-<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed">NRAG can add earlier messages to a follow-up question</text>
-<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa">Search score (nDCG@10): how high the right answers rank. Longer is better.</text>
-<text x="40.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed">Conversations the rule was built on</text>
-<text x="36.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48">+119%</text>
-<text x="40.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">better search score</text>
-<text x="40.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Question only</text>
+<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed" text-anchor="start">NRAG can add earlier messages to a follow-up question</text>
+<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Search score (nDCG@10): how high the right answers rank. Longer is better.</text>
+<text x="40.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed" text-anchor="start">Conversations the rule was built on</text>
+<text x="36.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48" text-anchor="start">+119%</text>
+<text x="40.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">better search score</text>
+<text x="40.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Question only</text>
 <rect x="156" y="280" width="102.6" height="30" rx="3" fill="#5e5d57"/>
-<text x="268.6" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.102</text>
-<text x="40.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With history</text>
+<text x="268.6" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">0.102</text>
+<text x="40.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">With history</text>
 <rect x="156" y="320" width="224.5" height="30" rx="3" fill="#e8ad48"/>
-<text x="390.5" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">0.224</text>
-<text x="510.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed">New conversations</text>
-<text x="506.0" y="222.0" font-size="88" font-weight="700" fill="#b3b1aa">+8%</text>
-<text x="510.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">not proven: the real gain may be zero</text>
-<text x="510.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Question only</text>
+<text x="390.5" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">0.224</text>
+<text x="510.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed" text-anchor="start">New conversations</text>
+<text x="506.0" y="222.0" font-size="88" font-weight="700" fill="#b3b1aa" text-anchor="start">+8%</text>
+<text x="510.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">not proven: the real gain may be zero</text>
+<text x="510.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Question only</text>
 <rect x="626" y="280" width="218.9" height="30" rx="3" fill="#5e5d57"/>
-<text x="854.9" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.218</text>
-<text x="510.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With history</text>
+<text x="854.9" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">0.218</text>
+<text x="510.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">With history</text>
 <rect x="626" y="320" width="236.0" height="30" rx="3" fill="#e8ad48"/>
-<text x="872.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">0.235</text>
-<text x="40.0" y="394.0" font-size="14.5" font-weight="400" fill="#b3b1aa">Keyword search (BM25) on follow-ups such as “who directed it?”.</text>
-<text x="40.0" y="418.0" font-size="14.5" font-weight="400" fill="#b3b1aa">Left: TopiOCQA, 2,309 questions. Right: MTRAG, 339 questions.</text>
+<text x="872.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">0.235</text>
+<text x="40.0" y="394.0" font-size="14.5" font-weight="400" fill="#b3b1aa" text-anchor="start">Keyword search (BM25) on follow-ups such as “who directed it?”.</text>
+<text x="40.0" y="418.0" font-size="14.5" font-weight="400" fill="#b3b1aa" text-anchor="start">Left: TopiOCQA, 2,309 questions. Right: MTRAG, 339 questions.</text>
 </svg>

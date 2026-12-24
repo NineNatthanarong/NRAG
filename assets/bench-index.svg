@@ -1,25 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 452" role="img" aria-label="Bar chart: search score on real Thai posts for plain BM25 and NRAG's Index()." font-family="Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <rect width="960" height="452" fill="#0f0f0e"/>
-<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed">NRAG’s own search finds more in real Thai posts</text>
-<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa">Search score (nDCG@10): how high the right answers rank. Longer is better.</text>
-<text x="40.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed">Thai web forum posts</text>
-<text x="36.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48">6×</text>
-<text x="40.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">the score of plain keyword search</text>
-<text x="40.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Plain BM25</text>
+<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed" text-anchor="start">NRAG’s own search finds more in real Thai posts</text>
+<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Search score (nDCG@10): how high the right answers rank. Longer is better.</text>
+<text x="40.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed" text-anchor="start">Thai web forum posts</text>
+<text x="36.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48" text-anchor="start">6×</text>
+<text x="40.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">the score of plain keyword search</text>
+<text x="40.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Plain BM25</text>
 <rect x="156" y="280" width="39.3" height="30" rx="3" fill="#5e5d57"/>
-<text x="205.3" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.043</text>
-<text x="40.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">NRAG Index()</text>
+<text x="205.3" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">0.043</text>
+<text x="40.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">NRAG Index()</text>
 <rect x="156" y="320" width="236.0" height="30" rx="3" fill="#e8ad48"/>
-<text x="402.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">0.259</text>
-<text x="510.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed">Thai health questions</text>
-<text x="506.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48">2.8×</text>
-<text x="510.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">the score of plain keyword search</text>
-<text x="510.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Plain BM25</text>
+<text x="402.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">0.259</text>
+<text x="510.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed" text-anchor="start">Thai health questions</text>
+<text x="506.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48" text-anchor="start">2.8×</text>
+<text x="510.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">the score of plain keyword search</text>
+<text x="510.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Plain BM25</text>
 <rect x="626" y="280" width="56.8" height="30" rx="3" fill="#5e5d57"/>
-<text x="692.8" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.062</text>
-<text x="510.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">NRAG Index()</text>
+<text x="692.8" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">0.062</text>
+<text x="510.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">NRAG Index()</text>
 <rect x="626" y="320" width="161.2" height="30" rx="3" fill="#e8ad48"/>
-<text x="797.2" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">0.177</text>
-<text x="40.0" y="394.0" font-size="14.5" font-weight="400" fill="#b3b1aa">The gain is smaller elsewhere: +27% on Thai Wikipedia, +4% to +11% on English.</text>
-<text x="40.0" y="418.0" font-size="14.5" font-weight="400" fill="#b3b1aa">No model is used. Most multilingual embedding models still score higher.</text>
+<text x="797.2" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">0.177</text>
+<text x="40.0" y="394.0" font-size="14.5" font-weight="400" fill="#b3b1aa" text-anchor="start">The gain is smaller elsewhere: +27% on Thai Wikipedia, +4% to +11% on English.</text>
+<text x="40.0" y="418.0" font-size="14.5" font-weight="400" fill="#b3b1aa" text-anchor="start">No model is used. Most multilingual embedding models still score higher.</text>
 </svg>

@@ -1,25 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 452" role="img" aria-label="Bar chart: BM25 search score on messages with heavy chat noise, without and with NRAG, in Thai and English." font-family="Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <rect width="960" height="452" fill="#0f0f0e"/>
-<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed">NRAG makes search work better on very messy messages</text>
-<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa">Search score (nDCG@10): how high the right answers rank. Longer is better.</text>
-<text x="40.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed">Thai messages</text>
-<text x="36.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48">+81%</text>
-<text x="40.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">better search score</text>
-<text x="40.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Without NRAG</text>
+<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed" text-anchor="start">NRAG makes search work better on very messy messages</text>
+<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Search score (nDCG@10): how high the right answers rank. Longer is better.</text>
+<text x="40.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed" text-anchor="start">Thai messages</text>
+<text x="36.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48" text-anchor="start">+81%</text>
+<text x="40.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">better search score</text>
+<text x="40.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Without NRAG</text>
 <rect x="156" y="280" width="130.2" height="30" rx="3" fill="#5e5d57"/>
-<text x="296.2" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.272</text>
-<text x="40.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With NRAG</text>
+<text x="296.2" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">0.272</text>
+<text x="40.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">With NRAG</text>
 <rect x="156" y="320" width="236.0" height="30" rx="3" fill="#e8ad48"/>
-<text x="402.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">0.494</text>
-<text x="510.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed">English messages</text>
-<text x="506.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48">+32%</text>
-<text x="510.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">better search score</text>
-<text x="510.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Without NRAG</text>
+<text x="402.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">0.494</text>
+<text x="510.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed" text-anchor="start">English messages</text>
+<text x="506.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48" text-anchor="start">+32%</text>
+<text x="510.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">better search score</text>
+<text x="510.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Without NRAG</text>
 <rect x="626" y="280" width="138.7" height="30" rx="3" fill="#5e5d57"/>
-<text x="774.7" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.290</text>
-<text x="510.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With NRAG</text>
+<text x="774.7" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">0.290</text>
+<text x="510.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">With NRAG</text>
 <rect x="626" y="320" width="182.8" height="30" rx="3" fill="#e8ad48"/>
-<text x="818.8" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">0.382</text>
-<text x="40.0" y="394.0" font-size="14.5" font-weight="400" fill="#b3b1aa">Keyword search (BM25) on questions with a lot of greetings, emoji and stretched letters added by a script.</text>
-<text x="40.0" y="418.0" font-size="14.5" font-weight="400" fill="#b3b1aa">Embedding models gain less: +3% to +19% in Thai, +6% to +25% in English. Tidy messages barely change.</text>
+<text x="818.8" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">0.382</text>
+<text x="40.0" y="394.0" font-size="14.5" font-weight="400" fill="#b3b1aa" text-anchor="start">Keyword search (BM25) on questions with a lot of greetings, emoji and stretched letters added by a script.</text>
+<text x="40.0" y="418.0" font-size="14.5" font-weight="400" fill="#b3b1aa" text-anchor="start">Embedding models gain less: +3% to +19% in Thai, +6% to +25% in English. Tidy messages barely change.</text>
 </svg>

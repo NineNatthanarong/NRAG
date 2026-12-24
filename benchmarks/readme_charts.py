@@ -3,8 +3,7 @@
     python benchmarks/readme_charts.py           # writes assets/bench-{noise,models,history,index}.svg
     python benchmarks/readme_charts.py --png     # also renders 2x PNGs with headless Chrome
 
-bench-models has one amber span per retriever, from the share of its original score left by the noise to the
-share after to_query().
+bench-models has one row per retriever, with its score without NRAG in gray and with NRAG in amber.
 The others are two blocks of "without NRAG" against "with NRAG" bars, with the gain as the largest thing. The README embeds the PNGs, because PyPI does not render SVG images. The charts are set in Inter:
 install it before rendering, or the labels fall back to another width.
 """
@@ -32,12 +31,12 @@ LEXICAL = ("bm25", "tfidf")
 NAMES = {
     "bm25": "BM25",
     "tfidf": "TF-IDF",
-    "all-minilm-l6-v2": "MiniLM-L6",
-    "bge-base-en-v1.5": "bge-base-en",
+    "all-minilm-l6-v2": "all-MiniLM-L6-v2",
+    "bge-base-en-v1.5": "bge-base-en-v1.5",
     "bge-m3": "bge-m3",
-    "text-embedding-3-small": "OpenAI small",
-    "multilingual-e5-large": "e5-large",
-    "qwen3-embedding-4b": "Qwen3 4B",
+    "text-embedding-3-small": "text-embedding-3-small",
+    "multilingual-e5-large": "multilingual-e5-large",
+    "qwen3-embedding-4b": "Qwen3-Embedding-4B",
 }
 
 # nDCG@10 of BM25 on 339 follow-ups from MTRAG's cloud and government conversations, as in the README
@@ -49,8 +48,9 @@ def esc(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def text(x, y, s, size=15, fill=INK2, weight=400) -> str:
-    return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" fill="{fill}">{esc(s)}</text>'
+def text(x, y, s, size=15, fill=INK2, weight=400, anchor="start") -> str:
+    return (f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" fill="{fill}" '
+            f'text-anchor="{anchor}">{esc(s)}</text>')
 
 
 def svg(h: float, body: list[str], label: str) -> str:
@@ -123,32 +123,32 @@ def models_chart(data: dict) -> str:
         raw = sum(data["retrievers"][key][d]["raw"] for d in EN) / len(EN)
         rows.append((key, *(100 * v / raw for v in heavy(data, key, EN))))
     rows.sort(key=lambda t: t[1] / t[2])  # largest gain first
-    lo, px, x0, full = 60, 7.6, PAD + 58, 214  # the axis starts at 60, so only the span is drawn, not a bar from zero
+    lo, x0, x1, top, step = 60, 268, 896, 182, 47
     if min(before for _, before, _ in rows) < lo:
         raise ValueError(f"a score is below the axis, which starts at {lo}%")
-    y_of = lambda v: full + (100 - v) * px  # noqa: E731
-    step, w, base = (W - PAD - x0) / len(rows), 58, y_of(lo)
-    body = [text(PAD, 58, "NRAG wins back most of what messy messages cost", 27, INK, 650),
-            text(PAD, 86, "Each bar runs from the score of the messy message up to the score after to_query().", 15),
-            text(PAD, 108, "100% = the same model on the original question, before the mess was added.", 15)]
+    sx = lambda v: x0 + (v - lo) / (100 - lo) * (x1 - x0)  # noqa: E731
+    bottom = top + step * (len(rows) - 1) + 30
+    body = [text(PAD, 58, "With NRAG, messy messages score almost like clean ones", 27, INK, 650),
+            text(PAD, 86, "Search score, as a % of what the same model gets when the question is clean.", 15)]
     for t in range(lo, 101, 10):
-        body += [f'<rect x="{x0}" y="{y_of(t) - 0.5:.1f}" width="{W - PAD - x0}" height="1" fill="{INK2 if t == 100 else GRID}"/>',
-                 text(PAD, y_of(t) + 5, f"{t}%", 14)]
+        body += [f'<rect x="{sx(t) - 0.5:.1f}" y="{top - 24}" width="1" height="{bottom - top + 24}" fill="{INK2 if t == 100 else GRID}"/>',
+                 text(sx(t), bottom + 20, f"{t}%", 14, anchor="middle")]
+    body.append(text(W - PAD, bottom + 39, "clean question", 14, anchor="end"))
     for i, (key, before, after) in enumerate(rows):
-        x = x0 + 14 + i * step
-        body += [f'<rect x="{x:.1f}" y="{y_of(after):.1f}" width="{w}" height="{(after - before) * px:.1f}" rx="3" fill="{AMBER}"/>',
-                 text(x, full - 24, percent(before, after), 28, AMBER, 700),
-                 text(x + 11, y_of(after) + 21, f"{after:.0f}%", 15, GROUND, 650),
-                 f'<rect x="{x + 7:.1f}" y="{y_of(before) + 5:.1f}" width="{w - 14}" height="20" fill="{GROUND}"/>',
-                 text(x + 11, y_of(before) + 20, f"{before:.0f}%", 15),
-                 text(x, base + 28, NAMES[key], 13.5, INK, 600)]
-    foot = base + 72
-    body += [text(PAD, foot, "Top row: how much higher the score is after to_query(). Score is nDCG@10, averaged over scifact, "
-                             "nfcorpus and fiqa.", 14.5),
-             text(PAD, foot + 24, "The mess is a lot of greetings, thanks, emoji and stretched letters, added by a script to English "
-                                  "questions.", 14.5)]
-    return svg(foot + 58, body, "Range chart, 60 to 100%: nDCG@10 of 8 retrievers on English messages with heavy chat noise, as typed "
-                                "and after to_query(), as a share of the score on the original question.")
+        y, a, b = top + step * i, sx(before), sx(after)
+        if i == 0:  # name the two marks where the eye lands first
+            body += [text(a, y - 32, "Without NRAG", 16, INK, 600, "middle"), text(b, y - 32, "With NRAG", 16, AMBER, 700, "middle")]
+        body += [text(PAD, y + 5, NAMES[key], 15, INK, 600),
+                 f'<path d="M{a + 26:.1f} {y}H{b - 34:.1f}" stroke="{INK2}" stroke-width="2"/>',
+                 f'<path d="M{b - 27:.1f} {y}l-10 -6v12z" fill="{INK2}"/>']
+        for x, value, fill, ink in ((a, before, GRAY, INK), (b, after, AMBER, GROUND)):
+            body += [f'<rect x="{x - 24:.1f}" y="{y - 16}" width="48" height="32" rx="6" fill="{fill}"/>',
+                     text(x, y + 5.5, f"{value:.0f}%", 16, ink, 700, "middle")]
+    foot = bottom + 78
+    body += [text(PAD, foot, "Messy = a lot of greetings, thanks, emoji and stretched letters, added by a script to English questions.", 14.5),
+             text(PAD, foot + 24, "Score is nDCG@10, averaged over scifact, nfcorpus and fiqa. With NRAG = after to_query().", 14.5)]
+    return svg(foot + 58, body, "Before and after chart, 60 to 100%: nDCG@10 of 8 retrievers on English messages with heavy chat "
+                                "noise, without and with to_query(), as a share of the score on the clean question.")
 
 
 def history_chart(data: dict) -> str:
