@@ -101,9 +101,9 @@ What to know before you quote these numbers:
 
 ![Bar chart: search score (nDCG@10) of BM25 on messages with heavy chat noise. Thai: 0.272 without NRAG, 0.494 with it, +81%. English: 0.290 without, 0.382 with, +32%. Embedding models gain less: +3% to +19% in Thai, +6% to +25% in English.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
 
-Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning and +60% from `history` on TopiOCQA. The chart shows `history` with BM25:
+![Column chart: search score (nDCG@10) on English messages with heavy chat noise, before and after to_query(), mean of scifact, nfcorpus and fiqa. TF-IDF 0.26 to 0.35 (+37%), BM25 0.29 to 0.38 (+32%), all-MiniLM-L6-v2 0.34 to 0.43 (+25%), bge-base-en-v1.5 0.39 to 0.49 (+24%), bge-m3 0.39 to 0.44 (+13%), text-embedding-3-small 0.46 to 0.51 (+12%), multilingual-e5-large 0.43 to 0.48 (+11%), Qwen3-Embedding-4B 0.55 to 0.58 (+6%).](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-models.png)
 
-![Bar chart: search score (nDCG@10) of BM25 on follow-up questions, without and with history. On TopiOCQA, the conversations the rule was built on: 0.102 to 0.224, +119%. On new conversations from MTRAG: 0.218 to 0.235, +8%, not proven.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
+Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning and +60% from `history` on TopiOCQA. Follow-up questions have their own chart under [Benchmark details](https://github.com/NineNatthanarong/NRAG#benchmark-details).
 
 Per-dataset tables and the method are under [Benchmark details](https://github.com/NineNatthanarong/NRAG#benchmark-details).
 
@@ -202,7 +202,7 @@ chat.search(message, k=5)      # chat.reset() to start a new one
 
 ### Search quality
 
-![Bar chart: search score (nDCG@10) on real Thai posts. Web forum: plain BM25 0.043, NRAG 0.4.0 0.116, NRAG now 0.259. Health sites: 0.062, 0.147, 0.177.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-index.png)
+![Bar chart: search score (nDCG@10) on real Thai posts. Web forum: plain BM25 0.043, NRAG 0.4.0 0.116, NRAG 0.5.0 0.259. Health sites: 0.062, 0.147, 0.177.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-index.png)
 
 nDCG@10 on the test splits with the original queries:
 
@@ -308,6 +308,8 @@ The other measurements, in short:
 - **Heavy noise:** `to_query()` recovers 66–104% of the loss in all 30 cells, every gain's interval above zero (above 100%, the cleaned query scores a little above the original). The largest is BM25 on Thai: noise costs it 50%, and `to_query()` wins back 81% (+0.221).
 - **Clean queries:** the mean of `to_query(raw)` stays within ±0.0007 nDCG@10 of `raw` in all 30 cells. We accept a loss of up to 0.002: in 29 cells the whole confidence interval is inside that, and in one it is just outside (TF-IDF on MIRACL-th, −0.0007 [−0.0021, 0]). `to_query()` changes 1% to 6% of these queries. Over all cells, 2 of 14,566 results lost their hit in the top 3 and 4 gained one.
 - **On TopiOCQA, history (rule 5) helps even with no noise.** On new conversations the gain is not shown yet (see [Results](https://github.com/NineNatthanarong/NRAG#results)). TopiOCQA dev has 2,514 turns of real human conversations. 205 of them open a conversation and have no history, so the table shows the other 2,309. Over all 2,514 the gain is 44% to 77%. The intervals resample whole conversations. The English follow-up rule was developed on these turns, so this result is in-sample:
+
+![Bar chart: search score (nDCG@10) of BM25 on follow-up questions, without and with history. On TopiOCQA, the conversations the rule was built on: 0.102 to 0.224, +119%. On new conversations from MTRAG: 0.218 to 0.235, +8%, not proven.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
 
 | retriever | without history | with history | gain [95% CI] |
 |---|---|---|---|

@@ -1,10 +1,10 @@
 """Draw the README charts from the saved results in benchmarks/results/ (stdlib only).
 
-    python benchmarks/readme_charts.py           # writes assets/bench-{noise,history,index}.svg
+    python benchmarks/readme_charts.py           # writes assets/bench-{noise,models,history,index}.svg
     python benchmarks/readme_charts.py --png     # also renders 2x PNGs with headless Chrome
 
-Each chart is two blocks of "without NRAG" against "with NRAG" bars, with the gain as the largest thing in
-it. The README embeds the PNGs, because PyPI does not render SVG images. The charts are set in Inter:
+bench-models has one column per retriever, gray up to its score as typed and amber for what to_query() adds.
+The others are two blocks of "without NRAG" against "with NRAG" bars, with the gain as the largest thing. The README embeds the PNGs, because PyPI does not render SVG images. The charts are set in Inter:
 install it before rendering, or the labels fall back to another width.
 """
 
@@ -22,12 +22,22 @@ RESULTS = ROOT / "benchmarks" / "results"
 ASSETS = ROOT / "assets"
 
 # The banner's colors. Amber is always "with NRAG"; everything it is compared with is gray.
-GROUND, INK, INK2, GRAY, AMBER = "#0f0f0e", "#f3f2ed", "#b3b1aa", "#6f6d67", "#e8ad48"
+GROUND, INK, INK2, GRAY, AMBER = "#0f0f0e", "#f3f2ed", "#b3b1aa", "#5e5d57", "#e8ad48"
 SANS = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 W, PAD, COL = 960, 40, 410
 EN = ("scifact", "nfcorpus", "fiqa")
 ENGLISH_ONLY = ("all-minilm-l6-v2", "bge-base-en-v1.5")
 LEXICAL = ("bm25", "tfidf")
+NAMES = {
+    "bm25": ("BM25", "keyword search"),
+    "tfidf": ("TF-IDF", "keyword search"),
+    "all-minilm-l6-v2": ("MiniLM-L6", "embedding"),
+    "bge-base-en-v1.5": ("bge-base-en", "embedding"),
+    "bge-m3": ("bge-m3", "embedding"),
+    "text-embedding-3-small": ("OpenAI small", "embedding"),
+    "multilingual-e5-large": ("e5-large", "embedding"),
+    "qwen3-embedding-4b": ("Qwen3 4B", "embedding"),
+}
 
 # nDCG@10 of BM25 on 339 follow-ups from MTRAG's cloud and government conversations, as in the README
 # (benchmarks/mtrag_bench.py at commit b47affb; its results are not saved in this repository).
@@ -40,6 +50,12 @@ def esc(s: str) -> str:
 
 def text(x, y, s, size=15, fill=INK2, weight=400) -> str:
     return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" fill="{fill}">{esc(s)}</text>'
+
+
+def svg(h: float, body: list[str], label: str) -> str:
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {h}" '
+            f'role="img" aria-label="{esc(label)}" font-family="{SANS}">\n'
+            f'<rect width="{W}" height="{h}" fill="{GROUND}"/>\n' + "\n".join(body) + "\n</svg>\n")
 
 
 def percent(without: float, with_: float) -> str:
@@ -75,9 +91,7 @@ def chart(title: str, blocks: list[tuple], notes: list[str], label: str) -> str:
     for x, b in zip((PAD, W - PAD - COL), blocks, strict=True):
         body += block(x, *b[:4], scale, *b[4:])
     body += [text(PAD, foot + 24 * i, note, 14.5) for i, note in enumerate(notes)]
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {h}" '
-            f'role="img" aria-label="{esc(label)}" font-family="{SANS}">\n'
-            f'<rect width="{W}" height="{h}" fill="{GROUND}"/>\n' + "\n".join(body) + "\n</svg>\n")
+    return svg(h, body, label)
 
 
 def heavy(data: dict, key: str, sets: tuple[str, ...]) -> tuple[float, float]:
@@ -102,6 +116,32 @@ def noise_chart(data: dict) -> str:
         "Bar chart: BM25 search score on messages with heavy chat noise, without and with NRAG, in Thai and English.")
 
 
+def models_chart(data: dict) -> str:
+    rows = sorted(((k, *heavy(data, k, EN)) for k in NAMES), key=lambda t: t[1] / t[2])  # largest gain first
+    gap, px, base = 5, 520, 478
+    w = (W - 2 * PAD - gap * (len(rows) - 1)) / len(rows)
+    body = [text(PAD, 58, "NRAG raises the score of every retriever tested", 27, INK, 650),
+            text(PAD, 86, "Search score (nDCG@10) on very messy English messages.", 15),
+            f'<rect x="{PAD}" y="107" width="13" height="13" fill="{GRAY}"/>', text(PAD + 21, 119, "as typed"),
+            f'<rect x="{PAD + 100}" y="107" width="13" height="13" fill="{AMBER}"/>',
+            text(PAD + 121, 119, "added by to_query()", 15, INK, 600)]
+    for i, (key, before, after) in enumerate(rows):
+        x = PAD + i * (w + gap)
+        y_before, y_after = base - before * px, base - after * px
+        name, kind = NAMES[key]
+        body += [f'<rect x="{x:.1f}" y="{y_before:.1f}" width="{w:.1f}" height="{before * px:.1f}" fill="{GRAY}"/>',
+                 f'<rect x="{x:.1f}" y="{y_after:.1f}" width="{w:.1f}" height="{(after - before) * px - 2:.1f}" fill="{AMBER}"/>',
+                 text(x - 1, y_after - 12, percent(before, after), 36, AMBER, 700),
+                 text(x, base + 24, name, 14, INK, 600), text(x, base + 43, kind, 13),
+                 text(x, base + 65, f"{before:.2f} → {after:.2f}", 13.5, INK)]
+    foot = base + 104
+    body += [text(PAD, foot, "Average of scifact, nfcorpus and fiqa. A script added a lot of greetings, thanks, emoji and stretched "
+                             "letters.", 14.5),
+             text(PAD, foot + 24, "Tidy messages barely change.", 14.5)]
+    return svg(foot + 58, body, "Column chart: nDCG@10 of 8 retrievers on English messages with heavy chat noise, as typed "
+                                "and after to_query().")
+
+
 def history_chart(data: dict) -> str:
     v = data["history"]["bm25"]["followups"]
     seen, new = (v["without"], v["with"]), (MTRAG["alone"], MTRAG["history"])
@@ -122,7 +162,7 @@ def index_chart(bench: dict) -> str:
     for where, name in (("th-forum", "Thai web forum posts"), ("th-health", "Thai health questions")):
         plain, old, new = (posts[where, k] for k in ("BM25", "0.4.0", "Index()"))
         blocks.append((name, times(plain, new), "the score of plain keyword search",
-                       [("Plain BM25", plain), ("NRAG 0.4.0", old), ("NRAG now", new)]))
+                       [("Plain BM25", plain), ("NRAG 0.4.0", old), ("NRAG 0.5.0", new)]))
     gain = {d: 100 * (quality[d, "Index() raw"] / quality[d, "BM25 raw"] - 1) for d in (*EN, "miracl-th")}
     english = [gain[d] for d in EN]
     return chart(
@@ -130,29 +170,30 @@ def index_chart(bench: dict) -> str:
         blocks,
         [f"The gain is smaller elsewhere: +{gain['miracl-th']:.0f}% on Thai Wikipedia, +{min(english):.0f}% to "
          f"+{max(english):.0f}% on English, which has not changed since 0.4.0.",
-         "No model is used. Most multilingual embedding models still score higher. “Now” is the unreleased code on GitHub."],
-        "Bar chart: search score on real Thai posts for plain BM25, Index() in 0.4.0 and Index() now.")
+         "No model is used. Most multilingual embedding models still score higher."],
+        "Bar chart: search score on real Thai posts for plain BM25, Index() in 0.4.0 and Index() in 0.5.0.")
 
 
-def to_png(svg: Path) -> None:
+def to_png(path: Path) -> None:
     chrome = next(filter(None, map(shutil.which, (
         "google-chrome", "chromium", "chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))), None)
     if chrome is None:
         sys.exit("--png needs Google Chrome or Chromium")
-    h = svg.read_text(encoding="utf-8").split('viewBox="0 0 ', 1)[1].split('"', 1)[0].split()[1]
+    h = path.read_text(encoding="utf-8").split('viewBox="0 0 ', 1)[1].split('"', 1)[0].split()[1]
     subprocess.run([chrome, "--headless", "--no-sandbox", "--hide-scrollbars", "--force-device-scale-factor=2",
-                    f"--window-size={W},{h}", f"--screenshot={svg.with_suffix('.png')}", svg.as_uri()],
+                    f"--window-size={W},{h}", f"--screenshot={path.with_suffix('.png')}", path.as_uri()],
                    check=True, capture_output=True)
 
 
 def main() -> None:
     data = json.loads((RESULTS / "readme_summary.json").read_text(encoding="utf-8"))
     bench = json.loads((RESULTS / "retrieve_bench.json").read_text(encoding="utf-8"))
-    charts = {"bench-noise.svg": noise_chart(data), "bench-history.svg": history_chart(data),
+    charts = {"bench-noise.svg": noise_chart(data), "bench-models.svg": models_chart(data),
+              "bench-history.svg": history_chart(data),
               "bench-index.svg": index_chart(bench)}
-    for name, svg in charts.items():
+    for name, content in charts.items():
         out = ASSETS / name
-        out.write_text(svg, encoding="utf-8")
+        out.write_text(content, encoding="utf-8")
         if "--png" in sys.argv:
             to_png(out)
         print(out)

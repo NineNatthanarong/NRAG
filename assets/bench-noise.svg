@@ -6,7 +6,7 @@
 <text x="36.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48">+81%</text>
 <text x="40.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">better search score</text>
 <text x="40.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Without NRAG</text>
-<rect x="156" y="280" width="130.2" height="30" rx="3" fill="#6f6d67"/>
+<rect x="156" y="280" width="130.2" height="30" rx="3" fill="#5e5d57"/>
 <text x="296.2" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.272</text>
 <text x="40.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With NRAG</text>
 <rect x="156" y="320" width="236.0" height="30" rx="3" fill="#e8ad48"/>
@@ -15,7 +15,7 @@
 <text x="506.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48">+32%</text>
 <text x="510.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">better search score</text>
 <text x="510.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Without NRAG</text>
-<rect x="626" y="280" width="138.7" height="30" rx="3" fill="#6f6d67"/>
+<rect x="626" y="280" width="138.7" height="30" rx="3" fill="#5e5d57"/>
 <text x="774.7" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.290</text>
 <text x="510.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With NRAG</text>
 <rect x="626" y="320" width="182.8" height="30" rx="3" fill="#e8ad48"/>

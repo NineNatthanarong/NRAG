@@ -6,7 +6,7 @@
 <text x="36.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48">+119%</text>
 <text x="40.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">better search score</text>
 <text x="40.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Question only</text>
-<rect x="156" y="280" width="102.6" height="30" rx="3" fill="#6f6d67"/>
+<rect x="156" y="280" width="102.6" height="30" rx="3" fill="#5e5d57"/>
 <text x="268.6" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.102</text>
 <text x="40.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With history</text>
 <rect x="156" y="320" width="224.5" height="30" rx="3" fill="#e8ad48"/>
@@ -15,7 +15,7 @@
 <text x="506.0" y="222.0" font-size="88" font-weight="700" fill="#b3b1aa">+8%</text>
 <text x="510.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">not proven: the real gain may be zero</text>
 <text x="510.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Question only</text>
-<rect x="626" y="280" width="218.9" height="30" rx="3" fill="#6f6d67"/>
+<rect x="626" y="280" width="218.9" height="30" rx="3" fill="#5e5d57"/>
 <text x="854.9" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.218</text>
 <text x="510.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With history</text>
 <rect x="626" y="320" width="236.0" height="30" rx="3" fill="#e8ad48"/>
