@@ -1,79 +1,90 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 690" role="img" aria-label="Dumbbell chart: nDCG@10 on TopiOCQA follow-up turns without and with history, for 8 retrievers." font-family='system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif'>
-<rect width="960" height="690" fill="#ffffff"/>
-<text x="40.0" y="50.0" font-size="23" font-weight="650" fill="#191919" text-anchor="start">On TopiOCQA follow-up questions, history= adds 59–119%</text>
-<text x="40.0" y="80.0" font-size="15" font-weight="400" fill="#666666" text-anchor="start">nDCG@10 on TopiOCQA (English): 2,309 turns of real human conversations, each after an earlier question.</text>
-<text x="40.0" y="101.0" font-size="15" font-weight="400" fill="#666666" text-anchor="start">Baseline: the follow-up alone, already cleaned. Same row order as the noise chart.</text>
-<circle cx="46.0" cy="135.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
-<text x="58.0" y="140.0" font-size="14" font-weight="400" fill="#666666" text-anchor="start">follow-up alone: to_query(message)</text>
-<line x1="327.6" y1="135" x2="351.6" y2="135" stroke="#b6d5f8" stroke-width="2.5"/>
-<circle cx="359.6" cy="135.0" r="7.5" fill="#ffffff"/><circle cx="359.6" cy="135.0" r="5.5" fill="#257de0"/>
-<text x="373.6" y="140.0" font-size="14" font-weight="400" fill="#666666" text-anchor="start">with history: to_query(message, history=earlier_messages)</text>
-<text x="912.0" y="184.0" font-size="13" font-weight="400" fill="#666666" text-anchor="end">relative gain</text>
-<line x1="302.0" y1="192" x2="302.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
-<text x="302.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.10</text>
-<line x1="377.0" y1="192" x2="377.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
-<text x="377.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.15</text>
-<line x1="452.0" y1="192" x2="452.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
-<text x="452.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.20</text>
-<line x1="527.0" y1="192" x2="527.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
-<text x="527.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.25</text>
-<line x1="602.0" y1="192" x2="602.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
-<text x="602.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.30</text>
-<line x1="677.0" y1="192" x2="677.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
-<text x="677.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.35</text>
-<line x1="752.0" y1="192" x2="752.0" y2="520" stroke="#ebebeb" stroke-width="1"/>
-<text x="752.0" y="540.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle" style="font-variant-numeric:tabular-nums">0.40</text>
-<text x="542.0" y="562.0" font-size="13" font-weight="400" fill="#666666" text-anchor="middle">nDCG@10 (higher is better)</text>
-<line x1="320.9" y1="206" x2="502.4" y2="206" stroke="#b6d5f8" stroke-width="2.5"/>
-<circle cx="320.9" cy="206.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
-<circle cx="502.4" cy="206.0" r="7.5" fill="#ffffff"/><circle cx="502.4" cy="206.0" r="5.5" fill="#257de0"/>
-<text x="912.0" y="211.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+107%</text>
-<text x="40.0" y="207.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">TF-IDF</text>
-<text x="40.0" y="224.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">lexical</text>
-<line x1="305.2" y1="248" x2="487.3" y2="248" stroke="#b6d5f8" stroke-width="2.5"/>
-<circle cx="305.2" cy="248.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
-<circle cx="487.3" cy="248.0" r="7.5" fill="#ffffff"/><circle cx="487.3" cy="248.0" r="5.5" fill="#257de0"/>
-<text x="912.0" y="253.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+119%</text>
-<text x="40.0" y="249.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">BM25</text>
-<text x="40.0" y="266.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">lexical</text>
-<line x1="382.3" y1="290" x2="595.1" y2="290" stroke="#b6d5f8" stroke-width="2.5"/>
-<circle cx="382.3" cy="290.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
-<circle cx="595.1" cy="290.0" r="7.5" fill="#ffffff"/><circle cx="595.1" cy="290.0" r="5.5" fill="#257de0"/>
-<text x="912.0" y="295.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+92%</text>
-<text x="40.0" y="291.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">all-MiniLM-L6-v2</text>
-<text x="40.0" y="308.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">small, English</text>
-<line x1="443.2" y1="332" x2="650.9" y2="332" stroke="#b6d5f8" stroke-width="2.5"/>
-<circle cx="443.2" cy="332.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
-<circle cx="650.9" cy="332.0" r="7.5" fill="#ffffff"/><circle cx="650.9" cy="332.0" r="5.5" fill="#257de0"/>
-<text x="912.0" y="337.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+71%</text>
-<text x="40.0" y="333.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">bge-base-en-v1.5</text>
-<text x="40.0" y="350.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">base, English</text>
-<line x1="459.3" y1="374" x2="641.5" y2="374" stroke="#b6d5f8" stroke-width="2.5"/>
-<circle cx="459.3" cy="374.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
-<circle cx="641.5" cy="374.0" r="7.5" fill="#ffffff"/><circle cx="641.5" cy="374.0" r="5.5" fill="#257de0"/>
-<text x="912.0" y="379.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+59%</text>
-<text x="40.0" y="375.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">bge-m3</text>
-<text x="40.0" y="392.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">large, multilingual</text>
-<line x1="480.4" y1="416" x2="699.6" y2="416" stroke="#b6d5f8" stroke-width="2.5"/>
-<circle cx="480.4" cy="416.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
-<circle cx="699.6" cy="416.0" r="7.5" fill="#ffffff"/><circle cx="699.6" cy="416.0" r="5.5" fill="#257de0"/>
-<text x="912.0" y="421.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+67%</text>
-<text x="40.0" y="417.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">text-embedding-3-small</text>
-<text x="40.0" y="434.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">OpenAI API</text>
-<line x1="458.5" y1="458" x2="673.0" y2="458" stroke="#b6d5f8" stroke-width="2.5"/>
-<circle cx="458.5" cy="458.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
-<circle cx="673.0" cy="458.0" r="7.5" fill="#ffffff"/><circle cx="673.0" cy="458.0" r="5.5" fill="#257de0"/>
-<text x="912.0" y="463.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+70%</text>
-<text x="40.0" y="459.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">multilingual-e5-large</text>
-<text x="40.0" y="476.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">large, multilingual</text>
-<line x1="508.7" y1="500" x2="723.3" y2="500" stroke="#b6d5f8" stroke-width="2.5"/>
-<circle cx="508.7" cy="500.0" r="5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"/>
-<circle cx="723.3" cy="500.0" r="7.5" fill="#ffffff"/><circle cx="723.3" cy="500.0" r="5.5" fill="#257de0"/>
-<text x="912.0" y="505.0" font-size="16" font-weight="650" fill="#191919" text-anchor="end" style="font-variant-numeric:tabular-nums">+60%</text>
-<text x="40.0" y="501.0" font-size="15" font-weight="550" fill="#191919" text-anchor="start">Qwen3-Embedding-4B</text>
-<text x="40.0" y="518.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">LLM-based, 4B</text>
-<text x="40.0" y="600.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">Every gain is significant (95% CI above zero, whole conversations resampled). Bar length is the absolute change, +0.12 to +0.15.</text>
-<text x="40.0" y="620.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">In-sample: the rule was tuned on these turns. On new ones (MTRAG, BM25) the gain was only +0.018, not significant.</text>
-<text x="40.0" y="640.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">The corpus is a 20,000-passage subset holding every gold passage, so absolute scores run high: compare the two dots in a row.</text>
-<text x="40.0" y="660.0" font-size="13" font-weight="400" fill="#666666" text-anchor="start">The cost: a new question sent with unrelated history loses up to 0.013 nDCG@10 (docs/diy-vs-nrag.md).</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 638" role="img" aria-label="Slope charts of nDCG@10 without and with history: 8 retrievers on TopiOCQA, and BM25 on MTRAG." font-family="Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<rect width="960" height="638" fill="#0f0f0e"/>
+<text x="40.0" y="52.0" font-size="22" font-weight="600" fill="#f3f2ed" text-anchor="start">Adding earlier messages doubles BM25’s score on the</text>
+<text x="40.0" y="81.0" font-size="22" font-weight="600" fill="#f3f2ed" text-anchor="start">conversations the rule was built on, and barely moves it on new ones.</text>
+<text x="40.0" y="111.0" font-size="14" font-weight="400" fill="#b3b1aa" text-anchor="start">nDCG@10 on follow-up questions such as “who directed it?”. Both panels share one scale.</text>
+<text x="84.0" y="152.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">Conversations used to build the rule</text>
+<text x="84.0" y="172.0" font-size="13" font-weight="400" fill="#b3b1aa" text-anchor="start">TopiOCQA, 2,309 follow-ups</text>
+<line x1="84.0" y1="496.0" x2="304.0" y2="496.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<text x="74.0" y="500.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.10</text>
+<line x1="84.0" y1="446.0" x2="304.0" y2="446.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<text x="74.0" y="450.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.15</text>
+<line x1="84.0" y1="396.0" x2="304.0" y2="396.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<text x="74.0" y="400.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.20</text>
+<line x1="84.0" y1="346.0" x2="304.0" y2="346.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<text x="74.0" y="350.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.25</text>
+<line x1="84.0" y1="296.0" x2="304.0" y2="296.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<text x="74.0" y="300.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.30</text>
+<line x1="84.0" y1="246.0" x2="304.0" y2="246.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<text x="74.0" y="250.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.35</text>
+<line x1="84.0" y1="196.0" x2="304.0" y2="196.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<text x="74.0" y="200.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.40</text>
+<text x="84.0" y="536.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="start">question alone</text>
+<text x="304.0" y="536.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">with history</text>
+<text x="520.0" y="152.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">New conversations</text>
+<text x="520.0" y="172.0" font-size="13" font-weight="400" fill="#b3b1aa" text-anchor="start">MTRAG, 339 follow-ups, BM25 only</text>
+<line x1="520.0" y1="496.0" x2="740.0" y2="496.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<line x1="520.0" y1="446.0" x2="740.0" y2="446.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<line x1="520.0" y1="396.0" x2="740.0" y2="396.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<line x1="520.0" y1="346.0" x2="740.0" y2="346.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<line x1="520.0" y1="296.0" x2="740.0" y2="296.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<line x1="520.0" y1="246.0" x2="740.0" y2="246.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<line x1="520.0" y1="196.0" x2="740.0" y2="196.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
+<text x="520.0" y="536.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="start">question alone</text>
+<text x="740.0" y="536.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">with history</text>
+<polyline points="84.0,483.4 304.0,362.4" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="483.4" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<circle cx="304.0" cy="362.4" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<polyline points="84.0,442.5 304.0,300.6" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="442.5" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<circle cx="304.0" cy="300.6" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<polyline points="84.0,401.8 304.0,263.4" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="401.8" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<circle cx="304.0" cy="263.4" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<polyline points="84.0,391.1 304.0,269.7" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="391.1" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<circle cx="304.0" cy="269.7" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<polyline points="84.0,377.1 304.0,230.9" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="377.1" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<circle cx="304.0" cy="230.9" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<polyline points="84.0,391.7 304.0,248.7" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="391.7" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<circle cx="304.0" cy="248.7" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<polyline points="84.0,358.2 304.0,215.1" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="358.2" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<circle cx="304.0" cy="215.1" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<polyline points="84.0,493.8 304.0,372.5" fill="none" stroke="#e8ad48" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="84.0" cy="493.8" r="5" fill="#e8ad48" stroke="#0f0f0e" stroke-width="2"/>
+<circle cx="304.0" cy="372.5" r="5" fill="#e8ad48" stroke="#0f0f0e" stroke-width="2"/>
+<text x="316.0" y="379.0" font-size="12.5" font-weight="600" fill="#f3f2ed" text-anchor="start">0.22</text>
+<text x="348.0" y="379.0" font-size="12.5" font-weight="600" fill="#f3f2ed" text-anchor="start">BM25</text>
+<text x="316.0" y="364.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.23</text>
+<text x="348.0" y="364.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">TF-IDF</text>
+<text x="316.0" y="304.6" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.30</text>
+<text x="348.0" y="304.6" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">MiniLM-L6</text>
+<text x="316.0" y="264.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.33</text>
+<text x="348.0" y="264.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">bge-base-en</text>
+<text x="316.0" y="279.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.33</text>
+<text x="348.0" y="279.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">bge-m3</text>
+<text x="316.0" y="234.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.37</text>
+<text x="348.0" y="234.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">OpenAI 3-small</text>
+<text x="316.0" y="249.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.35</text>
+<text x="348.0" y="249.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">e5-large</text>
+<text x="316.0" y="219.1" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.38</text>
+<text x="348.0" y="219.1" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">Qwen3 4B</text>
+<polyline points="520.0,378.0 740.0,351.0" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="740.0" cy="351.0" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<polyline points="520.0,378.0 740.0,368.0" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="740.0" cy="368.0" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
+<polyline points="520.0,378.0 740.0,361.0" fill="none" stroke="#e8ad48" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="740.0" cy="361.0" r="5" fill="#e8ad48" stroke="#0f0f0e" stroke-width="2"/>
+<circle cx="520.0" cy="378.0" r="5" fill="#e8ad48" stroke="#0f0f0e" stroke-width="2"/>
+<text x="752.0" y="364.0" font-size="12.5" font-weight="600" fill="#f3f2ed" text-anchor="start">0.235</text>
+<text x="794.0" y="364.0" font-size="12.5" font-weight="600" fill="#f3f2ed" text-anchor="start">NRAG history</text>
+<text x="752.0" y="380.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.228</text>
+<text x="794.0" y="380.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">simple pronoun rule</text>
+<text x="752.0" y="348.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.245</text>
+<text x="794.0" y="348.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">rewritten by hand</text>
+<text x="40.0" y="576.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">On the left, with history, 6 of 8 retrievers pass Qwen3 4B’s score without it (0.24), the best of the eight.</text>
+<text x="40.0" y="596.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">On the right, the gain is +0.018 with a 95% interval of −0.002 to +0.039, so it may be zero. Rewriting by hand adds 0.027.</text>
 </svg>
