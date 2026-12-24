@@ -87,7 +87,7 @@ The metric is nDCG@10, from 0 to 1. Eight retrievers were tested: BM25, TF-IDF a
 | Follow-up questions in conversations the rule had not seen (MTRAG, BM25 only) | 0.218 to 0.235, +0.018 [−0.002, +0.039] | Not shown yet. Try it on your own conversations first |
 | Real posts from two Thai sites | −0.002 to +0.005 (absolute) | No. The posts are long, so a greeting or a particle is a small part of them. In one of 16 tests the loss was significant |
 | Messages with no noise | within ±0.0007 (absolute), on average | It changes almost nothing |
-| Search with no model at all, `Index()` | +0.02 to +0.15 (absolute) over BM25 on plain words, four query sets; up to +0.22 on real Thai posts with the code on `main` | When you can't run an embedder. A good embedder finds more |
+| Search with no model at all, `Index()` | +0.02 to +0.15 (absolute) over BM25 on plain words, four query sets; up to +0.22 on real Thai posts | When you can't run an embedder. A good embedder finds more |
 | Cost per message | about 50 µs, no model call, no dependency | |
 
 What to know before you quote these numbers:
@@ -99,11 +99,11 @@ What to know before you quote these numbers:
 - **History sent with a new question costs a little:** up to 0.013 nDCG@10 (fiqa, MIRACL-th). In a simulated mix on six embedders, `history` paid off once 10% of messages were follow-ups. Your break-even may differ ([docs/diy-vs-nrag.md](https://github.com/NineNatthanarong/NRAG/blob/main/docs/diy-vs-nrag.md)).
 - **A careful regex scores about the same on English.** In that comparison `to_query()` did not find more than a well-written regex. What it adds is that numbers, codes, negations and names such as "Hey Jude" survive.
 
-![Dumbbell chart. to_query() wins back 75 to 88% of what heavy chat noise costs, on scifact, nfcorpus and fiqa. Gain over the noisy query at heavy noise: TF-IDF +37%, BM25 +32%, all-MiniLM-L6-v2 +25%, bge-base-en-v1.5 +24%, bge-m3 +13%, text-embedding-3-small +12%, multilingual-e5-large +11%, Qwen3-Embedding-4B +6%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
+![Bar chart: search score (nDCG@10) of BM25 on messages with heavy chat noise. Thai: 0.272 without NRAG, 0.494 with it, +81%. English: 0.290 without, 0.382 with, +32%. Embedding models gain less: +3% to +19% in Thai, +6% to +25% in English.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
 
-Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning and +60% from `history` on TopiOCQA:
+![Before and after chart: search score on English messages with heavy chat noise, as a share of what the same model gets on the clean question (nDCG@10). Without NRAG, then with NRAG: TF-IDF 69%, 95%. BM25 73%, 96%. all-MiniLM-L6-v2 77%, 97%. bge-base-en-v1.5 78%, 97%. bge-m3 86%, 96%. text-embedding-3-small 88%, 99%. multilingual-e5-large 88%, 98%. Qwen3-Embedding-4B 93%, 98%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-models.png)
 
-![Dumbbell chart. On 2,309 TopiOCQA questions that come after an earlier one, passing history raises nDCG@10 by 59 to 119% (+0.12 to +0.15) for all 8 retrievers, from BM25 +119% to bge-m3 +59%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
+Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning and +60% from `history` on TopiOCQA. Follow-up questions have their own chart under [Benchmark details](https://github.com/NineNatthanarong/NRAG#benchmark-details).
 
 Per-dataset tables and the method are under [Benchmark details](https://github.com/NineNatthanarong/NRAG#benchmark-details).
 
@@ -189,18 +189,20 @@ chat = Session(index)          # or let a Session keep the conversation
 chat.search(message, k=5)      # chat.reset() to start a new one
 ```
 
-`Index(variants=True)`, `Index(synonyms=...)` and the Thai changes marked "new" below are on `main` and not yet on PyPI, where the latest version is 0.4.0.
+`Index(variants=True)`, `Index(synonyms=...)` and the Thai changes marked "new in 0.5" below need version 0.5.0 or later.
 
 - **Which path a query takes:** any Thai character in the cleaned query sends it down the Thai path; any other query takes the English path. A mixed query such as `ราคา iphnoe` is ranked as Thai, so its English words lose the typo rescue below. A query finds nothing in a corpus written only in the other language. In a `Session`, a Thai title carried into an English follow-up sends it down the Thai path too.
 - **English path:** three BM25 runs fused by reciprocal rank: Snowball-stemmed words re-scored by score regularisation, character 4-grams (they survive typos), and stemmed words expanded by RM3 feedback. The score is the fusion score, comparable only within one search. `Index(fusion=False)` ranks by one plain BM25 run over stemmed words (no fusion, regularisation or RM3): English queries search about 10 to 25 times faster and the index is a third to half the size. It costs 0.006 to 0.018 nDCG@10 on the original queries and 0.011 to 0.041 under heavy chat noise, where the loss is significant on all three English sets.
-- **English misspellings and word families (new, off by default):** `Index(variants=True)` lets a word also match its family (`write` and `wrote`) at a fifth of a match, and lets a word that no document has match the words one slip away. It works with and without fusion, and never changes a Thai query.
+- **English misspellings and word families (new in 0.5, off by default):** `Index(variants=True)` lets a word also match its family (`write` and `wrote`) at a fifth of a match, and lets a word that no document has match the words one slip away. It works with and without fusion, and never changes a Thai query.
 - **Thai path:** BM25 over Thai words and character bigrams, with question words (`อะไร`, `เมื่อไหร่`, `กี่`, ...) left out, plus a boost for matches in `titles`. When documents have titles, the first 100 are re-ranked twice. A document moves up when its title is in the query as whole words. It also moves up when it holds the kind of answer asked: a year or month for "when" (`เมื่อไหร่`), a digit for "how many" (`กี่`). Without pythainlp, Thai is searched by character bigrams and question words stay in, which scores 0.653 instead of 0.695 on MIRACL-th. `add(..., lead=first_passage_flags)` with `search(..., lead_prior=0.1)` also lifts the first passage of each article. It is off by default; on MIRACL-th's full corpus it adds +0.035.
-- **Thai, new:** a title also counts when the message names it with or without a class noun (`ประเทศญี่ปุ่น`, `ญี่ปุ่น`) or in another spelling of the same sound (`จ๊อบส์`, `จ็อบส์`), and the passages of an article named in the message share the credit for the title's own words. In a message of more than 10 words, character bigrams count less and rare words more. A number followed by the classifier asked for lifts a document further (`กี่รูป` is answered by `12 รูป`), as does a number with a unit of what is measured (`สูงเท่าไร`, `12 เมตร`).
-- **Thai synonyms (new, optional):** `Index(synonyms={"หมอ": {"แพทย์": 0.5}})` lets a word also match the words you list, each at its own weight. It needs pythainlp. No table is shipped, and its effect on your data is for you to measure.
+- **Thai, new in 0.5:** a title also counts when the message names it with or without a class noun (`ประเทศญี่ปุ่น`, `ญี่ปุ่น`) or in another spelling of the same sound (`จ๊อบส์`, `จ็อบส์`), and the passages of an article named in the message share the credit for the title's own words. In a message of more than 10 words, character bigrams count less and rare words more. A number followed by the classifier asked for lifts a document further (`กี่รูป` is answered by `12 รูป`), as does a number with a unit of what is measured (`สูงเท่าไร`, `12 เมตร`).
+- **Thai synonyms (new in 0.5, optional):** `Index(synonyms={"หมอ": {"แพทย์": 0.5}})` lets a word also match the words you list, each at its own weight. It needs pythainlp. No table is shipped, and its effect on your data is for you to measure.
 - **`Session`:** passes the earlier messages as `history`. When a follow-up carries them in, it repeats the message and adds the title of the previous answer's best document. On TopiOCQA dev (2,514 turns) it scores 0.310 against 0.283 for `Index.search(..., history=...)`: +0.027 [+0.018, +0.035], conversations resampled. This was measured on English conversations only, and TopiOCQA dev is not pristine (the history rule was designed on it), so read the gain as somewhat optimistic. Without titles it ranks exactly as `search` with `history`.
 - `add()` can be called again after searching. Do not call it while another thread searches.
 
 ### Search quality
+
+![Bar chart: search score (nDCG@10) on real Thai posts. Web forum: plain BM25 0.043, NRAG Index() 0.259. Health sites: 0.062 and 0.177.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-index.png)
 
 nDCG@10 on the test splits with the original queries:
 
@@ -306,6 +308,8 @@ The other measurements, in short:
 - **Heavy noise:** `to_query()` recovers 66–104% of the loss in all 30 cells, every gain's interval above zero (above 100%, the cleaned query scores a little above the original). The largest is BM25 on Thai: noise costs it 50%, and `to_query()` wins back 81% (+0.221).
 - **Clean queries:** the mean of `to_query(raw)` stays within ±0.0007 nDCG@10 of `raw` in all 30 cells. We accept a loss of up to 0.002: in 29 cells the whole confidence interval is inside that, and in one it is just outside (TF-IDF on MIRACL-th, −0.0007 [−0.0021, 0]). `to_query()` changes 1% to 6% of these queries. Over all cells, 2 of 14,566 results lost their hit in the top 3 and 4 gained one.
 - **On TopiOCQA, history (rule 5) helps even with no noise.** On new conversations the gain is not shown yet (see [Results](https://github.com/NineNatthanarong/NRAG#results)). TopiOCQA dev has 2,514 turns of real human conversations. 205 of them open a conversation and have no history, so the table shows the other 2,309. Over all 2,514 the gain is 44% to 77%. The intervals resample whole conversations. The English follow-up rule was developed on these turns, so this result is in-sample:
+
+![Bar chart: search score (nDCG@10) of BM25 on follow-up questions, without and with history. On TopiOCQA, the conversations the rule was built on: 0.102 to 0.224, +119%. On new conversations from MTRAG: 0.218 to 0.235, +8%, not proven.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
 
 | retriever | without history | with history | gain [95% CI] |
 |---|---|---|---|

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 677" role="img" aria-label="Before and after chart, 60 to 100%: nDCG@10 of 8 retrievers on English messages with heavy chat noise, without and with to_query(), as a share of the score on the clean question." font-family="Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<rect width="960" height="677" fill="#0f0f0e"/>
+<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed" text-anchor="start">With NRAG, messy messages score almost like clean ones</text>
+<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa" text-anchor="start">Search score, as a % of what the same model gets when the question is clean.</text>
+<rect x="267.5" y="158" width="1" height="383" fill="#2a2a28"/>
+<text x="268.0" y="561.0" font-size="14" font-weight="400" fill="#b3b1aa" text-anchor="middle">60%</text>
+<rect x="424.5" y="158" width="1" height="383" fill="#2a2a28"/>
+<text x="425.0" y="561.0" font-size="14" font-weight="400" fill="#b3b1aa" text-anchor="middle">70%</text>
+<rect x="581.5" y="158" width="1" height="383" fill="#2a2a28"/>
+<text x="582.0" y="561.0" font-size="14" font-weight="400" fill="#b3b1aa" text-anchor="middle">80%</text>
+<rect x="738.5" y="158" width="1" height="383" fill="#2a2a28"/>
+<text x="739.0" y="561.0" font-size="14" font-weight="400" fill="#b3b1aa" text-anchor="middle">90%</text>
+<rect x="895.5" y="158" width="1" height="383" fill="#b3b1aa"/>
+<text x="896.0" y="561.0" font-size="14" font-weight="400" fill="#b3b1aa" text-anchor="middle">100%</text>
+<text x="920.0" y="580.0" font-size="14" font-weight="400" fill="#b3b1aa" text-anchor="end">clean question</text>
+<text x="410.5" y="150.0" font-size="16" font-weight="600" fill="#f3f2ed" text-anchor="middle">Without NRAG</text>
+<text x="811.1" y="150.0" font-size="16" font-weight="700" fill="#e8ad48" text-anchor="middle">With NRAG</text>
+<text x="40.0" y="187.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">TF-IDF</text>
+<path d="M436.5 182H777.1" stroke="#b3b1aa" stroke-width="2"/>
+<path d="M784.1 182l-10 -6v12z" fill="#b3b1aa"/>
+<rect x="386.5" y="166" width="48" height="32" rx="6" fill="#5e5d57"/>
+<text x="410.5" y="187.5" font-size="16" font-weight="700" fill="#f3f2ed" text-anchor="middle">69%</text>
+<rect x="787.1" y="166" width="48" height="32" rx="6" fill="#e8ad48"/>
+<text x="811.1" y="187.5" font-size="16" font-weight="700" fill="#0f0f0e" text-anchor="middle">95%</text>
+<text x="40.0" y="234.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">BM25</text>
+<path d="M492.6 229H794.9" stroke="#b3b1aa" stroke-width="2"/>
+<path d="M801.9 229l-10 -6v12z" fill="#b3b1aa"/>
+<rect x="442.6" y="213" width="48" height="32" rx="6" fill="#5e5d57"/>
+<text x="466.6" y="234.5" font-size="16" font-weight="700" fill="#f3f2ed" text-anchor="middle">73%</text>
+<rect x="804.9" y="213" width="48" height="32" rx="6" fill="#e8ad48"/>
+<text x="828.9" y="234.5" font-size="16" font-weight="700" fill="#0f0f0e" text-anchor="middle">96%</text>
+<text x="40.0" y="281.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">all-MiniLM-L6-v2</text>
+<path d="M567.5 276H814.3" stroke="#b3b1aa" stroke-width="2"/>
+<path d="M821.3 276l-10 -6v12z" fill="#b3b1aa"/>
+<rect x="517.5" y="260" width="48" height="32" rx="6" fill="#5e5d57"/>
+<text x="541.5" y="281.5" font-size="16" font-weight="700" fill="#f3f2ed" text-anchor="middle">77%</text>
+<rect x="824.3" y="260" width="48" height="32" rx="6" fill="#e8ad48"/>
+<text x="848.3" y="281.5" font-size="16" font-weight="700" fill="#0f0f0e" text-anchor="middle">97%</text>
+<text x="40.0" y="328.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">bge-base-en-v1.5</text>
+<path d="M572.8 323H810.9" stroke="#b3b1aa" stroke-width="2"/>
+<path d="M817.9 323l-10 -6v12z" fill="#b3b1aa"/>
+<rect x="522.8" y="307" width="48" height="32" rx="6" fill="#5e5d57"/>
+<text x="546.8" y="328.5" font-size="16" font-weight="700" fill="#f3f2ed" text-anchor="middle">78%</text>
+<rect x="820.9" y="307" width="48" height="32" rx="6" fill="#e8ad48"/>
+<text x="844.9" y="328.5" font-size="16" font-weight="700" fill="#0f0f0e" text-anchor="middle">97%</text>
+<text x="40.0" y="375.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">bge-m3</text>
+<path d="M695.3 370H806.0" stroke="#b3b1aa" stroke-width="2"/>
+<path d="M813.0 370l-10 -6v12z" fill="#b3b1aa"/>
+<rect x="645.3" y="354" width="48" height="32" rx="6" fill="#5e5d57"/>
+<text x="669.3" y="375.5" font-size="16" font-weight="700" fill="#f3f2ed" text-anchor="middle">86%</text>
+<rect x="816.0" y="354" width="48" height="32" rx="6" fill="#e8ad48"/>
+<text x="840.0" y="375.5" font-size="16" font-weight="700" fill="#0f0f0e" text-anchor="middle">96%</text>
+<text x="40.0" y="422.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">text-embedding-3-small</text>
+<path d="M730.3 417H838.9" stroke="#b3b1aa" stroke-width="2"/>
+<path d="M845.9 417l-10 -6v12z" fill="#b3b1aa"/>
+<rect x="680.3" y="401" width="48" height="32" rx="6" fill="#5e5d57"/>
+<text x="704.3" y="422.5" font-size="16" font-weight="700" fill="#f3f2ed" text-anchor="middle">88%</text>
+<rect x="848.9" y="401" width="48" height="32" rx="6" fill="#e8ad48"/>
+<text x="872.9" y="422.5" font-size="16" font-weight="700" fill="#0f0f0e" text-anchor="middle">99%</text>
+<text x="40.0" y="469.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">multilingual-e5-large</text>
+<path d="M735.4 464H824.3" stroke="#b3b1aa" stroke-width="2"/>
+<path d="M831.3 464l-10 -6v12z" fill="#b3b1aa"/>
+<rect x="685.4" y="448" width="48" height="32" rx="6" fill="#5e5d57"/>
+<text x="709.4" y="469.5" font-size="16" font-weight="700" fill="#f3f2ed" text-anchor="middle">88%</text>
+<rect x="834.3" y="448" width="48" height="32" rx="6" fill="#e8ad48"/>
+<text x="858.3" y="469.5" font-size="16" font-weight="700" fill="#0f0f0e" text-anchor="middle">98%</text>
+<text x="40.0" y="516.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">Qwen3-Embedding-4B</text>
+<path d="M812.9 511H835.8" stroke="#b3b1aa" stroke-width="2"/>
+<path d="M842.8 511l-10 -6v12z" fill="#b3b1aa"/>
+<rect x="762.9" y="495" width="48" height="32" rx="6" fill="#5e5d57"/>
+<text x="786.9" y="516.5" font-size="16" font-weight="700" fill="#f3f2ed" text-anchor="middle">93%</text>
+<rect x="845.8" y="495" width="48" height="32" rx="6" fill="#e8ad48"/>
+<text x="869.8" y="516.5" font-size="16" font-weight="700" fill="#0f0f0e" text-anchor="middle">98%</text>
+<text x="40.0" y="619.0" font-size="14.5" font-weight="400" fill="#b3b1aa" text-anchor="start">Messy = a lot of greetings, thanks, emoji and stretched letters, added by a script to English questions.</text>
+<text x="40.0" y="643.0" font-size="14.5" font-weight="400" fill="#b3b1aa" text-anchor="start">Score is nDCG@10, averaged over scifact, nfcorpus and fiqa. With NRAG = after to_query().</text>
+</svg>

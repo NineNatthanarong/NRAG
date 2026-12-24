@@ -21,9 +21,13 @@ On English, a carefully written regex scores about the same. The difference is i
 
 ## Chat noise
 
-A script added greetings, thanks, emoji, Thai particles and stretched letters to the queries of scifact, nfcorpus, fiqa and MIRACL-th. The chart shows the three English sets.
+A script added greetings, thanks, emoji, Thai particles and stretched letters to the queries of scifact, nfcorpus, fiqa and MIRACL-th. The chart shows BM25 at the heaviest noise level.
 
-![Gain over the noisy query at heavy noise: TF-IDF +37%, BM25 +32%, all-MiniLM-L6-v2 +25%, bge-base-en-v1.5 +24%, bge-m3 +13%, text-embedding-3-small +12%, multilingual-e5-large +11%, Qwen3-Embedding-4B +6%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
+![Bar chart: search score (nDCG@10) of BM25 on messages with heavy chat noise. Thai: 0.272 without NRAG, 0.494 with it, +81%. English: 0.290 without, 0.382 with, +32%. Embedding models gain less: +3% to +19% in Thai, +6% to +25% in English.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
+
+This is every retriever at the same noise level, in English:
+
+![Before and after chart: search score on English messages with heavy chat noise, as a share of what the same model gets on the clean question (nDCG@10). Without NRAG, then with NRAG: TF-IDF 69%, 95%. BM25 73%, 96%. all-MiniLM-L6-v2 77%, 97%. bge-base-en-v1.5 78%, 97%. bge-m3 86%, 96%. text-embedding-3-small 88%, 99%. multilingual-e5-large 88%, 98%. Qwen3-Embedding-4B 93%, 98%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-models.png)
 
 Keyword search and small models lose the most to noise, so they get the most back. Large models lose less. At medium noise the effect is small, and in 6 of 30 tests it was too small to be sure of.
 
@@ -33,7 +37,7 @@ Some queries get worse. With heavy noise, 11% gained a relevant result in the to
 
 This used 2,309 questions from TopiOCQA, a set of real English conversations. Each one comes after an earlier question. The baseline searches it alone.
 
-![On TopiOCQA follow-up questions, passing history raises nDCG@10 by 59 to 119% for all 8 retrievers, from BM25 +119% to bge-m3 +59%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
+![Bar chart: search score (nDCG@10) of BM25 on follow-up questions, without and with history. On TopiOCQA, the conversations the rule was built on: 0.102 to 0.224, +119%. On new conversations from MTRAG: 0.218 to 0.235, +8%, not proven.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
 
 Large models gain here as well.
 
@@ -57,7 +61,9 @@ The package includes its own [BM25 search](/search). On the original queries it 
 
 It beats plain BM25 on all four sets, and every embedder tested beats it on at least one. "No fusion" is `Index(fusion=False)`. The Thai column uses pythainlp and a sample of 57,000 passages. MiniLM is an English model, which is why it finds nothing there.
 
-The Thai scores are for the code on GitHub. Version 0.4.0 scores 0.691.
+The scores are for version 0.5.0. On the Thai set, version 0.4.0 scores 0.691.
+
+![Bar chart: search score (nDCG@10) on real Thai posts. Web forum: plain BM25 0.043, NRAG Index() 0.259. Health sites: 0.062 and 0.177.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-index.png)
 
 On 1,500 real posts from a Thai web forum, `Index()` scores 0.259, plain BM25 0.043 and bge-m3 0.345. On Thai health sites the three score 0.177, 0.062 and 0.300.
 

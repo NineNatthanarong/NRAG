@@ -1,9 +1,9 @@
 ---
 title: API
-description: "to_query(), Cleaner, to_document(), and Index and Session in nrag.retrieve. Signatures, parameters and errors for NRAG 0.4.0."
+description: "to_query(), Cleaner, to_document(), and Index and Session in nrag.retrieve. Signatures, parameters and errors for NRAG 0.5.0."
 ---
 
-This page describes NRAG 0.4.0.
+This page describes NRAG 0.5.0.
 
 | Function | Rules it applies | Use it on |
 |---|---|---|
@@ -73,7 +73,7 @@ to_document("hi there,\nthanks! 🙏")
 ```python
 from nrag.retrieve import Index
 
-Index(k1=None, b=0.75, fusion=True)
+Index(k1=None, b=0.75, fusion=True, variants=False, synonyms=None)
 ```
 
 An in-memory BM25 index. `len(index)` is the number of documents.
@@ -83,13 +83,10 @@ An in-memory BM25 index. `len(index)` is the number of documents.
 | `k1` | BM25 term saturation. The default is 0.9, or 0.6 for a query with Thai |
 | `b` | BM25 length normalization, from 0 to 1 |
 | `fusion` | Set to `False` for [faster English search](/search#faster-english-search) |
-
-Two more options are in the source on GitHub and will be in the release after 0.4.0:
-
-| Parameter | Meaning |
-|---|---|
 | `variants` | Set to `True` to [match misspelled English words](/search#misspelled-english-words). The default is `False` |
 | `synonyms` | Thai words and the words that may stand for them, each with a weight above 0 and up to 1: `{"หมอ": {"แพทย์": 0.5}}`. Needs pythainlp |
+
+`variants` and `synonyms` need version 0.5.0 or later.
 
 ### Index.add
 

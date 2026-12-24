@@ -4,7 +4,11 @@ All notable changes to NRAG are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/)
 (pre-1.0: minor versions may break APIs).
 
-## [Unreleased]
+## [0.5.0] — 2026-12-24
+
+Better Thai search in `nrag.retrieve`, optional matching of English misspellings and word families,
+and fixes to the glossary, clothing sizes and the Thai history rule. No name or argument was removed;
+search results for Thai messages change.
 
 ### Added
 
