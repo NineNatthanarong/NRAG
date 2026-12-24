@@ -1,90 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 638" role="img" aria-label="Slope charts of nDCG@10 without and with history: 8 retrievers on TopiOCQA, and BM25 on MTRAG." font-family="Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-<rect width="960" height="638" fill="#0f0f0e"/>
-<text x="40.0" y="52.0" font-size="22" font-weight="600" fill="#f3f2ed" text-anchor="start">Adding earlier messages doubles BM25’s score on the</text>
-<text x="40.0" y="81.0" font-size="22" font-weight="600" fill="#f3f2ed" text-anchor="start">conversations the rule was built on, and barely moves it on new ones.</text>
-<text x="40.0" y="111.0" font-size="14" font-weight="400" fill="#b3b1aa" text-anchor="start">nDCG@10 on follow-up questions such as “who directed it?”. Both panels share one scale.</text>
-<text x="84.0" y="152.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">Conversations used to build the rule</text>
-<text x="84.0" y="172.0" font-size="13" font-weight="400" fill="#b3b1aa" text-anchor="start">TopiOCQA, 2,309 follow-ups</text>
-<line x1="84.0" y1="496.0" x2="304.0" y2="496.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<text x="74.0" y="500.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.10</text>
-<line x1="84.0" y1="446.0" x2="304.0" y2="446.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<text x="74.0" y="450.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.15</text>
-<line x1="84.0" y1="396.0" x2="304.0" y2="396.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<text x="74.0" y="400.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.20</text>
-<line x1="84.0" y1="346.0" x2="304.0" y2="346.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<text x="74.0" y="350.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.25</text>
-<line x1="84.0" y1="296.0" x2="304.0" y2="296.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<text x="74.0" y="300.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.30</text>
-<line x1="84.0" y1="246.0" x2="304.0" y2="246.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<text x="74.0" y="250.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.35</text>
-<line x1="84.0" y1="196.0" x2="304.0" y2="196.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<text x="74.0" y="200.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">0.40</text>
-<text x="84.0" y="536.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="start">question alone</text>
-<text x="304.0" y="536.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">with history</text>
-<text x="520.0" y="152.0" font-size="15" font-weight="600" fill="#f3f2ed" text-anchor="start">New conversations</text>
-<text x="520.0" y="172.0" font-size="13" font-weight="400" fill="#b3b1aa" text-anchor="start">MTRAG, 339 follow-ups, BM25 only</text>
-<line x1="520.0" y1="496.0" x2="740.0" y2="496.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<line x1="520.0" y1="446.0" x2="740.0" y2="446.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<line x1="520.0" y1="396.0" x2="740.0" y2="396.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<line x1="520.0" y1="346.0" x2="740.0" y2="346.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<line x1="520.0" y1="296.0" x2="740.0" y2="296.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<line x1="520.0" y1="246.0" x2="740.0" y2="246.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<line x1="520.0" y1="196.0" x2="740.0" y2="196.0" stroke="#2a2a28" stroke-width="1.0" stroke-linecap="round"/>
-<text x="520.0" y="536.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="start">question alone</text>
-<text x="740.0" y="536.0" font-size="12" font-weight="400" fill="#b3b1aa" text-anchor="end">with history</text>
-<polyline points="84.0,483.4 304.0,362.4" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="84.0" cy="483.4" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<circle cx="304.0" cy="362.4" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<polyline points="84.0,442.5 304.0,300.6" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="84.0" cy="442.5" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<circle cx="304.0" cy="300.6" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<polyline points="84.0,401.8 304.0,263.4" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="84.0" cy="401.8" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<circle cx="304.0" cy="263.4" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<polyline points="84.0,391.1 304.0,269.7" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="84.0" cy="391.1" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<circle cx="304.0" cy="269.7" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<polyline points="84.0,377.1 304.0,230.9" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="84.0" cy="377.1" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<circle cx="304.0" cy="230.9" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<polyline points="84.0,391.7 304.0,248.7" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="84.0" cy="391.7" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<circle cx="304.0" cy="248.7" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<polyline points="84.0,358.2 304.0,215.1" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="84.0" cy="358.2" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<circle cx="304.0" cy="215.1" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<polyline points="84.0,493.8 304.0,372.5" fill="none" stroke="#e8ad48" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="84.0" cy="493.8" r="5" fill="#e8ad48" stroke="#0f0f0e" stroke-width="2"/>
-<circle cx="304.0" cy="372.5" r="5" fill="#e8ad48" stroke="#0f0f0e" stroke-width="2"/>
-<text x="316.0" y="379.0" font-size="12.5" font-weight="600" fill="#f3f2ed" text-anchor="start">0.22</text>
-<text x="348.0" y="379.0" font-size="12.5" font-weight="600" fill="#f3f2ed" text-anchor="start">BM25</text>
-<text x="316.0" y="364.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.23</text>
-<text x="348.0" y="364.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">TF-IDF</text>
-<text x="316.0" y="304.6" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.30</text>
-<text x="348.0" y="304.6" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">MiniLM-L6</text>
-<text x="316.0" y="264.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.33</text>
-<text x="348.0" y="264.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">bge-base-en</text>
-<text x="316.0" y="279.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.33</text>
-<text x="348.0" y="279.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">bge-m3</text>
-<text x="316.0" y="234.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.37</text>
-<text x="348.0" y="234.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">OpenAI 3-small</text>
-<text x="316.0" y="249.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.35</text>
-<text x="348.0" y="249.7" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">e5-large</text>
-<text x="316.0" y="219.1" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.38</text>
-<text x="348.0" y="219.1" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">Qwen3 4B</text>
-<polyline points="520.0,378.0 740.0,351.0" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="740.0" cy="351.0" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<polyline points="520.0,378.0 740.0,368.0" fill="none" stroke="#8f8d86" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="740.0" cy="368.0" r="3.6" fill="#8f8d86" stroke="#0f0f0e" stroke-width="2"/>
-<polyline points="520.0,378.0 740.0,361.0" fill="none" stroke="#e8ad48" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="740.0" cy="361.0" r="5" fill="#e8ad48" stroke="#0f0f0e" stroke-width="2"/>
-<circle cx="520.0" cy="378.0" r="5" fill="#e8ad48" stroke="#0f0f0e" stroke-width="2"/>
-<text x="752.0" y="364.0" font-size="12.5" font-weight="600" fill="#f3f2ed" text-anchor="start">0.235</text>
-<text x="794.0" y="364.0" font-size="12.5" font-weight="600" fill="#f3f2ed" text-anchor="start">NRAG history</text>
-<text x="752.0" y="380.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.228</text>
-<text x="794.0" y="380.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">simple pronoun rule</text>
-<text x="752.0" y="348.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">0.245</text>
-<text x="794.0" y="348.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">rewritten by hand</text>
-<text x="40.0" y="576.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">On the left, with history, 6 of 8 retrievers pass Qwen3 4B’s score without it (0.24), the best of the eight.</text>
-<text x="40.0" y="596.0" font-size="12.5" font-weight="400" fill="#b3b1aa" text-anchor="start">On the right, the gain is +0.018 with a 95% interval of −0.002 to +0.039, so it may be zero. Rewriting by hand adds 0.027.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 452" role="img" aria-label="Bar chart: BM25 search score on follow-up questions, alone and with history, on TopiOCQA and on MTRAG." font-family="Inter,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<rect width="960" height="452" fill="#0f0f0e"/>
+<text x="40.0" y="58.0" font-size="27" font-weight="650" fill="#f3f2ed">NRAG can add earlier messages to a follow-up question</text>
+<text x="40.0" y="86.0" font-size="15" font-weight="400" fill="#b3b1aa">Search score (nDCG@10): how high the right answers rank. Longer is better.</text>
+<text x="40.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed">Conversations the rule was built on</text>
+<text x="36.0" y="222.0" font-size="88" font-weight="700" fill="#e8ad48">+119%</text>
+<text x="40.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">better search score</text>
+<text x="40.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Question only</text>
+<rect x="156" y="280" width="102.6" height="30" rx="3" fill="#6f6d67"/>
+<text x="268.6" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.102</text>
+<text x="40.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With history</text>
+<rect x="156" y="320" width="224.5" height="30" rx="3" fill="#e8ad48"/>
+<text x="390.5" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">0.224</text>
+<text x="510.0" y="134.0" font-size="17" font-weight="600" fill="#f3f2ed">New conversations</text>
+<text x="506.0" y="222.0" font-size="88" font-weight="700" fill="#b3b1aa">+8%</text>
+<text x="510.0" y="254.0" font-size="15" font-weight="400" fill="#b3b1aa">not proven: the real gain may be zero</text>
+<text x="510.0" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">Question only</text>
+<rect x="626" y="280" width="218.9" height="30" rx="3" fill="#6f6d67"/>
+<text x="854.9" y="300.0" font-size="15" font-weight="400" fill="#b3b1aa">0.218</text>
+<text x="510.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">With history</text>
+<rect x="626" y="320" width="236.0" height="30" rx="3" fill="#e8ad48"/>
+<text x="872.0" y="340.0" font-size="15" font-weight="600" fill="#f3f2ed">0.235</text>
+<text x="40.0" y="394.0" font-size="14.5" font-weight="400" fill="#b3b1aa">Keyword search (BM25) on follow-ups such as “who directed it?”.</text>
+<text x="40.0" y="418.0" font-size="14.5" font-weight="400" fill="#b3b1aa">Left: TopiOCQA, 2,309 questions. Right: MTRAG, 339 questions.</text>
 </svg>

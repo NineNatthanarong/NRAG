@@ -99,11 +99,11 @@ What to know before you quote these numbers:
 - **History sent with a new question costs a little:** up to 0.013 nDCG@10 (fiqa, MIRACL-th). In a simulated mix on six embedders, `history` paid off once 10% of messages were follow-ups. Your break-even may differ ([docs/diy-vs-nrag.md](https://github.com/NineNatthanarong/NRAG/blob/main/docs/diy-vs-nrag.md)).
 - **A careful regex scores about the same on English.** In that comparison `to_query()` did not find more than a well-written regex. What it adds is that numbers, codes, negations and names such as "Hey Jude" survive.
 
-![Line charts of the share of its nDCG@10 each retriever keeps as chat noise rises. English at heavy noise, as typed: from 69% (TF-IDF) and 73% (BM25) to 93% (Qwen3-Embedding-4B); after to_query(): 95 to 99%. Thai: BM25 keeps 50% as typed and 90% after to_query(); the other five keep 79 to 97%, then 94 to 100%.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
+![Bar chart: search score (nDCG@10) of BM25 on messages with heavy chat noise. Thai: 0.272 without NRAG, 0.494 with it, +81%. English: 0.290 without, 0.382 with, +32%. Embedding models gain less: +3% to +19% in Thai, +6% to +25% in English.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-noise.png)
 
-Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning and +60% from `history` on TopiOCQA:
+Lexical retrievers and small English embedders lose the most to noise, so they gain the most from `to_query()`. Qwen3-Embedding-4B, the only LLM-based embedder tested, gains +6% from cleaning and +60% from `history` on TopiOCQA. The chart shows `history` with BM25:
 
-![Slope charts of nDCG@10 without and with history. On 2,309 TopiOCQA follow-ups, which the rule was built on, all 8 retrievers gain 0.12 to 0.15, BM25 from 0.10 to 0.22. On 339 new follow-ups from MTRAG, BM25 goes from 0.218 to 0.235, a simple pronoun rule gives 0.228 and rewriting by hand 0.245.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
+![Bar chart: search score (nDCG@10) of BM25 on follow-up questions, without and with history. On TopiOCQA, the conversations the rule was built on: 0.102 to 0.224, +119%. On new conversations from MTRAG: 0.218 to 0.235, +8%, not proven.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-history.png)
 
 Per-dataset tables and the method are under [Benchmark details](https://github.com/NineNatthanarong/NRAG#benchmark-details).
 
@@ -202,7 +202,7 @@ chat.search(message, k=5)      # chat.reset() to start a new one
 
 ### Search quality
 
-![Dot chart of nDCG@10 for Index() in 0.4.0 and on main, next to plain BM25 and the embedders. Thai web forum 0.116 to 0.259, Thai health sites 0.147 to 0.177, MIRACL-th 0.691 to 0.695 (the interval includes zero). scifact, nfcorpus and fiqa are unchanged.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-index.png)
+![Bar chart: search score (nDCG@10) on real Thai posts. Web forum: plain BM25 0.043, NRAG 0.4.0 0.116, NRAG now 0.259. Health sites: 0.062, 0.147, 0.177.](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-index.png)
 
 nDCG@10 on the test splits with the original queries:
 
