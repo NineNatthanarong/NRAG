@@ -27,7 +27,7 @@ A script added greetings, thanks, emoji, Thai particles and stretched letters to
 
 This is every retriever at the same noise level, in English:
 
-![Column chart: English messages with heavy chat noise, scored as a share of the same retriever's nDCG@10 on the original question, before and after to_query(). TF-IDF 69% to 95% (+37%), BM25 73% to 96% (+32%), all-MiniLM-L6-v2 77% to 97% (+25%), bge-base-en-v1.5 78% to 97% (+24%), bge-m3 86% to 96% (+13%), text-embedding-3-small 88% to 99% (+12%), multilingual-e5-large 88% to 98% (+11%), Qwen3-Embedding-4B 93% to 98% (+6%).](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-models.png)
+![Range chart, 60 to 100%: English messages with heavy chat noise, scored as a share of the same retriever's nDCG@10 on the original question, before and after to_query(). TF-IDF 69% to 95% (+37%), BM25 73% to 96% (+32%), all-MiniLM-L6-v2 77% to 97% (+25%), bge-base-en-v1.5 78% to 97% (+24%), bge-m3 86% to 96% (+13%), text-embedding-3-small 88% to 99% (+12%), multilingual-e5-large 88% to 98% (+11%), Qwen3-Embedding-4B 93% to 98% (+6%).](https://raw.githubusercontent.com/NineNatthanarong/NRAG/main/assets/bench-models.png)
 
 Keyword search and small models lose the most to noise, so they get the most back. Large models lose less. At medium noise the effect is small, and in 6 of 30 tests it was too small to be sure of.
 
